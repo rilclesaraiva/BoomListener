@@ -186,7 +186,7 @@
     <string name="feature_settings_diagnostic_test_release_sent">Test notice sent</string>
     <string name="feature_settings_diagnostic_test_release_none">You follow no artists yet</string>
     <string name="feature_settings_diagnostic_test_release_permission">Allow notifications for the app first</string>
-    <string name="feature_settings_diagnostic_test_release_failed">Couldn't get the release (offline or no connection)</string>
+    <string name="feature_settings_diagnostic_test_release_failed">Couldn\'t get the release (offline or no connection)</string>
     <string name="feature_settings_system_background">Background</string>
     <string name="feature_settings_stop_on_swipe">Stop when closed from recents</string>
     <string name="feature_settings_stop_on_swipe_summary">Swiping the app away from recent apps stops the music and closes the app. Off: the music keeps playing</string>
