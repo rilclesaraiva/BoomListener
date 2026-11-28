@@ -75,6 +75,7 @@ import com.boomlistener.core.designsystem.component.LocalSelectionEpoch
 import com.boomlistener.core.designsystem.component.LocalTabBarInset
 import com.boomlistener.feature.tageditor.TagEditQueue
 import com.boomlistener.core.designsystem.component.fractionBlur
+import com.boomlistener.feature.releases.ReleaseAlerts
 import com.boomlistener.feature.releases.navigateToReleases
 import com.boomlistener.feature.releases.releasesScreen
 import com.boomlistener.feature.settings.SETTINGS_ROUTE
@@ -393,7 +394,11 @@ fun BoomListenerApp() {
                 onOpenAlbum = navController::navigateToAlbum,
                 onOpenArtist = openSongArtist,
             )
-            settingsScreen(navController = navController, onOpenTagAudit = navController::navigateToTagAudit)
+            settingsScreen(
+                navController = navController,
+                onOpenTagAudit = navController::navigateToTagAudit,
+                onTestReleaseAlert = { index -> ReleaseAlerts.sendTest(context, index) },
+            )
             historyScreen(
                 onBack = back,
                 songMenu = HistorySongMenu(

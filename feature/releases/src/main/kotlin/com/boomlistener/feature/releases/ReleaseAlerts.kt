@@ -113,6 +113,25 @@ object ReleaseAlerts {
         }
     }
 
+    /**
+     * TEMPORÁRIO (28/11/2026; sai antes de qualquer release): dispara o aviso de verdade com o lançamento
+     * mais novo de um artista seguido, para testar o visual. [index] gira entre os seguidos a cada toque.
+     * Devolve 0 = enviado, 1 = ninguém seguido, 2 = sem permissão de aviso, 3 = falhou (rede/offline).
+     * Não mexe nos lançamentos já conhecidos nem no histórico de avisos.
+     */
+    suspend fun sendTest(context: Context, index: Int): Int {
+        if (!canNotify(context)) return 2
+        val followed = ReleasesData.follows(context).followed.first()
+        if (followed.isEmpty()) return 1
+        val artist = followed[index.mod(followed.size)]
+        val deezer = DeezerData.repository(context)
+        val releases = (deezer.artistReleases(artist.deezerId) as? ArtistReleasesResult.Found)?.releases ?: return 3
+        val latest = releases.filter { it.releaseDate != null }.maxByOrNull { it.releaseDate.orEmpty() } ?: releases.firstOrNull() ?: return 3
+        val cover = latest.coverUrl?.let { deezer.image(it, COVER_PX) }
+        notify(context, listOf(artist.name to latest), listOfNotNull(cover?.let { latest.id to it }).toMap())
+        return 0
+    }
+
     @androidx.annotation.StringRes
     private fun typeLabel(type: ReleaseType): Int = when (type) {
         ReleaseType.Album -> R.string.feature_releases_type_album

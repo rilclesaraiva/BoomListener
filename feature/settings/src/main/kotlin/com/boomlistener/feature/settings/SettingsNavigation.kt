@@ -21,7 +21,12 @@ internal const val SYSTEM_SETTINGS_ROUTE = "settings/system"
 fun NavController.navigateToSettings() = navigateOnce(SETTINGS_ROUTE) { launchSingleTop = true }
 
 /** Ajustes e suas telas internas. */
-fun NavGraphBuilder.settingsScreen(navController: NavController, onOpenTagAudit: () -> Unit) {
+fun NavGraphBuilder.settingsScreen(
+    navController: NavController,
+    onOpenTagAudit: () -> Unit,
+    // TEMPORÁRIO: dispara um aviso de lançamento de teste (índice do artista → 0 ok, 1 ninguém seguido, 2 sem permissão, 3 falhou).
+    onTestReleaseAlert: suspend (Int) -> Int,
+) {
     val back: () -> Unit = { navController.popBackStackOnce() }
     composable(SETTINGS_ROUTE) {
         BoomNavScreen(this) {
@@ -40,6 +45,6 @@ fun NavGraphBuilder.settingsScreen(navController: NavController, onOpenTagAudit:
     composable(LIBRARY_SETTINGS_ROUTE) { BoomNavScreen(this) { LibrarySettingsScreen(onBack = back, onOpenTagAudit = onOpenTagAudit) } }
     composable(PLAYBACK_SETTINGS_ROUTE) { BoomNavScreen(this) { PlaybackSettingsScreen(onBack = back) } }
     composable(SHARE_SETTINGS_ROUTE) { BoomNavScreen(this) { ShareSettingsScreen(onBack = back) } }
-    composable(SYSTEM_SETTINGS_ROUTE) { BoomNavScreen(this) { SystemSettingsScreen(onBack = back) } }
+    composable(SYSTEM_SETTINGS_ROUTE) { BoomNavScreen(this) { SystemSettingsScreen(onBack = back, onTestReleaseAlert = onTestReleaseAlert) } }
     composable(ABOUT_ROUTE) { BoomNavScreen(this) { AboutScreen(onBack = back) } }
 }

@@ -5,6 +5,7 @@ package com.boomlistener.feature.settings
 
 import com.boomlistener.core.common.DiagnosticLog
 import android.widget.Toast
+import kotlinx.coroutines.launch
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,9 +56,11 @@ import com.boomlistener.core.player.PlaybackSettingsData
  * dos seus dados.
  */
 @Composable
-internal fun SystemSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SystemSettingsScreen(onBack: () -> Unit, onTestReleaseAlert: suspend (Int) -> Int, modifier: Modifier = Modifier) {
     val host = LocalContext.current
     val context = host.applicationContext
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var testIndex by remember { mutableStateOf(0) }
     val playback = remember { PlaybackSettingsData.get(context) }
     val prefs by playback.prefs.collectAsStateWithLifecycle()
     val offline by OfflineMode.enabled.collectAsStateWithLifecycle()
@@ -177,6 +180,23 @@ internal fun SystemSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modif
                             } else {
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                                 host.startActivity(Intent.createChooser(send, null))
+                            }
+                        },
+                    )
+                    BoomSettingsItem(
+                        icon = null,
+                        title = stringResource(R.string.feature_settings_diagnostic_test_release),
+                        subtitle = stringResource(R.string.feature_settings_diagnostic_test_release_summary),
+                        onClick = {
+                            val index = testIndex++
+                            scope.launch {
+                                val message = when (onTestReleaseAlert(index)) {
+                                    0 -> R.string.feature_settings_diagnostic_test_release_sent
+                                    1 -> R.string.feature_settings_diagnostic_test_release_none
+                                    2 -> R.string.feature_settings_diagnostic_test_release_permission
+                                    else -> R.string.feature_settings_diagnostic_test_release_failed
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                             }
                         },
                     )

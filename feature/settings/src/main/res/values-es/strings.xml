@@ -181,6 +181,12 @@
     <string name="feature_settings_diagnostic_clear">Borrar el registro</string>
     <string name="feature_settings_diagnostic_empty">El registro está vacío.</string>
     <string name="feature_settings_diagnostic_cleared">Registro borrado</string>
+    <string name="feature_settings_diagnostic_test_release">Probar aviso de lanzamiento</string>
+    <string name="feature_settings_diagnostic_test_release_summary">Envía un aviso real con el último lanzamiento de un artista que sigues (cada toque usa el siguiente artista). Temporal.</string>
+    <string name="feature_settings_diagnostic_test_release_sent">Aviso de prueba enviado</string>
+    <string name="feature_settings_diagnostic_test_release_none">Aún no sigues a ningún artista</string>
+    <string name="feature_settings_diagnostic_test_release_permission">Permite primero las notificaciones de la app</string>
+    <string name="feature_settings_diagnostic_test_release_failed">No pude obtener el lanzamiento (sin conexión o modo sin conexión)</string>
     <string name="feature_settings_system_background">Segundo plano</string>
     <string name="feature_settings_stop_on_swipe">Cerrar al quitarla de recientes</string>
     <string name="feature_settings_stop_on_swipe_summary">Quitar la app de las apps recientes detiene la música y cierra la app. Desactivado: la música sigue sonando</string>
