@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -25,6 +27,13 @@ import kotlinx.coroutines.launch
 object BoomWidgetUpdates {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
+
+    /**
+     * Pede que o widget que já está sendo desenhado leia o estado de novo. Pela documentação do Glance,
+     * `update`/`updateAll` não reiniciam o `provideGlance` enquanto ele roda: quem está desenhado precisa
+     * observar os dados dentro da composição.
+     */
+    internal val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Chamado ao abrir o app: só liga se a pessoa já tem o widget na tela inicial. */
     fun startIfWidgetsExist(context: Context) {
@@ -49,6 +58,8 @@ object BoomWidgetUpdates {
                 if (shouldRefresh(lastKey, key, lastAt, now)) {
                     lastKey = key
                     lastAt = now
+                    refresh.tryEmit(Unit)
+                    // Se não há desenho ativo, abre um novo (e estende o tempo do que está ativo).
                     runCatching { BoomPlayerWidget().updateAll(app) }
                 }
             }

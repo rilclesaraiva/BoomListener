@@ -126,11 +126,6 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
         player.setMediaItems(order, 0, 0L)
         player.prepare()
         player.play()
-        // TEMPORÁRIO (28/11/2026): só contagens.
-        com.boomlistener.core.common.DiagnosticLog.log(
-            "aleatorio",
-            "playShuffled: recebeu=${tracks.size} fila=${player.mediaItemCount} repetir=${player.repeatMode} aleatorio=${player.shuffleModeEnabled}",
-        )
     }
 
     override fun togglePlayPause() = withController { player ->
@@ -259,8 +254,6 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
             player.replaceMediaItems(1, count, round.drop(1))
         }
         lastIndex = index
-        // TEMPORÁRIO (28/11/2026): só contagens.
-        com.boomlistener.core.common.DiagnosticLog.log("aleatorio", "troca: fila=$count posicao=$index repetir=${player.repeatMode}")
     }
 
     override fun cycleRepeatMode() = withController { player ->

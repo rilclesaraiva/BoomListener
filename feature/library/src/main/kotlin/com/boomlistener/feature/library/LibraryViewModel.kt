@@ -107,13 +107,7 @@ internal class LibraryViewModel(
     }
 
     fun shuffleAll() {
-        val state = uiState.value as? LibraryUiState.Success ?: return
-        val visible = state.tracks
-        // TEMPORÁRIO (28/11/2026): só contagens, para achar por que o aleatório da Home ficou preso a um artista.
-        com.boomlistener.core.common.DiagnosticLog.log(
-            "aleatorio",
-            "Home: lista=${visible.size} total=${state.totalCount} buscaCom=${state.query.length}letras",
-        )
+        val visible = (uiState.value as? LibraryUiState.Success)?.tracks ?: return
         if (visible.isNotEmpty()) player.playShuffled(visible)
     }
 

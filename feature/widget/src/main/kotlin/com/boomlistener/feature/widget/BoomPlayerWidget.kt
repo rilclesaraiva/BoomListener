@@ -6,6 +6,8 @@ package com.boomlistener.feature.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
@@ -54,8 +56,14 @@ class BoomPlayerWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val model = WidgetModelLoader.load(context)
-        provideContent { GlanceTheme { WidgetContent(model) } }
+        val initial = WidgetModelLoader.load(context)
+        provideContent {
+            // Enquanto o desenho está ativo, ele mesmo relê o estado a cada pedido (a barra anda, os botões mudam).
+            val model by produceState(initial) {
+                BoomWidgetUpdates.refresh.collect { value = WidgetModelLoader.load(context) }
+            }
+            GlanceTheme { WidgetContent(model) }
+        }
     }
 }
 
