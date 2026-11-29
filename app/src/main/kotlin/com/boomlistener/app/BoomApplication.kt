@@ -16,6 +16,7 @@ import com.boomlistener.data.wellbeing.splitGenres
 import com.boomlistener.data.profile.ProfileData
 import com.boomlistener.feature.profile.WrappedNotification
 import com.boomlistener.feature.releases.ReleaseAlerts
+import com.boomlistener.feature.widget.BoomWidgetUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,8 @@ class BoomApplication : Application() {
         // Confere lançamentos dos artistas seguidos a cada ~12 h (avisos no celular).
         ReleaseAlerts.schedule(this)
         WrappedNotification.schedule(this)
+        // Widget na tela inicial: mantém ele em dia enquanto o app roda (só liga se houver um).
+        BoomWidgetUpdates.startIfWidgetsExist(this)
         PlaybackHooks.onListened = { play ->
             appScope.launch {
                 history.record(HistoryEntry(play.uri, play.title, play.artist, play.album, play.timestampMs))

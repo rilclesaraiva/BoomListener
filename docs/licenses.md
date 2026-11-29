@@ -20,6 +20,7 @@ BoomListener is free software, licensed under the **GNU General Public License v
 | DataStore | Google | Apache License 2.0 |
 | Kotlin and kotlinx.coroutines | JetBrains | Apache License 2.0 |
 | Palette | Google | Apache License 2.0 |
+| Jetpack Glance (home screen widget) | Google | Apache License 2.0 |
 | Reorderable | Calvin Liang | Apache License 2.0 |
 | TagLib | TagLib team | LGPL 2.1 / MPL 1.1 |
 | TagLib for Android | Kyant | Apache License 2.0 |

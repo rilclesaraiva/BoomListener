@@ -92,6 +92,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:history"))
     implementation(project(":feature:profile"))
+    implementation(project(":feature:widget"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
