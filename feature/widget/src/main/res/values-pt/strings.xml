@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_widget_name">Player do BoomListener</string>
-    <string name="feature_widget_description">Capa, título e botões de anterior, tocar e próxima.</string>
+    <string name="feature_widget_description">Capa, título e botões de favorita, anterior, tocar, próxima e aleatório.</string>
     <string name="feature_widget_nothing">Nada tocando</string>
     <string name="feature_widget_open_hint">Toque para abrir o BoomListener</string>
     <string name="feature_widget_cd_cover">Capa</string>
@@ -9,4 +9,6 @@
     <string name="feature_widget_cd_pause">Pausar</string>
     <string name="feature_widget_cd_previous">Anterior</string>
     <string name="feature_widget_cd_next">Próxima</string>
+    <string name="feature_widget_cd_favorite">Favorita</string>
+    <string name="feature_widget_cd_shuffle">Aleatório</string>
 </resources>

@@ -9,17 +9,19 @@ import android.content.Context
 import androidx.glance.appwidget.updateAll
 import com.boomlistener.core.common.DiagnosticLog
 import com.boomlistener.core.player.PlayerConnection
+import com.boomlistener.data.library.FavoritesData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
  * Mantém o widget em dia enquanto o processo do app está vivo (o serviço de reprodução roda nele):
- * redesenha quando algo visível muda (música ou tocando/pausado).
+ * redesenha quando algo visível muda (música, tocar/pausar, aleatório ou coração).
  * Só liga se houver widget na tela, e desliga quando o último é removido.
  */
 object BoomWidgetUpdates {
@@ -46,10 +48,11 @@ object BoomWidgetUpdates {
         val app = context.applicationContext
         job = scope.launch {
             val controller = PlayerConnection.controller(app)
+            val favorites = FavoritesData.repository(app).favorites
             var lastKey: RefreshKey? = null
-            controller.state.collect { state ->
+            combine(controller.state, favorites) { state, favs -> state to favs }.collect { (state, favs) ->
                 val item = state.item
-                val key = RefreshKey(item?.uri, item?.title, item?.artist, state.isPlaying)
+                val key = RefreshKey(item?.uri, item?.title, item?.artist, state.isPlaying, state.shuffle, item != null && item.uri in favs)
                 if (shouldRefresh(lastKey, key)) {
                     lastKey = key
                     DiagnosticLog.log("widget", "redesenha: música=${item != null} tocando=${state.isPlaying}")

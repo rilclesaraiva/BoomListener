@@ -7,6 +7,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.boomlistener.core.player.NowPlayingItem
 import com.boomlistener.core.player.PlayerConnection
+import com.boomlistener.data.library.FavoritesData
 import com.boomlistener.data.library.LibraryData
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -15,6 +16,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal data class WidgetModel(
     val item: NowPlayingItem?,
     val isPlaying: Boolean,
+    val shuffle: Boolean,
+    val favorite: Boolean,
     val cover: Bitmap?,
     val palette: WidgetPalette?,
 )
@@ -34,6 +37,7 @@ internal object WidgetModelLoader {
         // Processo recém-aberto (o widget pode chamar antes do app): espera a conexão com o player.
         val state = withTimeoutOrNull(CONNECT_WAIT_MS) { controller.state.first { it.item != null } } ?: controller.state.value
         val item = state.item
+        val favorites = FavoritesData.repository(context).favorites.value
         var cover: Bitmap? = null
         var palette: WidgetPalette? = null
         if (item != null) {
@@ -47,6 +51,13 @@ internal object WidgetModelLoader {
                 cache = CoverCache(item.uri, cover, palette)
             }
         }
-        return WidgetModel(item = item, isPlaying = state.isPlaying, cover = cover, palette = palette)
+        return WidgetModel(
+            item = item,
+            isPlaying = state.isPlaying,
+            shuffle = state.shuffle,
+            favorite = item != null && item.uri in favorites,
+            cover = cover,
+            palette = palette,
+        )
     }
 }

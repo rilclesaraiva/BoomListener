@@ -7,15 +7,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ## [Unreleased]
 
 ### Added
-- **Home screen widget (4×1):** a player widget like YouTube Music's: the cover, \"title – artist\" and three simple buttons (previous, play/pause, next), with the same icons as the app. Its colors come from the cover or, with no cover, from your system colors. Add it from your launcher's widgets list.
+- **Home screen widget (4×1):** a player widget like YouTube Music's: the cover, "title – artist" on top and five buttons below it in the same places as YouTube Music: favorite, previous, play/pause, next and shuffle (lit when on), with the same icons as the app. Its colors come from the cover or, with no cover, from your system colors. Add it from your launcher's widgets list.
 - **Temporary release-notice test** (Settings → System → Diagnostics): a "Test release notice" entry sends a real notice with the latest release of one of the artists you follow (each tap uses the next artist), so you can check how it looks. It does not touch your known releases. Only in test builds; it will be removed before the next public release.
 - **Temporary back-gesture log** (Settings → System → Diagnostics, off by default): to track down a bug where the system back gesture closes the app from Settings, the app can keep on your phone a short text log of screen names and counts (never song names). Nothing is sent by itself; you share it yourself. This is only in test builds and will be removed before the next public release.
 - **Repeated songs in the tag scan:** after a scan (Settings → Library → Tag scan), a new "Repeated songs" entry lists songs that look like the same one: same title and artist (ignoring accents, capital letters and "feat. …") and nearly the same length. Live, remix or acoustic versions and songs by different artists with the same title are not mixed up. It is only a suggestion based on tags: nothing is ever removed for you, and tapping a group opens its songs in the tag editor so you can compare them.
 
 ### Changed
-- **Album page counts songs with several artists in the tag:** a song tagged "Artist, Orchestra" now counts as yours in that artist's album (and plays with "Play what you have"). The artist page is unchanged.
+- **Songs with several artists in the tag count for each of them:** a song tagged "Artist, Orchestra" now shows on the artist page of both, and counts as yours in their albums. Band names with a comma (like "Earth, Wind & Fire") still work.
 - **Shuffle on the Music tab always shuffles your whole library**, even if the search box still has text. Before, it only shuffled the search results, so a forgotten search (for example an artist with two songs) made it play just those. To shuffle one artist, open the artist and shuffle there.
-- **Home screen widget is slimmer:** it keeps a fixed height instead of filling a tall widget cell, and it has no progress bar, shuffle, repeat or heart buttons.
+- **Home screen widget is slimmer:** it keeps a fixed height instead of filling a tall widget cell, and it has no progress bar or repeat button.
 - **Release notices look more like YouTube Music's:** each new release notice now shows its cover (small next to the text when collapsed, large when expanded) and says the type before the title ("Single · Title"). Without internet for the cover, the notice still appears, just without the image.
 - **The app icon in the player notification:** the player controls (notification and lock screen) now show the BoomListener icon instead of Android's generic play circle. Android decides how to tint it, so on some phones it may still look different.
 - **Faster highlights in the Profile's orange card:** they now change every 3.5 seconds instead of 5.

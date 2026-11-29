@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetLogicTest {
-    private val key = RefreshKey("a", "Как дела", "Shluzov", true)
+    private val key = RefreshKey("a", "Как дела", "Shluzov", true, false, false)
 
     @Test
     fun `refreshes on the first state`() {
@@ -21,6 +21,8 @@ class WidgetLogicTest {
         assertTrue(shouldRefresh(key, key.copy(isPlaying = false)))
         assertTrue(shouldRefresh(key, key.copy(uri = "b", title = "Outra")))
         assertTrue(shouldRefresh(key, key.copy(artist = "Outro")))
+        assertTrue(shouldRefresh(key, key.copy(shuffle = true)))
+        assertTrue(shouldRefresh(key, key.copy(favorite = true)))
     }
 
     @Test

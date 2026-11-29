@@ -61,6 +61,20 @@ class ArtistLogicTest {
     }
 
     @Test
+    fun tagComVariosArtistasContaParaCadaUm() {
+        val tracks = listOf(
+            track(1, "Pie Jesu", "Patricia Janečková, Orchester Viva Music", "A"),
+            track(2, "Vtedy", "Patricia Janečková", "A"),
+            track(3, "Outra", "Mariana", "B"),
+            track(4, "Wind", "Earth, Wind & Fire", "C"),
+        )
+        assertEquals(listOf(1L, 2L), tracksOfArtist(tracks, "Patricia Janeckova").map { it.id })
+        assertEquals(listOf(1L), tracksOfArtist(tracks, "Orchester Viva Music").map { it.id })
+        assertEquals(emptyList<Long>(), tracksOfArtist(tracks, "Ana").map { it.id })
+        assertEquals(listOf(4L), tracksOfArtist(tracks, "Earth, Wind & Fire").map { it.id })
+    }
+
+    @Test
     fun albunsContadosSemRepetirEdicoes() {
         assertEquals(2, localAlbumCount(tracksOfArtist(library, "Djavan")))
     }
@@ -260,7 +274,7 @@ class AlbumCandidatesTest {
     }
 
     @Test
-    fun artistaNaoVazioNemTagVaziaCasamPorEngano() {
+    fun artistaEAlbumVaziosNaoCasamPorEngano() {
         val sem = listOf(track(9, "X", null, null))
         assertEquals(emptyList<Long>(), albumCandidates(sem, "", "").map { it.id })
     }

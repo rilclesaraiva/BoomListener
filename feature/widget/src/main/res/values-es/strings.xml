@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_widget_name">Reproductor de BoomListener</string>
-    <string name="feature_widget_description">Portada, título y botones de anterior, reproducir y siguiente.</string>
+    <string name="feature_widget_description">Portada, título y botones de favorita, anterior, reproducir, siguiente y aleatorio.</string>
     <string name="feature_widget_nothing">Nada en reproducción</string>
     <string name="feature_widget_open_hint">Toca para abrir BoomListener</string>
     <string name="feature_widget_cd_cover">Portada</string>
@@ -9,4 +9,6 @@
     <string name="feature_widget_cd_pause">Pausar</string>
     <string name="feature_widget_cd_previous">Anterior</string>
     <string name="feature_widget_cd_next">Siguiente</string>
+    <string name="feature_widget_cd_favorite">Favorita</string>
+    <string name="feature_widget_cd_shuffle">Aleatorio</string>
 </resources>

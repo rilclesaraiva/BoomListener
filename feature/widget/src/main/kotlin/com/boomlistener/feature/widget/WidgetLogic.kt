@@ -9,6 +9,8 @@ internal data class RefreshKey(
     val title: String?,
     val artist: String?,
     val isPlaying: Boolean,
+    val shuffle: Boolean,
+    val favorite: Boolean,
 )
 
 internal fun shouldRefresh(previous: RefreshKey?, current: RefreshKey): Boolean = previous != current

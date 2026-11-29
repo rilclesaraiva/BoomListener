@@ -9,6 +9,9 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import com.boomlistener.core.common.DiagnosticLog
 import com.boomlistener.core.player.PlayerConnection
+import com.boomlistener.data.library.FavoritesData
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Os botões do widget: os mesmos comandos do player do app. O widget se redesenha sozinho com a mudança
@@ -28,6 +31,23 @@ internal class PlayPauseAction : ActionCallback {
 internal class NextAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
         press(context, "próxima") { it.next() }
+}
+
+internal class ShuffleAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+        press(context, "aleatório") { it.toggleShuffle() }
+}
+
+internal class FavoriteAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        DiagnosticLog.log("widget", "toque: coração")
+        BoomWidgetUpdates.start(context)
+        val controller = PlayerConnection.controller(context)
+        val item = controller.state.value.item
+            ?: withTimeoutOrNull(1_500L) { controller.state.first { it.item != null } }?.item
+            ?: return
+        FavoritesData.repository(context).toggle(item.uri)
+    }
 }
 
 private inline fun press(context: Context, name: String, command: (com.boomlistener.core.player.PlaybackController) -> Unit) {

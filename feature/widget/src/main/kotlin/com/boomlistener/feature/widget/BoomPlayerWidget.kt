@@ -139,10 +139,16 @@ private fun ColumnScope.Controls(model: WidgetModel, palette: WidgetPalette, den
     val context = LocalContext.current
     val iconPx = (IconSize.value * density).toInt()
     fun icon(vector: ImageVector) = ImageProvider(vector.toBitmap(iconPx, palette.primaryText))
-    // Cinco espaços iguais, como os do YT Music (que tem "não gosto" e "gosto" nas pontas): os três botões
-    // ficam nos mesmos lugares dele, nos espaços do meio.
+    // Cinco espaços iguais, nos mesmos lugares do YT Music: coração onde ele tem "não gosto", aleatório onde
+    // tem "gosto" (aceso quando ligado, apagado quando desligado) e os três do meio iguais aos dele.
     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = GlanceModifier.defaultWeight()) {}
+        Slot {
+            IconButton(
+                icon(if (model.favorite) BoomIcons.Favorite else BoomIcons.FavoriteBorder),
+                context.getString(R.string.feature_widget_cd_favorite),
+                actionRunCallback<FavoriteAction>(),
+            )
+        }
         Slot { IconButton(icon(BoomIcons.SkipPrevious), context.getString(R.string.feature_widget_cd_previous), actionRunCallback<PreviousAction>()) }
         Slot {
             IconButton(
@@ -152,7 +158,13 @@ private fun ColumnScope.Controls(model: WidgetModel, palette: WidgetPalette, den
             )
         }
         Slot { IconButton(icon(BoomIcons.SkipNext), context.getString(R.string.feature_widget_cd_next), actionRunCallback<NextAction>()) }
-        Box(modifier = GlanceModifier.defaultWeight()) {}
+        Slot {
+            IconButton(
+                ImageProvider(BoomIcons.Shuffle.toBitmap(iconPx, if (model.shuffle) palette.primaryText else palette.dimIcon)),
+                context.getString(R.string.feature_widget_cd_shuffle),
+                actionRunCallback<ShuffleAction>(),
+            )
+        }
     }
 }
 

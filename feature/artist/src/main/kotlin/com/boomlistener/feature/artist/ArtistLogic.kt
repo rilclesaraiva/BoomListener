@@ -9,29 +9,29 @@ import com.boomlistener.core.model.Release
 import com.boomlistener.core.model.Track
 import com.boomlistener.data.deezer.comparableTitle
 import com.boomlistener.data.deezer.primaryArtistName
+import com.boomlistener.data.deezer.splitArtistNames
 
-/** Músicas da biblioteca que são deste artista (inclui "feat." dele mesmo). */
+/**
+ * Músicas da biblioteca que são deste artista: o nome da tag é o dele (inclui "feat." dele mesmo) ou ele é
+ * um dos artistas de uma tag com vários ("Patricia Janečková, Orchester Viva Music" conta para os dois).
+ * Pedido do mantenedor em 29/11/2026, para a página do artista e a do álbum baterem; o nome inteiro com
+ * vírgula ("Earth, Wind & Fire") continua achando as suas músicas.
+ */
 internal fun tracksOfArtist(allTracks: List<Track>, artistName: String): List<Track> {
     val wanted = primaryArtistName(artistName).normalizedForSearch()
     return allTracks.filter { track ->
-        track.artist?.let { primaryArtistName(it).normalizedForSearch() } == wanted
+        val tag = track.artist ?: return@filter false
+        primaryArtistName(tag).normalizedForSearch() == wanted ||
+            splitArtistNames(tag).any { it.normalizedForSearch() == wanted }
     }
 }
 
-/**
- * Músicas da biblioteca que podem ser do álbum aberto: as do artista (nome exato, como na página dele) e
- * também as de tag composta ("Artista, Orquestra"), quando o nome da tag contém o do artista (ou o
- * contrário) ou quando o álbum da música é este. Só a página do álbum usa isto: a página do artista
- * continua buscando o nome exato (decisão de 16/11/2026).
- */
+/** Músicas que podem ser do álbum aberto: as do artista (como na página dele) ou cujo álbum tem este nome. */
 internal fun albumCandidates(allTracks: List<Track>, artistName: String, albumTitle: String): List<Track> {
-    val artist = primaryArtistName(artistName).normalizedForSearch()
+    val ofArtist = tracksOfArtist(allTracks, artistName).toSet()
     val album = comparableTitle(albumTitle)
     return allTracks.filter { track ->
-        val tag = track.artist?.normalizedForSearch().orEmpty()
-        val sameArtist = artist.isNotEmpty() && tag.isNotEmpty() && (tag.contains(artist) || artist.contains(tag))
-        val sameAlbum = album.isNotEmpty() && track.album?.let(::comparableTitle) == album
-        sameArtist || sameAlbum
+        track in ofArtist || (album.isNotEmpty() && track.album?.let(::comparableTitle) == album)
     }
 }
 

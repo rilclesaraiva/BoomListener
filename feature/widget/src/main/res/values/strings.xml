@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_widget_name">BoomListener player</string>
-    <string name="feature_widget_description">Cover, title and previous, play and next buttons.</string>
+    <string name="feature_widget_description">Cover, title and favorite, previous, play, next and shuffle buttons.</string>
     <string name="feature_widget_nothing">Nothing playing</string>
     <string name="feature_widget_open_hint">Tap to open BoomListener</string>
     <string name="feature_widget_cd_cover">Cover</string>
@@ -9,4 +9,6 @@
     <string name="feature_widget_cd_pause">Pause</string>
     <string name="feature_widget_cd_previous">Previous</string>
     <string name="feature_widget_cd_next">Next</string>
+    <string name="feature_widget_cd_favorite">Favorite</string>
+    <string name="feature_widget_cd_shuffle">Shuffle</string>
 </resources>
