@@ -238,6 +238,34 @@ class AlbumLogicTest {
     }
 }
 
+class AlbumCandidatesTest {
+    private val all = listOf(
+        track(1, "Pie Jesu (Requiem)", "Patricia Janečková, Orchester Viva Music", "Patricia Janeckova"),
+        track(2, "Vtedy na západe", "Patricia Janečková", "Patricia Janeckova"),
+        track(3, "Pie Jesu", "Outra Pessoa", "Outro Álbum"),
+        track(4, "Faixa do álbum", "Fulano & Coro", "Patricia Janeckova"),
+        track(5, "Samurai", "Djavan", "Luz"),
+    )
+
+    @Test
+    fun incluiTagCompostaEMesmoAlbumMasNaoHomonimoDeTitulo() {
+        val ids = albumCandidates(all, "Patricia Janeckova", "Patricia Janeckova").map { it.id }
+        assertEquals(listOf(1L, 2L, 4L), ids)
+    }
+
+    @Test
+    fun acentosNaoImportam() {
+        val ids = albumCandidates(all, "Patricia Janečková", "Outro").map { it.id }
+        assertEquals(listOf(1L, 2L), ids)
+    }
+
+    @Test
+    fun artistaNaoVazioNemTagVaziaCasamPorEngano() {
+        val sem = listOf(track(9, "X", null, null))
+        assertEquals(emptyList<Long>(), albumCandidates(sem, "", "").map { it.id })
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()

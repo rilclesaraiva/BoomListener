@@ -48,7 +48,7 @@ internal class AlbumViewModel(
         viewModelScope.launch {
             _state.value = when (val result = deezer.album(albumId)) {
                 is AlbumResult.Found -> {
-                    val mine = tracksOfArtist(library.getTracks(), artistName.ifBlank { result.album.artistName })
+                    val mine = albumCandidates(library.getTracks(), artistName.ifBlank { result.album.artistName }, result.album.release.title)
                     AlbumUiState.Ready(result.album, matchAlbumTracks(result.album.tracks, mine))
                 }
                 AlbumResult.Failed -> AlbumUiState.Failed

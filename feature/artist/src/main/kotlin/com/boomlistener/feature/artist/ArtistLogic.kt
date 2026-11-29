@@ -18,6 +18,23 @@ internal fun tracksOfArtist(allTracks: List<Track>, artistName: String): List<Tr
     }
 }
 
+/**
+ * Músicas da biblioteca que podem ser do álbum aberto: as do artista (nome exato, como na página dele) e
+ * também as de tag composta ("Artista, Orquestra"), quando o nome da tag contém o do artista (ou o
+ * contrário) ou quando o álbum da música é este. Só a página do álbum usa isto: a página do artista
+ * continua buscando o nome exato (decisão de 16/11/2026).
+ */
+internal fun albumCandidates(allTracks: List<Track>, artistName: String, albumTitle: String): List<Track> {
+    val artist = primaryArtistName(artistName).normalizedForSearch()
+    val album = comparableTitle(albumTitle)
+    return allTracks.filter { track ->
+        val tag = track.artist?.normalizedForSearch().orEmpty()
+        val sameArtist = artist.isNotEmpty() && tag.isNotEmpty() && (tag.contains(artist) || artist.contains(tag))
+        val sameAlbum = album.isNotEmpty() && track.album?.let(::comparableTitle) == album
+        sameArtist || sameAlbum
+    }
+}
+
 /** Quantos álbuns diferentes do artista existem na biblioteca. */
 internal fun localAlbumCount(tracks: List<Track>): Int =
     tracks.mapNotNull { it.album?.let(::comparableTitle) }.filter { it.isNotEmpty() }.distinct().size
