@@ -13,3 +13,9 @@
 # TagLib (leitura e gravação de tags): o código nativo (JNI) cria e chama
 # estas classes pelo nome, coisa que o R8 não enxerga.
 -keep class com.kyant.taglib.** { *; }
+
+# Widget (Glance): o Android cria os botões do widget pelo nome da classe, com o construtor vazio;
+# a regra do próprio Glance mantém só a classe, então o construtor fica explícito aqui.
+-keepclassmembers class * extends androidx.glance.appwidget.action.ActionCallback {
+    <init>();
+}

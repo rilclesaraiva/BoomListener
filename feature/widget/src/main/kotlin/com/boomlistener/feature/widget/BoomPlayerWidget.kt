@@ -30,7 +30,6 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
-import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
@@ -44,13 +43,11 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.boomlistener.core.designsystem.component.BoomIcons
-import com.boomlistener.core.player.RepeatMode
 
 /**
- * Widget de tela inicial, 4×1: capa quadrada, título e artista, aleatório, tocar/pausar, repetir e coração,
- * e a barra de progresso do player (reta, com vão em volta da bolinha). Fundo e destaque vêm da capa
- * (como o YT Music); sem capa, da cor dinâmica do sistema. Os ícones são os `BoomIcons` do app.
- * O Android não anima widgets: a barra é redesenhada a cada poucos segundos (ver `BoomWidgetUpdates`).
+ * Widget de tela inicial, como o do YT Music: capa quadrada, "título – artista" numa linha só e três botões
+ * simples (anterior, tocar/pausar, próxima), sem barra de progresso. O fundo vem da capa; sem capa, da cor
+ * dinâmica do sistema. Os ícones são os `BoomIcons` do app.
  */
 class BoomPlayerWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -58,7 +55,7 @@ class BoomPlayerWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val initial = WidgetModelLoader.load(context)
         provideContent {
-            // Enquanto o desenho está ativo, ele mesmo relê o estado a cada pedido (a barra anda, os botões mudam).
+            // Enquanto o desenho está ativo, ele mesmo relê o estado a cada pedido (música e tocar/pausar).
             val model by produceState(initial) {
                 BoomWidgetUpdates.refresh.collect { value = WidgetModelLoader.load(context) }
             }
@@ -68,8 +65,8 @@ class BoomPlayerWidget : GlanceAppWidget() {
 }
 
 private val CornerRadius = 24.dp
-private val CardHeight = 84.dp
-private val IconSize = 20.dp
+private val CardHeight = 76.dp
+private val IconSize = 28.dp
 
 @Composable
 private fun WidgetContent(model: WidgetModel) {
@@ -84,46 +81,20 @@ private fun WidgetContent(model: WidgetModel) {
     // O launcher pode dar uma altura maior que a do desenho: o cartão fica com no máximo CardHeight, centrado.
     val cardHeight = if (size.height < CardHeight) size.height else CardHeight
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Box(
-        modifier = GlanceModifier.fillMaxWidth().height(cardHeight).background(ColorProvider(Color(palette.background))).cornerRadius(CornerRadius).clickable(open),
-    ) {
-        Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Cover(model, cardHeight, density, palette)
-            Column(modifier = GlanceModifier.fillMaxSize().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 6.dp)) {
-                Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = item?.title ?: context.getString(R.string.feature_widget_nothing),
-                            style = TextStyle(color = ColorProvider(Color(palette.primaryText)), fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = item?.artist ?: context.getString(R.string.feature_widget_open_hint),
-                            style = TextStyle(color = ColorProvider(Color(palette.secondaryText)), fontSize = 12.sp),
-                            maxLines = 1,
-                        )
-                    }
-                    if (item != null) Controls(model, palette, density)
-                }
-                if (item != null) {
-                    val barWidth = size.width - cardHeight - 24.dp
-                    val bar = drawProgressBar(
-                        widthPx = (barWidth.value * density).toInt(),
-                        heightPx = (BarDims.HEIGHT * density).toInt(),
-                        density = density,
-                        fraction = model.fraction,
-                        palette = palette,
-                    )
-                    Image(
-                        provider = ImageProvider(bar),
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = GlanceModifier.fillMaxWidth().height(BarDims.HEIGHT.dp),
-                    )
-                }
+        Box(
+            modifier = GlanceModifier.fillMaxWidth().height(cardHeight).background(ColorProvider(Color(palette.background))).cornerRadius(CornerRadius).clickable(open),
+        ) {
+            Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Cover(model, cardHeight, density, palette)
+                Text(
+                    text = if (item != null) widgetLine(item.title, item.artist) else context.getString(R.string.feature_widget_nothing),
+                    style = TextStyle(color = ColorProvider(Color(palette.primaryText)), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 2,
+                    modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp),
+                )
+                if (item != null) Controls(model, palette, density)
             }
         }
-    }
     }
 }
 
@@ -150,7 +121,7 @@ private fun Cover(model: WidgetModel, height: androidx.compose.ui.unit.Dp, densi
 private fun placeholder(sizePx: Int, palette: WidgetPalette, density: Float): android.graphics.Bitmap {
     val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
     bitmap.eraseColor(withAlpha(palette.primaryText, 0.12f))
-    val icon = BoomIcons.MusicNote.toBitmap((IconSize.value * 1.6f * density).toInt(), palette.dimIcon)
+    val icon = BoomIcons.MusicNote.toBitmap((IconSize.value * 1.2f * density).toInt(), palette.dimIcon)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawBitmap(icon, (sizePx - icon.width) / 2f, (sizePx - icon.height) / 2f, null)
     return bitmap
@@ -160,34 +131,15 @@ private fun placeholder(sizePx: Int, palette: WidgetPalette, density: Float): an
 private fun Controls(model: WidgetModel, palette: WidgetPalette, density: Float) {
     val context = LocalContext.current
     val iconPx = (IconSize.value * density).toInt()
-    fun icon(vector: ImageVector, color: Int) = ImageProvider(vector.toBitmap(iconPx, color))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    fun icon(vector: ImageVector) = ImageProvider(vector.toBitmap(iconPx, palette.primaryText))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.padding(end = 8.dp)) {
+        IconButton(icon(BoomIcons.SkipPrevious), context.getString(R.string.feature_widget_cd_previous), actionRunCallback<PreviousAction>())
         IconButton(
-            icon(BoomIcons.Shuffle, if (model.shuffle) palette.accent else palette.dimIcon),
-            context.getString(R.string.feature_widget_cd_shuffle),
-            actionRunCallback<ShuffleAction>(),
+            icon(if (model.isPlaying) BoomIcons.Pause else BoomIcons.Play),
+            context.getString(if (model.isPlaying) R.string.feature_widget_cd_pause else R.string.feature_widget_cd_play),
+            actionRunCallback<PlayPauseAction>(),
         )
-        Box(
-            modifier = GlanceModifier.size(width = 44.dp, height = 28.dp).background(ColorProvider(Color(palette.accent))).cornerRadius(14.dp)
-                .clickable(actionRunCallback<PlayPauseAction>()),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = icon(if (model.isPlaying) BoomIcons.Pause else BoomIcons.Play, palette.onAccent),
-                contentDescription = context.getString(if (model.isPlaying) R.string.feature_widget_cd_pause else R.string.feature_widget_cd_play),
-                modifier = GlanceModifier.size(IconSize),
-            )
-        }
-        IconButton(
-            icon(if (model.repeat == RepeatMode.One) BoomIcons.RepeatOne else BoomIcons.Repeat, if (model.repeat == RepeatMode.Off) palette.dimIcon else palette.accent),
-            context.getString(R.string.feature_widget_cd_repeat),
-            actionRunCallback<RepeatAction>(),
-        )
-        IconButton(
-            icon(if (model.favorite) BoomIcons.Favorite else BoomIcons.FavoriteBorder, if (model.favorite) palette.accent else palette.primaryText),
-            context.getString(R.string.feature_widget_cd_favorite),
-            actionRunCallback<FavoriteAction>(),
-        )
+        IconButton(icon(BoomIcons.SkipNext), context.getString(R.string.feature_widget_cd_next), actionRunCallback<NextAction>())
     }
 }
 
@@ -196,7 +148,7 @@ private fun IconButton(provider: ImageProvider, description: String, action: Act
     Image(
         provider = provider,
         contentDescription = description,
-        modifier = GlanceModifier.size(32.dp).padding(6.dp).clickable(action),
+        modifier = GlanceModifier.size(44.dp).padding(8.dp).clickable(action),
     )
 }
 
@@ -204,15 +156,10 @@ private fun IconButton(provider: ImageProvider, description: String, action: Act
 @Composable
 private fun themePalette(context: Context): WidgetPalette {
     val colors = GlanceTheme.colors
-    val background = colors.surfaceVariant.getColor(context).toArgb()
     val text = colors.onSurface.getColor(context).toArgb()
     return WidgetPalette(
-        background = background,
+        background = colors.surfaceVariant.getColor(context).toArgb(),
         primaryText = text,
-        secondaryText = withAlpha(text, 0.7f),
-        accent = colors.primary.getColor(context).toArgb(),
-        onAccent = colors.onPrimary.getColor(context).toArgb(),
-        track = withAlpha(text, 0.25f),
         dimIcon = withAlpha(text, 0.5f),
     )
 }
