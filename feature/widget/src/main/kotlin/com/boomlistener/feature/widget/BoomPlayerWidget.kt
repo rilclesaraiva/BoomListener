@@ -68,6 +68,7 @@ class BoomPlayerWidget : GlanceAppWidget() {
 }
 
 private val CornerRadius = 24.dp
+private val CardHeight = 84.dp
 private val IconSize = 20.dp
 
 @Composable
@@ -80,11 +81,14 @@ private fun WidgetContent(model: WidgetModel) {
         context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
     )
     val item = model.item
+    // O launcher pode dar uma altura maior que a do desenho: o cartão fica com no máximo CardHeight, centrado.
+    val cardHeight = if (size.height < CardHeight) size.height else CardHeight
+    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Box(
-        modifier = GlanceModifier.fillMaxSize().background(ColorProvider(Color(palette.background))).cornerRadius(CornerRadius).clickable(open),
+        modifier = GlanceModifier.fillMaxWidth().height(cardHeight).background(ColorProvider(Color(palette.background))).cornerRadius(CornerRadius).clickable(open),
     ) {
         Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Cover(model, size.height, density, palette)
+            Cover(model, cardHeight, density, palette)
             Column(modifier = GlanceModifier.fillMaxSize().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 6.dp)) {
                 Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = GlanceModifier.defaultWeight()) {
@@ -102,7 +106,7 @@ private fun WidgetContent(model: WidgetModel) {
                     if (item != null) Controls(model, palette, density)
                 }
                 if (item != null) {
-                    val barWidth = size.width - size.height - 24.dp
+                    val barWidth = size.width - cardHeight - 24.dp
                     val bar = drawProgressBar(
                         widthPx = (barWidth.value * density).toInt(),
                         heightPx = (BarDims.HEIGHT * density).toInt(),
@@ -119,6 +123,7 @@ private fun WidgetContent(model: WidgetModel) {
                 }
             }
         }
+    }
     }
 }
 

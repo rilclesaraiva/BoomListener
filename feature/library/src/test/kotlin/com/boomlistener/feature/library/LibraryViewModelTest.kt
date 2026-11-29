@@ -119,9 +119,9 @@ class LibraryViewModelTest {
         assertEquals(listOf(2L), player.lastQueue.map { it.id })
         assertEquals(0, player.lastIndex)
 
-        // Aleatório da Biblioteca usa o que está na tela (aqui, a busca).
+        // Aleatório da Biblioteca embaralha tudo, mesmo com a busca ligada (uma busca esquecida não o prende).
         viewModel.shuffleAll()
-        assertEquals(listOf(2L), player.lastShuffled.map { it.id })
+        assertEquals(listOf(1L, 2L, 3L), player.lastShuffled.map { it.id }.sorted())
     }
 
     @Test

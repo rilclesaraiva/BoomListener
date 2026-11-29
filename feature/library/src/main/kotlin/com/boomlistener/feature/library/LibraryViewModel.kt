@@ -96,7 +96,7 @@ internal class LibraryViewModel(
         if (index in recent.indices) player.play(recent, index)
     }
 
-    /** "Tocar aleatório": embaralha o que está na tela (toda a lista ou a busca). */
+    /** "Tocar aleatório": embaralha a biblioteca inteira (a busca não conta). */
     /** Toca uma lista (ex.: um álbum pelo menu), do começo. */
     fun playTracks(tracks: List<Track>) {
         if (tracks.isNotEmpty()) player.play(tracks, 0)
@@ -107,8 +107,10 @@ internal class LibraryViewModel(
     }
 
     fun shuffleAll() {
-        val visible = (uiState.value as? LibraryUiState.Success)?.tracks ?: return
-        if (visible.isNotEmpty()) player.playShuffled(visible)
+        // Sempre a biblioteca inteira, mesmo com texto na busca (29/11/2026): quem quer embaralhar um artista
+        // abre a página dele. Antes embaralhava só o resultado da busca, e uma busca esquecida prendia o aleatório.
+        val all = allTracks.value ?: return
+        if (all.isNotEmpty()) player.playShuffled(all)
     }
 
     /** Link para compartilhar: a música no YouTube Music, ou a busca por ela. */
