@@ -32,6 +32,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.fillMaxHeight
@@ -134,11 +135,11 @@ private fun placeholder(sizePx: Int, palette: WidgetPalette, density: Float): an
 }
 
 @Composable
-private fun Controls(model: WidgetModel, palette: WidgetPalette, density: Float) {
+private fun ColumnScope.Controls(model: WidgetModel, palette: WidgetPalette, density: Float) {
     val context = LocalContext.current
     val iconPx = (IconSize.value * density).toInt()
     fun icon(vector: ImageVector) = ImageProvider(vector.toBitmap(iconPx, palette.primaryText))
-    // Cinco espaços iguais, como os do YT Music (que tem não gosto/gosto nas pontas): os três botões
+    // Cinco espaços iguais, como os do YT Music (que tem "não gosto" e "gosto" nas pontas): os três botões
     // ficam nos mesmos lugares dele, nos espaços do meio.
     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = GlanceModifier.defaultWeight()) {}
