@@ -31,7 +31,10 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.RowScope
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -86,13 +89,16 @@ private fun WidgetContent(model: WidgetModel) {
         ) {
             Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Cover(model, cardHeight, density, palette)
-                Text(
-                    text = if (item != null) widgetLine(item.title, item.artist) else context.getString(R.string.feature_widget_nothing),
-                    style = TextStyle(color = ColorProvider(Color(palette.primaryText)), fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                    maxLines = 2,
-                    modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp),
-                )
-                if (item != null) Controls(model, palette, density)
+                Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 2.dp)) {
+                    // Como o YT Music: o nome por cima e, embaixo, a fileira de botões.
+                    Text(
+                        text = if (item != null) widgetLine(item.title, item.artist) else context.getString(R.string.feature_widget_nothing),
+                        style = TextStyle(color = ColorProvider(Color(palette.primaryText)), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth(),
+                    )
+                    if (item != null) Controls(model, palette, density)
+                }
             }
         }
     }
@@ -132,15 +138,26 @@ private fun Controls(model: WidgetModel, palette: WidgetPalette, density: Float)
     val context = LocalContext.current
     val iconPx = (IconSize.value * density).toInt()
     fun icon(vector: ImageVector) = ImageProvider(vector.toBitmap(iconPx, palette.primaryText))
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.padding(end = 8.dp)) {
-        IconButton(icon(BoomIcons.SkipPrevious), context.getString(R.string.feature_widget_cd_previous), actionRunCallback<PreviousAction>())
-        IconButton(
-            icon(if (model.isPlaying) BoomIcons.Pause else BoomIcons.Play),
-            context.getString(if (model.isPlaying) R.string.feature_widget_cd_pause else R.string.feature_widget_cd_play),
-            actionRunCallback<PlayPauseAction>(),
-        )
-        IconButton(icon(BoomIcons.SkipNext), context.getString(R.string.feature_widget_cd_next), actionRunCallback<NextAction>())
+    // Cinco espaços iguais, como os do YT Music (que tem não gosto/gosto nas pontas): os três botões
+    // ficam nos mesmos lugares dele, nos espaços do meio.
+    Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = GlanceModifier.defaultWeight()) {}
+        Slot { IconButton(icon(BoomIcons.SkipPrevious), context.getString(R.string.feature_widget_cd_previous), actionRunCallback<PreviousAction>()) }
+        Slot {
+            IconButton(
+                icon(if (model.isPlaying) BoomIcons.Pause else BoomIcons.Play),
+                context.getString(if (model.isPlaying) R.string.feature_widget_cd_pause else R.string.feature_widget_cd_play),
+                actionRunCallback<PlayPauseAction>(),
+            )
+        }
+        Slot { IconButton(icon(BoomIcons.SkipNext), context.getString(R.string.feature_widget_cd_next), actionRunCallback<NextAction>()) }
+        Box(modifier = GlanceModifier.defaultWeight()) {}
     }
+}
+
+@Composable
+private fun RowScope.Slot(content: @Composable () -> Unit) {
+    Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
@@ -148,7 +165,7 @@ private fun IconButton(provider: ImageProvider, description: String, action: Act
     Image(
         provider = provider,
         contentDescription = description,
-        modifier = GlanceModifier.size(44.dp).padding(8.dp).clickable(action),
+        modifier = GlanceModifier.size(48.dp).padding(10.dp).clickable(action),
     )
 }
 
