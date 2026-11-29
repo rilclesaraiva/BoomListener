@@ -70,7 +70,7 @@ class BoomPlayerWidget : GlanceAppWidget() {
 
 private val CornerRadius = 24.dp
 private val CardHeight = 76.dp
-private val IconSize = 28.dp
+private val IconSize = 44.dp
 
 @Composable
 private fun WidgetContent(model: WidgetModel) {
@@ -128,7 +128,7 @@ private fun Cover(model: WidgetModel, height: androidx.compose.ui.unit.Dp, densi
 private fun placeholder(sizePx: Int, palette: WidgetPalette, density: Float): android.graphics.Bitmap {
     val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
     bitmap.eraseColor(withAlpha(palette.primaryText, 0.12f))
-    val icon = BoomIcons.MusicNote.toBitmap((IconSize.value * 1.2f * density).toInt(), palette.dimIcon)
+    val icon = BoomIcons.MusicNote.toBitmap((IconSize.value * 0.9f * density).toInt(), palette.dimIcon)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawBitmap(icon, (sizePx - icon.width) / 2f, (sizePx - icon.height) / 2f, null)
     return bitmap
@@ -166,7 +166,7 @@ private fun IconButton(provider: ImageProvider, description: String, action: Act
     Image(
         provider = provider,
         contentDescription = description,
-        modifier = GlanceModifier.size(48.dp).padding(10.dp).clickable(action),
+        modifier = GlanceModifier.size(52.dp).padding(4.dp).clickable(action),
     )
 }
 
