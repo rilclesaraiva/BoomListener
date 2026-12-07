@@ -9,22 +9,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.boomlistener.core.model.TrackTags
 import com.boomlistener.core.player.PlaybackController
-import com.boomlistener.data.deezer.AUTO_PICK_CONFIDENCE
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.LocalTrackInfo
 import com.boomlistener.data.deezer.TrackCandidate
-import com.boomlistener.data.deezer.TrackSearchResult
-import com.boomlistener.data.deezer.TrackTagsResult
-import com.boomlistener.data.deezer.artistSearchNames
-import com.boomlistener.data.deezer.splitArtistNames
 import com.boomlistener.data.lastfm.LastfmRepository
-import com.boomlistener.data.lastfm.pickGenre
-import com.boomlistener.data.deezer.rankCandidates
-import com.boomlistener.data.musicbrainz.MbRecording
-import com.boomlistener.data.musicbrainz.MbSearchResult
 import com.boomlistener.data.musicbrainz.MusicBrainzRepository
-import com.boomlistener.data.musicbrainz.musicBrainzKey
-import com.boomlistener.data.musicbrainz.toTagSuggestion
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.lyrics.LyricsQuery
 import com.boomlistener.data.lyrics.LyricsRepository
@@ -36,8 +25,6 @@ import com.boomlistener.data.tags.TagsReadResult
 import com.boomlistener.data.tags.TagsRepository
 import com.boomlistener.data.tags.TagsWriteResult
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,8 +130,8 @@ internal class TagEditorViewModel(
     private val lyricsRepository: LyricsRepository? = null,
 ) : ViewModel() {
 
-    // Opções que vieram do MusicBrainz (pelo trackId da opção).
-    private val fromMusicBrainz = mutableMapOf<Long, MbRecording>()
+    // A busca das tags (a mesma das cartas do escaneamento).
+    private val finder = TagFinder(deezer, lastfm, musicBrainz)
 
     private val _state = MutableStateFlow(TagEditorUiState())
     val state: StateFlow<TagEditorUiState> = _state.asStateFlow()
@@ -284,58 +271,12 @@ internal class TagEditorViewModel(
         }
         _state.update { it.copy(autoTag = AutoTagState.Searching) }
         autoJob = viewModelScope.launch {
-            when (val result = deezer.searchTrack(local)) {
-                is TrackSearchResult.Found -> offer(result.candidates)
-                TrackSearchResult.NotFound -> searchMusicBrainz(local, deezerFailed = false)
-                TrackSearchResult.Failed -> searchMusicBrainz(local, deezerFailed = true)
+            when (val result = finder.find(local)) {
+                is FindResult.Clear -> applyCandidate(result.best, result.all)
+                is FindResult.Unsure -> _state.update { it.copy(autoTag = AutoTagState.Choosing(result.candidates)) }
+                FindResult.NotFound -> _state.update { it.copy(autoTag = AutoTagState.NotFound) }
+                FindResult.Failed -> _state.update { it.copy(autoTag = AutoTagState.Failed) }
             }
-        }
-    }
-
-    /** Resultado claro preenche sozinho; com dúvida, mostra as opções. */
-    private suspend fun offer(candidates: List<TrackCandidate>) {
-        val best = candidates.first()
-        val runnerUp = candidates.getOrNull(1)
-        val clearWinner = best.confidence >= AUTO_PICK_CONFIDENCE &&
-            (runnerUp == null || best.confidence - runnerUp.confidence >= 0.1f)
-        if (clearWinner) {
-            applyCandidate(best, candidates)
-        } else {
-            _state.update { it.copy(autoTag = AutoTagState.Choosing(candidates)) }
-        }
-    }
-
-    /**
-     * O Deezer não achou: tenta no MusicBrainz, com as mesmas regras de
-     * comparação. Só é "sem conexão" se nenhum dos dois respondeu.
-     */
-    private suspend fun searchMusicBrainz(local: LocalTrackInfo, deezerFailed: Boolean) {
-        // Com vários artistas, o nome inteiro primeiro e, sem nada, cada um deles.
-        val names = local.artist?.let(::artistSearchNames).orEmpty().ifEmpty { listOf(null) }
-        var result: MbSearchResult? = null
-        for (name in names) {
-            result = musicBrainz?.searchRecordings(local.title, name) ?: break
-            if (result is MbSearchResult.Found) break
-        }
-        val candidates = (result as? MbSearchResult.Found)?.recordings.orEmpty().map { recording ->
-            val candidate = TrackCandidate(
-                trackId = musicBrainzKey(recording.recordingId),
-                albumId = musicBrainzKey(recording.releaseGroupId ?: recording.releaseId ?: recording.recordingId),
-                title = recording.title,
-                artist = recording.artist,
-                album = recording.album,
-                coverUrl = recording.thumbnailUrl,
-                durationMs = recording.durationMs,
-                link = recording.link,
-            )
-            fromMusicBrainz[candidate.trackId] = recording
-            candidate
-        }.let { rankCandidates(local, it) }
-        when {
-            candidates.isNotEmpty() -> offer(candidates)
-            deezerFailed && (result == null || result == MbSearchResult.Failed) ->
-                _state.update { it.copy(autoTag = AutoTagState.Failed) }
-            else -> _state.update { it.copy(autoTag = AutoTagState.NotFound) }
         }
     }
 
@@ -383,40 +324,17 @@ internal class TagEditorViewModel(
     }
 
     private suspend fun applyCandidate(candidate: TrackCandidate, all: List<TrackCandidate>) {
-        val fromMb = fromMusicBrainz[candidate.trackId]
-        val suggestion = if (fromMb != null) {
-            fromMb.toTagSuggestion(candidate.confidence)
-        } else {
-            when (val result = deezer.trackTags(candidate)) {
-                is TrackTagsResult.Found -> result.suggestion
-                TrackTagsResult.Failed -> {
-                    _state.update { it.copy(autoTag = AutoTagState.Failed) }
-                    return
-                }
-            }
+        val proposal = finder.propose(candidate, all)
+        if (proposal == null) {
+            _state.update { it.copy(autoTag = AutoTagState.Failed) }
+            return
         }
-        val official = suggestion.tags
-        // Gênero e capa ao mesmo tempo (mais rápido que um depois do outro).
-        val (lastfmGenre, coverBytes) = coroutineScope {
-            // Gênero: o do Last.fm é mais preciso ("Math Rock" em vez de "Rock"),
-            // procurado pelo primeiro artista (com vários, o Last.fm não acha).
-            val genre = async {
-                val firstArtist = splitArtistNames(official.artist).firstOrNull() ?: official.artist
-                pickGenre(lastfm.trackTags(firstArtist, official.title), firstArtist)
-            }
-            // Capa: a do Cover Art Archive (lançamento, ou o álbum em qualquer edição) ou a do Deezer.
-            val cover = async {
-                if (fromMb != null) musicBrainz?.coverBytes(fromMb) else suggestion.coverUrl?.let { deezer.imageBytes(it) }
-            }
-            genre.await() to cover.await()
-        }
+        val official = proposal.official
+        val coverBytes = proposal.cover
 
         val current = _state.value
-        val others = all.filter { other -> other.trackId != candidate.trackId }
-        val merged = mergeSuggestion(
-            beforeAuto?.first ?: current.tags,
-            official.copy(genre = lastfmGenre ?: official.genre),
-        )
+        val others = proposal.others
+        val merged = mergeSuggestion(beforeAuto?.first ?: current.tags, official)
         // O arquivo já tem exatamente essas tags (e já tem capa): não troca nada,
         // só avisa e mostra a capa encontrada ao lado da dela, para comparar.
         if (beforeAuto == null && current.tags == current.original && merged == current.original &&
@@ -430,7 +348,7 @@ internal class TagEditorViewModel(
         val base = beforeAuto!!.first
         _state.update {
             it.copy(
-                tags = mergeSuggestion(base, official.copy(genre = lastfmGenre ?: official.genre)),
+                tags = mergeSuggestion(base, official),
                 cover = coverBytes?.let { bytes -> CoverState.New(bytes) } ?: beforeAuto!!.second,
                 autoTag = AutoTagState.Applied(candidate, others),
             )
