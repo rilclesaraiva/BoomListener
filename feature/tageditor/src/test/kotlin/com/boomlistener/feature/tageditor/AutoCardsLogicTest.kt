@@ -69,7 +69,7 @@ class AutoCardsLogicTest {
     fun capaSoPreencheQuandoFaltaEmSoPreencher() {
         val mine = byteArrayOf(1)
         val found = byteArrayOf(2)
-        assertNull(coverToWrite(mine, found, fillOnly = true))
+        assertArrayEquals(found, coverToWrite(mine, found, fillOnly = true)) // a oficial troca, como no editor
         assertArrayEquals(found, coverToWrite(null, found, fillOnly = true))
         assertArrayEquals(found, coverToWrite(mine, found, fillOnly = false))
         assertNull(coverToWrite(mine, byteArrayOf(1), fillOnly = false)) // igual: nada a trocar

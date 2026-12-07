@@ -61,12 +61,12 @@ private fun numberOf(number: String, total: String): String = when {
 }
 
 /**
- * A capa nova a gravar, ou null para manter a do arquivo. [fillOnly]: só se o arquivo não tem capa;
- * senão, a encontrada substitui a do arquivo (como no editor).
+ * A capa nova a gravar, ou null para manter a do arquivo. A capa encontrada (a oficial) sempre substitui
+ * a do arquivo, como no editor à mão; [fillOnly] só vale para os campos de texto e a letra.
  */
+@Suppress("UNUSED_PARAMETER")
 internal fun coverToWrite(currentCover: ByteArray?, found: ByteArray?, fillOnly: Boolean): ByteArray? = when {
     found == null -> null
-    fillOnly && currentCover != null -> null
     currentCover != null && currentCover.contentEquals(found) -> null
     else -> found
 }
