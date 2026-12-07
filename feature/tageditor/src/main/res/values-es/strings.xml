@@ -86,4 +86,45 @@
         <item quantity="other">%1$d copias</item>
     </plurals>
     <string name="feature_tageditor_audit_experimental">Esta área está en desarrollo y puede mejorar o desaparecer.</string>
+    <string name="feature_tageditor_cards_title">Corregir automáticamente</string>
+    <string name="feature_tageditor_cards_progress">Canción %1$d de %2$d</string>
+    <string name="feature_tageditor_cards_fill_only">Solo rellenar lo que falta</string>
+    <string name="feature_tageditor_cards_preparing">Buscando tus canciones…</string>
+    <string name="feature_tageditor_cards_choose_title">¿Cuál es la correcta?</string>
+    <string name="feature_tageditor_cards_choose_hint">Elige la correcta o desliza a la izquierda para corregirla a mano más tarde.</string>
+    <string name="feature_tageditor_cards_choose_failed">No se pudo cargar esa. Prueba otra o desliza a la izquierda.</string>
+    <string name="feature_tageditor_cards_cover_yours">Tuya</string>
+    <string name="feature_tageditor_cards_cover_found">Encontrada</string>
+    <string name="feature_tageditor_cards_lyrics_found">Letra sincronizada encontrada</string>
+    <string name="feature_tageditor_cards_lyrics_none">Sin letra sincronizada</string>
+    <string name="feature_tageditor_cards_nothing">Nada que cambiar en esta</string>
+    <string name="feature_tageditor_cards_accept">Aceptar</string>
+    <string name="feature_tageditor_cards_skip">Corregir a mano después</string>
+    <string name="feature_tageditor_cards_undo">Deshacer</string>
+    <string name="feature_tageditor_cards_saving">Guardando…</string>
+    <string name="feature_tageditor_cards_save_failed">%1$d no se pudieron guardar.</string>
+    <string name="feature_tageditor_cards_offline">Sin conexión. Inténtalo de nuevo más tarde.</string>
+    <string name="feature_tageditor_cards_done_title">Todo listo</string>
+    <string name="feature_tageditor_cards_summary">%1$d aceptadas · %2$d para después · %3$d sin resultado · %4$d ya correctas</string>
+    <string name="feature_tageditor_cards_finish">Terminar</string>
+    <string name="feature_tageditor_cards_exit_title">¿Guardar antes de salir?</string>
+    <string name="feature_tageditor_cards_exit_message">Las canciones que aceptaste todavía no se guardaron en los archivos.</string>
+    <string name="feature_tageditor_cards_exit_save">Guardar y salir</string>
+    <string name="feature_tageditor_cards_exit_discard">Salir sin guardar</string>
+    <string name="feature_tageditor_cards_exit_keep">Seguir</string>
+    <string name="feature_tageditor_cards_swipe_hint">Desliza a la derecha para aceptar, a la izquierda para corregir a mano después.</string>
+    <plurals name="feature_tageditor_cards_save">
+        <item quantity="one">Guardar %d canción</item>
+        <item quantity="other">Guardar %d canciones</item>
+    </plurals>
+    <plurals name="feature_tageditor_cards_saved">
+        <item quantity="one">%d canción guardada</item>
+        <item quantity="other">%d canciones guardadas</item>
+    </plurals>
+    <string name="feature_tageditor_cards_open_skipped">Corregir %d a mano</string>
+    <plurals name="feature_tageditor_audit_auto_button">
+        <item quantity="one">Corregir %d canción automáticamente</item>
+        <item quantity="other">Corregir %d canciones automáticamente</item>
+    </plurals>
+    <string name="feature_tageditor_audit_auto_hint">Cartas, una por canción: derecha acepta lo encontrado, izquierda lo deja para corregir a mano después.</string>
 </resources>

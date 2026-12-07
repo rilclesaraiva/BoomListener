@@ -659,7 +659,7 @@ private fun CoverComparison(yours: ByteArray?, found: ByteArray, title: String, 
 private val CompareCoverSize = 88.dp
 
 /** Decodifica a capa já reduzida para ~[sizePx] (não carrega a imagem inteira na memória). */
-private fun decodeSampled(bytes: ByteArray, sizePx: Int): ImageBitmap? {
+internal fun decodeSampled(bytes: ByteArray, sizePx: Int): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sample = 1

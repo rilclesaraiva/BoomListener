@@ -5,6 +5,7 @@ package com.boomlistener.data.tags
 
 import android.app.RecoverableSecurityException
 import android.content.Context
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
@@ -109,6 +110,13 @@ internal class TagLibTagsRepository(private val context: Context) : TagsReposito
             // quando ele termina, e o editor não fica esperando (até 5 s).
             background.launch { rescan(parsed) }
             TagsWriteResult.Success
+        }
+
+    override fun requestWriteAccess(uris: List<String>): IntentSender? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && uris.isNotEmpty()) {
+            MediaStore.createWriteRequest(resolver, uris.map(Uri::parse)).intentSender
+        } else {
+            null
         }
 
     private fun writeInto(file: ParcelFileDescriptor, tags: TrackTags, cover: CoverEdit): Boolean {

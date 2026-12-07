@@ -109,6 +109,7 @@ import com.boomlistener.core.designsystem.component.LocalFavoriteShare
 import com.boomlistener.core.common.ShareTarget
 import com.boomlistener.feature.tageditor.navigateToTagEditor
 import com.boomlistener.feature.tageditor.navigateToTagEditorQueue
+import com.boomlistener.feature.tageditor.navigateToAutoCards
 import com.boomlistener.feature.tageditor.navigateToTagAudit
 import com.boomlistener.feature.tageditor.tageditorScreen
 import com.boomlistener.feature.history.navigateToHistory
@@ -388,6 +389,7 @@ fun BoomListenerApp() {
                 onBack = back,
                 onOpenNext = navController::navigateToTagEditor,
                 onEditTracks = navController::navigateToTagEditorQueue,
+                onOpenAutoCards = navController::navigateToAutoCards,
             )
             releasesScreen(
                 onBack = back,

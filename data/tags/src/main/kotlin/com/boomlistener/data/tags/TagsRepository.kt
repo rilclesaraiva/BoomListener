@@ -51,6 +51,13 @@ interface TagsRepository {
 
     suspend fun write(uri: String, tags: TrackTags, cover: CoverEdit): TagsWriteResult
 
+    /**
+     * Android 11+: um pedido só ao usuário para gravar em vários arquivos de uma vez (uma caixa do
+     * sistema para todos, em vez de uma por música). Depois que ele permite, [write] funciona em cada
+     * um. Null onde isso não existe (antes do Android 11 a permissão vem arquivo por arquivo).
+     */
+    fun requestWriteAccess(uris: List<String>): IntentSender? = null
+
     /** O que falta nas tags do arquivo (escaneamento da biblioteca), ou null se não deu para ler. */
     suspend fun scan(uri: String): Set<TagGap>? = null
 }

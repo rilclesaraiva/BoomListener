@@ -1,0 +1,614 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.feature.tageditor
+
+import android.Manifest
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.boomlistener.core.designsystem.component.BoomArtwork
+import com.boomlistener.core.designsystem.component.BoomIcons
+import com.boomlistener.core.designsystem.component.BoomLoading
+import com.boomlistener.core.designsystem.component.BoomModalSheet
+import com.boomlistener.core.designsystem.component.BoomPageTitle
+import com.boomlistener.core.designsystem.component.BoomScreenScaffold
+import com.boomlistener.core.designsystem.theme.boomFastSpatialSpec
+import com.boomlistener.core.designsystem.theme.boomSpatialSpec
+import com.boomlistener.data.deezer.TrackCandidate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Quantas cartas aparecem empilhadas (a da frente e as bordas das de trás). */
+private const val VISIBLE_CARDS = 3
+
+/** Quanto do lado da tela o dedo precisa passar para a carta ser decidida. */
+private const val DECIDE_FRACTION = 0.3f
+
+/** Liga os botões embaixo à carta da frente (que sabe animar a saída). */
+private class CardController {
+    var fling: (right: Boolean) -> Unit = {}
+}
+
+@Composable
+private fun CardField.label(): String = stringResource(
+    when (this) {
+        CardField.Title -> R.string.feature_tageditor_field_title
+        CardField.Artist -> R.string.feature_tageditor_field_artist
+        CardField.Album -> R.string.feature_tageditor_field_album
+        CardField.AlbumArtist -> R.string.feature_tageditor_field_album_artist
+        CardField.Year -> R.string.feature_tageditor_field_year
+        CardField.Genre -> R.string.feature_tageditor_field_genre
+        CardField.Track -> R.string.feature_tageditor_field_track
+        CardField.Disc -> R.string.feature_tageditor_field_disc
+    },
+)
+
+/**
+ * Corrigir automaticamente: uma carta por música, empilhadas. Direita aceita o que foi achado, esquerda
+ * deixa para corrigir à mão depois. Aceitar não grava: o botão "Gravar" (sempre à vista) grava as aceitas
+ * de uma vez, e sair com aceitas pendentes pergunta antes.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AutoCardsScreen(
+    viewModel: AutoCardsViewModel,
+    onBack: () -> Unit,
+    onEditTracks: (List<String>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var showExit by remember { mutableStateOf(false) }
+    var leaveAfterWrite by remember { mutableStateOf(false) }
+    val controller = remember { CardController() }
+
+    val deniedMessage = stringResource(R.string.feature_tageditor_permission_denied)
+    val failedTemplate = R.string.feature_tageditor_cards_save_failed
+
+    // Android 11+: uma caixa do sistema para o grupo todo; antes disso, uma por arquivo.
+    val writeRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        viewModel.onAccessResult(result.resultCode == Activity.RESULT_OK)
+    }
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.onAccessResult(granted)
+    }
+    val context = LocalContext.current
+    val currentOnBack by rememberUpdatedState(onBack)
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is AutoCardsEvent.AskAccess -> writeRequest.launch(IntentSenderRequest.Builder(event.request).build())
+                AutoCardsEvent.AskStorage -> storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                AutoCardsEvent.Denied -> {
+                    leaveAfterWrite = false
+                    snackbar.showSnackbar(deniedMessage)
+                }
+                is AutoCardsEvent.Written -> {
+                    if (leaveAfterWrite && event.failed == 0) {
+                        currentOnBack()
+                    } else {
+                        leaveAfterWrite = false
+                        val text = if (event.failed > 0) {
+                            context.getString(failedTemplate, event.failed)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.feature_tageditor_cards_saved, event.saved, event.saved)
+                        }
+                        snackbar.showSnackbar(text)
+                    }
+                }
+            }
+        }
+    }
+
+    val leave: () -> Unit = {
+        if (!state.writing) {
+            if (state.accepted > 0) {
+                showExit = true
+            } else {
+                onBack()
+            }
+        }
+    }
+    BackHandler(enabled = state.accepted > 0 || state.writing, onBack = leave)
+
+    BoomScreenScaffold(
+        title = stringResource(R.string.feature_tageditor_cards_title),
+        onBack = leave,
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {},
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            BoomPageTitle(stringResource(R.string.feature_tageditor_cards_title), hasBack = true, large = true)
+            if (state.finished) {
+                Summary(
+                    state = state,
+                    onSave = viewModel::commit,
+                    onOpenSkipped = { onEditTracks(viewModel.skippedList()) },
+                    onFinish = leave,
+                )
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(
+                                R.string.feature_tageditor_cards_progress,
+                                (state.decided + 1).coerceAtMost(state.total.coerceAtLeast(1)),
+                                state.total,
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            stringResource(R.string.feature_tageditor_cards_fill_only),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Switch(checked = state.fillOnly, onCheckedChange = viewModel::setFillOnly)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    if (state.deck.isEmpty()) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BoomLoading()
+                            Text(
+                                stringResource(R.string.feature_tageditor_cards_preparing),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        CardStack(
+                            deck = state.deck,
+                            fillOnly = state.fillOnly,
+                            controller = controller,
+                            onAccept = viewModel::accept,
+                            onSkip = viewModel::skip,
+                            onChoose = viewModel::choose,
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.feature_tageditor_cards_swipe_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+                )
+                val front = state.deck.firstOrNull()
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalIconButton(
+                        onClick = { controller.fling(false) },
+                        enabled = front != null && !state.writing,
+                        modifier = Modifier.size(64.dp),
+                    ) { Icon(BoomIcons.Close, stringResource(R.string.feature_tageditor_cards_skip)) }
+                    IconButton(onClick = viewModel::undo, enabled = state.canUndo && !state.writing) {
+                        Icon(BoomIcons.Restore, stringResource(R.string.feature_tageditor_cards_undo))
+                    }
+                    FilledIconButton(
+                        onClick = { controller.fling(true) },
+                        enabled = front?.body is CardBody.Ready && !state.writing,
+                        modifier = Modifier.size(64.dp),
+                    ) { Icon(BoomIcons.Check, stringResource(R.string.feature_tageditor_cards_accept)) }
+                }
+                SaveButton(state, viewModel::commit, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp))
+            }
+        }
+    }
+
+    if (showExit) {
+        BoomModalSheet(onDismissRequest = { showExit = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.feature_tageditor_cards_exit_title), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    stringResource(R.string.feature_tageditor_cards_exit_message),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = {
+                        showExit = false
+                        leaveAfterWrite = true
+                        viewModel.commit()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) { Text(stringResource(R.string.feature_tageditor_cards_exit_save)) }
+                TextButton(
+                    onClick = {
+                        showExit = false
+                        onBack()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.feature_tageditor_cards_exit_discard)) }
+                TextButton(onClick = { showExit = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.feature_tageditor_cards_exit_keep))
+                }
+            }
+        }
+    }
+}
+
+/** "Gravar N músicas", sempre à vista enquanto há aceitas (ou gravando). */
+@Composable
+private fun SaveButton(state: AutoCardsState, onSave: () -> Unit, modifier: Modifier = Modifier) {
+    if (state.accepted == 0 && !state.writing) return
+    Button(onClick = onSave, enabled = !state.writing && state.accepted > 0, modifier = modifier) {
+        Text(
+            if (state.writing) {
+                stringResource(R.string.feature_tageditor_cards_saving)
+            } else {
+                pluralStringResource(R.plurals.feature_tageditor_cards_save, state.accepted, state.accepted)
+            },
+        )
+    }
+}
+
+@Composable
+private fun Summary(state: AutoCardsState, onSave: () -> Unit, onOpenSkipped: () -> Unit, onFinish: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.feature_tageditor_cards_done_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(
+                R.string.feature_tageditor_cards_summary,
+                state.accepted + state.saved, state.skipped, state.noResult, state.alreadyRight,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.offline) {
+            Text(stringResource(R.string.feature_tageditor_cards_offline), style = MaterialTheme.typography.bodyMedium)
+        }
+        SaveButton(state, onSave, Modifier.fillMaxWidth())
+        if (state.skipped > 0) {
+            FilledTonalButton(onClick = onOpenSkipped, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.feature_tageditor_cards_open_skipped, state.skipped))
+            }
+        }
+        TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth(), enabled = !state.writing) {
+            Text(stringResource(R.string.feature_tageditor_cards_finish))
+        }
+    }
+}
+
+/** As cartas empilhadas: a da frente se arrasta; atrás, só as bordas das próximas aparecem. */
+@Composable
+private fun CardStack(
+    deck: List<AutoCard>,
+    fillOnly: Boolean,
+    controller: CardController,
+    onAccept: () -> Unit,
+    onSkip: () -> Unit,
+    onChoose: (TrackCandidate) -> Unit,
+) {
+    val visible = deck.take(VISIBLE_CARDS)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        // As de trás primeiro, para a da frente ficar por cima.
+        visible.asReversed().forEach { card ->
+            key(card.uri) {
+                CardLayer(
+                    card = card,
+                    depth = visible.indexOf(card),
+                    fillOnly = fillOnly,
+                    widthPx = widthPx,
+                    controller = controller,
+                    onAccept = onAccept,
+                    onSkip = onSkip,
+                    onChoose = onChoose,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardLayer(
+    card: AutoCard,
+    depth: Int,
+    fillOnly: Boolean,
+    widthPx: Float,
+    controller: CardController,
+    onAccept: () -> Unit,
+    onSkip: () -> Unit,
+    onChoose: (TrackCandidate) -> Unit,
+) {
+    val isTop = depth == 0
+    val depthAnim by animateFloatAsState(depth.toFloat(), boomSpatialSpec(), label = "cardDepth")
+    val offsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val settle = boomSpatialSpec<Float>()
+    val flingOut = boomFastSpatialSpec<Float>()
+    val canAccept = card.body is CardBody.Ready
+    val threshold = widthPx * DECIDE_FRACTION
+
+    fun fling(right: Boolean) {
+        scope.launch {
+            if (right && !canAccept) {
+                offsetX.animateTo(0f, settle)
+                return@launch
+            }
+            offsetX.animateTo(if (right) widthPx * 1.3f else -widthPx * 1.3f, flingOut)
+            if (right) onAccept() else onSkip()
+        }
+    }
+    SideEffect { if (isTop) controller.fling = ::fling }
+
+    val swipe = if (isTop) {
+        Modifier.pointerInput(card.uri, canAccept) {
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    val x = offsetX.value
+                    when {
+                        x > threshold && canAccept -> fling(true)
+                        x < -threshold -> fling(false)
+                        else -> scope.launch { offsetX.animateTo(0f, settle) }
+                    }
+                },
+                onDragCancel = { scope.launch { offsetX.animateTo(0f, settle) } },
+                onHorizontalDrag = { change, delta ->
+                    change.consume()
+                    scope.launch { offsetX.snapTo(offsetX.value + delta) }
+                },
+            )
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = 1f - 0.05f * depthAnim
+                scaleY = scaleX
+                translationY = depthAnim * 18.dp.toPx()
+                alpha = 1f - 0.15f * depthAnim
+                translationX = offsetX.value
+                rotationZ = offsetX.value / widthPx * 10f
+            }
+            .then(swipe),
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            // As cartas de trás ficam sem conteúdo: só as bordas aparecem.
+            if (isTop) CardContent(card, fillOnly, onChoose)
+        }
+        if (isTop) {
+            DecisionBadge(visible = offsetX.value > 0f, strength = (offsetX.value / threshold).coerceIn(0f, 1f), accept = true, Modifier.align(Alignment.TopStart))
+            DecisionBadge(visible = offsetX.value < 0f, strength = (-offsetX.value / threshold).coerceIn(0f, 1f), accept = false, Modifier.align(Alignment.TopEnd))
+        }
+    }
+}
+
+/** O "✓" ou "✗" que cresce enquanto a carta é arrastada para o lado. */
+@Composable
+private fun DecisionBadge(visible: Boolean, strength: Float, accept: Boolean, modifier: Modifier) {
+    if (!visible) return
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = if (accept) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (accept) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier.padding(20.dp).graphicsLayer {
+            alpha = strength
+            scaleX = 0.7f + 0.3f * strength
+            scaleY = scaleX
+        },
+    ) {
+        Icon(
+            if (accept) BoomIcons.Check else BoomIcons.Close,
+            contentDescription = null,
+            modifier = Modifier.padding(12.dp).size(32.dp),
+        )
+    }
+}
+
+@Composable
+private fun CardContent(card: AutoCard, fillOnly: Boolean, onChoose: (TrackCandidate) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        when (val body = card.body) {
+            is CardBody.Ready -> ReadyContent(card, body, fillOnly)
+            is CardBody.Choose -> ChooseContent(card, body, onChoose)
+        }
+    }
+}
+
+@Composable
+private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean) {
+    val outcome = remember(card, body, fillOnly) { card.outcome(fillOnly) }
+    val sizePx = with(LocalDensity.current) { CardCoverSize.roundToPx() }
+    val current by produceState<ImageBitmap?>(null, card.currentCover) {
+        value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, sizePx) } }
+    }
+    val newCover = outcome?.cover
+    val found by produceState<ImageBitmap?>(null, newCover) {
+        value = newCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, sizePx) } }
+    }
+    val shownTitle = outcome?.tags?.title?.ifBlank { card.current.title } ?: card.current.title
+    val shownArtist = outcome?.tags?.artist.orEmpty().ifBlank { card.current.artist }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        CoverWithLabel(current, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_yours))
+        if (newCover != null) {
+            Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 12.dp))
+            CoverWithLabel(found, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_found))
+        }
+    }
+    Text(shownTitle, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (shownArtist.isNotBlank()) {
+        Text(shownArtist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Text(
+        stringResource(R.string.feature_tageditor_auto_match, (body.proposal.candidate.confidence * 100).toInt()),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    outcome?.changes?.forEach { change ->
+        Column {
+            Text(change.field.label(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (change.before.isNotBlank()) {
+                    Text(
+                        change.before,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textDecoration = TextDecoration.LineThrough,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 4.dp).size(20.dp))
+                }
+                Text(
+                    change.after,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        }
+    }
+    AssistChip(
+        onClick = {},
+        label = {
+            Text(
+                stringResource(
+                    if (outcome?.lyricsFound == true) R.string.feature_tageditor_cards_lyrics_found else R.string.feature_tageditor_cards_lyrics_none,
+                ),
+            )
+        },
+        leadingIcon = if (outcome?.lyricsFound == true) {
+            { Icon(BoomIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
+        },
+    )
+    if (outcome?.hasChanges != true) {
+        Text(stringResource(R.string.feature_tageditor_cards_nothing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BoomArtwork(image = image, fallbackText = title, size = CardCoverSize)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ChooseContent(card: AutoCard, body: CardBody.Choose, onChoose: (TrackCandidate) -> Unit) {
+    Text(card.current.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (card.current.artist.isNotBlank()) {
+        Text(card.current.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Text(stringResource(R.string.feature_tageditor_cards_choose_title), style = MaterialTheme.typography.titleMedium)
+    Text(
+        stringResource(if (body.failed) R.string.feature_tageditor_cards_choose_failed else R.string.feature_tageditor_cards_choose_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (body.loading) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BoomLoading() }
+    } else {
+        body.candidates.forEach { candidate ->
+            ListItem(
+                modifier = Modifier.clickable { onChoose(candidate) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                headlineContent = { Text(candidate.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = {
+                    Text(
+                        listOf(candidate.artist, candidate.album).filter { it.isNotBlank() }.joinToString(" · "),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingContent = {
+                    Text(
+                        stringResource(R.string.feature_tageditor_auto_match, (candidate.confidence * 100).toInt()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
+            )
+        }
+    }
+}
+
+private val CardCoverSize = 112.dp

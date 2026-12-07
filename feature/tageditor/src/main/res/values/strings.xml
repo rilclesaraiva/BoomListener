@@ -86,4 +86,45 @@
         <item quantity="other">%1$d copies</item>
     </plurals>
     <string name="feature_tageditor_audit_experimental">This area is in development and may improve or disappear.</string>
+    <string name="feature_tageditor_cards_title">Fix automatically</string>
+    <string name="feature_tageditor_cards_progress">Song %1$d of %2$d</string>
+    <string name="feature_tageditor_cards_fill_only">Only fill in what’s missing</string>
+    <string name="feature_tageditor_cards_preparing">Looking up your songs…</string>
+    <string name="feature_tageditor_cards_choose_title">Which one is it?</string>
+    <string name="feature_tageditor_cards_choose_hint">Pick the right match, or swipe left to fix it by hand later.</string>
+    <string name="feature_tageditor_cards_choose_failed">Couldn’t load that one. Try another or swipe left.</string>
+    <string name="feature_tageditor_cards_cover_yours">Yours</string>
+    <string name="feature_tageditor_cards_cover_found">Found</string>
+    <string name="feature_tageditor_cards_lyrics_found">Synced lyrics found</string>
+    <string name="feature_tageditor_cards_lyrics_none">No synced lyrics found</string>
+    <string name="feature_tageditor_cards_nothing">Nothing to change in this one</string>
+    <string name="feature_tageditor_cards_accept">Accept</string>
+    <string name="feature_tageditor_cards_skip">Fix by hand later</string>
+    <string name="feature_tageditor_cards_undo">Undo</string>
+    <string name="feature_tageditor_cards_saving">Saving…</string>
+    <string name="feature_tageditor_cards_save_failed">%1$d could not be saved.</string>
+    <string name="feature_tageditor_cards_offline">No connection. Try again later.</string>
+    <string name="feature_tageditor_cards_done_title">All done</string>
+    <string name="feature_tageditor_cards_summary">%1$d accepted · %2$d for later · %3$d not found · %4$d already right</string>
+    <string name="feature_tageditor_cards_finish">Done</string>
+    <string name="feature_tageditor_cards_exit_title">Save before leaving?</string>
+    <string name="feature_tageditor_cards_exit_message">The songs you accepted haven’t been saved to the files yet.</string>
+    <string name="feature_tageditor_cards_exit_save">Save and leave</string>
+    <string name="feature_tageditor_cards_exit_discard">Leave without saving</string>
+    <string name="feature_tageditor_cards_exit_keep">Keep going</string>
+    <string name="feature_tageditor_cards_swipe_hint">Swipe right to accept, left to fix by hand later.</string>
+    <plurals name="feature_tageditor_cards_save">
+        <item quantity="one">Save %d song</item>
+        <item quantity="other">Save %d songs</item>
+    </plurals>
+    <plurals name="feature_tageditor_cards_saved">
+        <item quantity="one">Saved %d song</item>
+        <item quantity="other">Saved %d songs</item>
+    </plurals>
+    <string name="feature_tageditor_cards_open_skipped">Fix %d by hand</string>
+    <plurals name="feature_tageditor_audit_auto_button">
+        <item quantity="one">Fix %d song automatically</item>
+        <item quantity="other">Fix %d songs automatically</item>
+    </plurals>
+    <string name="feature_tageditor_audit_auto_hint">Cards, one per song: swipe right to accept what was found, left to fix by hand later.</string>
 </resources>

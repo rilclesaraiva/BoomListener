@@ -45,6 +45,7 @@ A **local** music player for Android. Free, open source, no ads, no account.
 - **Edit tags**: title, artist, album, album artist, year, genre, track and disc number, cover and lyrics
 - **Edit several songs in a row**: with a selection, the editor opens on the first song and moves to the next each time you save (or skip)
 - **Tag scan** (Settings → Library, still in development): reads your library and shows how many songs are missing an artist, album, year, genre, track number, album artist, cover or lyrics saved in the file, then takes you through them in the editor. Everything stays on your phone
+- **Fix automatically with cards**: after a Tag scan, one swipeable card per song (right to accept, left to fix by hand later), saved in one go
 - **Automatic tags** from Deezer, with MusicBrainz and Cover Art Archive as backup and genres from Last.fm, plus the synced lyrics from LRCLIB. Songs with several artists ("feat.", "x", "&") are matched too
 - If your tags are already right, nothing is overwritten. When a different cover is found, you see both side by side and decide
 

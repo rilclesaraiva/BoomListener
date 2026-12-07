@@ -69,6 +69,7 @@ internal fun TagAuditScreen(
     viewModel: TagAuditViewModel,
     onBack: () -> Unit,
     onEditTracks: (List<String>) -> Unit,
+    onAutoFix: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,7 +81,11 @@ internal fun TagAuditScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshEdited()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                // Também as gravadas pelas cartas automáticas.
+                viewModel.markEdited(AutoCardsSession.drainWritten())
+                viewModel.refreshEdited()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -130,6 +135,10 @@ internal fun TagAuditScreen(
                     onScan = viewModel::scan,
                     onOpen = { openName = it.name },
                     onOpenDuplicates = { showDuplicates = true },
+                    onAutoFix = { songs ->
+                        AutoCardsSession.start(songs)
+                        onAutoFix()
+                    },
                 )
             } else {
                 val songs = state.found.getValue(open)
@@ -181,6 +190,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.overview(
     onScan: () -> Unit,
     onOpen: (TagGap) -> Unit,
     onOpenDuplicates: () -> Unit,
+    onAutoFix: (List<AuditSong>) -> Unit,
 ) {
     item(key = "intro") {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -233,6 +243,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.overview(
                 )
             }
         } else {
+            item(key = "autoFix") {
+                // As músicas a que falta alguma coisa, sem repetir (cada uma uma vez só).
+                val songs = state.found.values.flatten().distinctBy { it.uri }
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onAutoFix(songs) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(pluralStringResource(R.plurals.feature_tageditor_audit_auto_button, songs.size, songs.size))
+                    }
+                    Text(
+                        stringResource(R.string.feature_tageditor_audit_auto_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             item(key = "gaps") {
                 BoomSettingsSection(title = null) {
                     state.found.forEach { (gap, songs) ->

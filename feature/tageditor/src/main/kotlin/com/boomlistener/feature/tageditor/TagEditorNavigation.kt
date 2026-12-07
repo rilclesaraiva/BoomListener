@@ -47,14 +47,42 @@ const val TAGAUDIT_ROUTE = "tageditor/audit"
 /** Abre o escaneamento de tags (Ajustes → Biblioteca). */
 fun NavController.navigateToTagAudit() = navigateOnce(TAGAUDIT_ROUTE) { launchSingleTop = true }
 
-fun NavGraphBuilder.tageditorScreen(onBack: () -> Unit, onOpenNext: (String) -> Unit, onEditTracks: (List<String>) -> Unit) {
+const val AUTOCARDS_ROUTE = "tageditor/cards"
+
+/** Abre as cartas automáticas (a lista vem do Escaneamento, guardada em [AutoCardsSession]). */
+fun NavController.navigateToAutoCards() = navigateOnce(AUTOCARDS_ROUTE) { launchSingleTop = true }
+
+fun NavGraphBuilder.tageditorScreen(
+    onBack: () -> Unit,
+    onOpenNext: (String) -> Unit,
+    onEditTracks: (List<String>) -> Unit,
+    onOpenAutoCards: () -> Unit,
+) {
     composable(TAGAUDIT_ROUTE) {
         val context = LocalContext.current.applicationContext
         val viewModel = viewModel {
             TagAuditViewModel(tags = TagsData.repository(context), library = LibraryData.repository(context))
         }
         BoomNavScreen(this) {
-            TagAuditScreen(viewModel = viewModel, onBack = onBack, onEditTracks = onEditTracks)
+            TagAuditScreen(viewModel = viewModel, onBack = onBack, onEditTracks = onEditTracks, onAutoFix = onOpenAutoCards)
+        }
+    }
+    composable(AUTOCARDS_ROUTE) {
+        val context = LocalContext.current.applicationContext
+        val viewModel = viewModel {
+            AutoCardsViewModel(
+                songs = AutoCardsSession.songs(),
+                tags = TagsData.repository(context),
+                library = LibraryData.repository(context),
+                deezer = DeezerData.repository(context),
+                lastfm = LastfmData.repository(context),
+                player = PlayerConnection.controller(context),
+                musicBrainz = MusicBrainzData.repository(context),
+                lyricsRepository = LyricsData.repository(context),
+            )
+        }
+        BoomNavScreen(this) {
+            AutoCardsScreen(viewModel = viewModel, onBack = onBack, onEditTracks = onEditTracks)
         }
     }
     composable(

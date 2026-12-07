@@ -86,4 +86,45 @@
         <item quantity="other">%1$d cópias</item>
     </plurals>
     <string name="feature_tageditor_audit_experimental">Esta área está em desenvolvimento e pode melhorar ou desaparecer.</string>
+    <string name="feature_tageditor_cards_title">Corrigir automaticamente</string>
+    <string name="feature_tageditor_cards_progress">Música %1$d de %2$d</string>
+    <string name="feature_tageditor_cards_fill_only">Só preencher o que falta</string>
+    <string name="feature_tageditor_cards_preparing">Procurando as suas músicas…</string>
+    <string name="feature_tageditor_cards_choose_title">Qual é a certa?</string>
+    <string name="feature_tageditor_cards_choose_hint">Escolha a certa ou arraste para a esquerda para corrigir à mão depois.</string>
+    <string name="feature_tageditor_cards_choose_failed">Não deu para carregar essa. Tente outra ou arraste para a esquerda.</string>
+    <string name="feature_tageditor_cards_cover_yours">Sua</string>
+    <string name="feature_tageditor_cards_cover_found">Encontrada</string>
+    <string name="feature_tageditor_cards_lyrics_found">Letra sincronizada encontrada</string>
+    <string name="feature_tageditor_cards_lyrics_none">Sem letra sincronizada</string>
+    <string name="feature_tageditor_cards_nothing">Nada a mudar nesta</string>
+    <string name="feature_tageditor_cards_accept">Aceitar</string>
+    <string name="feature_tageditor_cards_skip">Corrigir à mão depois</string>
+    <string name="feature_tageditor_cards_undo">Desfazer</string>
+    <string name="feature_tageditor_cards_saving">Gravando…</string>
+    <string name="feature_tageditor_cards_save_failed">%1$d não puderam ser gravadas.</string>
+    <string name="feature_tageditor_cards_offline">Sem conexão. Tente de novo mais tarde.</string>
+    <string name="feature_tageditor_cards_done_title">Tudo certo</string>
+    <string name="feature_tageditor_cards_summary">%1$d aceitas · %2$d para depois · %3$d sem resultado · %4$d já corretas</string>
+    <string name="feature_tageditor_cards_finish">Concluir</string>
+    <string name="feature_tageditor_cards_exit_title">Gravar antes de sair?</string>
+    <string name="feature_tageditor_cards_exit_message">As músicas que você aceitou ainda não foram gravadas nos arquivos.</string>
+    <string name="feature_tageditor_cards_exit_save">Gravar e sair</string>
+    <string name="feature_tageditor_cards_exit_discard">Sair sem gravar</string>
+    <string name="feature_tageditor_cards_exit_keep">Continuar</string>
+    <string name="feature_tageditor_cards_swipe_hint">Arraste para a direita para aceitar, para a esquerda para corrigir à mão depois.</string>
+    <plurals name="feature_tageditor_cards_save">
+        <item quantity="one">Gravar %d música</item>
+        <item quantity="other">Gravar %d músicas</item>
+    </plurals>
+    <plurals name="feature_tageditor_cards_saved">
+        <item quantity="one">%d música gravada</item>
+        <item quantity="other">%d músicas gravadas</item>
+    </plurals>
+    <string name="feature_tageditor_cards_open_skipped">Corrigir %d à mão</string>
+    <plurals name="feature_tageditor_audit_auto_button">
+        <item quantity="one">Corrigir %d música automaticamente</item>
+        <item quantity="other">Corrigir %d músicas automaticamente</item>
+    </plurals>
+    <string name="feature_tageditor_audit_auto_hint">Cartas, uma por música: direita aceita o que foi achado, esquerda deixa para corrigir à mão depois.</string>
 </resources>
