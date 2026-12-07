@@ -16,9 +16,14 @@ import com.boomlistener.core.model.AlbumDetail
 import com.boomlistener.data.deezer.AlbumResult
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.ProfileResult
-import com.boomlistener.data.lastfm.ArtistBio
-import com.boomlistener.data.lastfm.BioResult
-import com.boomlistener.data.lastfm.LastfmRepository
+import com.boomlistener.data.musicbrainz.MbArtistResult
+import com.boomlistener.data.musicbrainz.MbRecording
+import com.boomlistener.data.musicbrainz.MbSearchResult
+import com.boomlistener.data.musicbrainz.MbWikidataResult
+import com.boomlistener.data.musicbrainz.MusicBrainzRepository
+import com.boomlistener.data.wikipedia.ArtistBio
+import com.boomlistener.data.wikipedia.BioResult
+import com.boomlistener.data.wikipedia.WikipediaRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.releases.FollowRepository
 import com.boomlistener.data.releases.FollowedArtist
@@ -133,10 +138,22 @@ private class FakeAlerts : ReleaseAlertsRepository {
     }
 }
 
-private class FakeLastfm(private val result: BioResult = BioResult.NotFound) : LastfmRepository {
-    var askedFor: String? = null
-    override suspend fun artistBio(artistName: String, language: String): BioResult {
-        askedFor = artistName
+private class FakeWikipedia(private val result: BioResult = BioResult.NotFound) : WikipediaRepository {
+    var askedFor: Pair<String, String>? = null
+    override suspend fun artistBio(wikidataId: String, language: String): BioResult {
+        askedFor = wikidataId to language
+        return result
+    }
+}
+
+/** MusicBrainz de mentira: só responde à ligação com a Wikidata. */
+private class FakeWikidataLink(private val result: MbWikidataResult) : MusicBrainzRepository {
+    var askedAlbums: List<String>? = null
+    override suspend fun searchRecordings(title: String, artist: String?): MbSearchResult = MbSearchResult.Failed
+    override suspend fun coverBytes(recording: MbRecording): ByteArray? = null
+    override suspend fun artistProfile(artistName: String, localAlbums: List<String>): MbArtistResult = MbArtistResult.NotFound
+    override suspend fun artistWikidataId(artistName: String, localAlbums: List<String>): MbWikidataResult {
+        askedAlbums = localAlbums
         return result
     }
 }
@@ -180,16 +197,18 @@ class ArtistViewModelTest {
     fun seguirETocarAleatorio() = runTest(dispatcher) {
         val follows = FakeFollows()
         val player = FakePlayer()
-        val bio = ArtistBio("Cantor e compositor.", null, listOf("mpb"), 1000, null)
-        val lastfm = FakeLastfm(BioResult.Found(bio))
+        val bio = ArtistBio("Cantor e compositor.", null, "https://pt.wikipedia.org/wiki/Djavan", "pt")
+        val wikipedia = FakeWikipedia(BioResult.Found(bio))
+        val link = FakeWikidataLink(MbWikidataResult.Found("Q313571"))
         val viewModel = ArtistViewModel(
             "Djavan",
             FakeLibrary(listOf(track(1, "Açaí", "Djavan", "Luz"), track(2, "Outra", "Outro", "X"))),
             FakeDeezer(ProfileResult.Found(profile)),
             follows,
             player,
-            lastfm,
+            wikipedia,
             "pt",
+            musicBrainz = link,
         )
         backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
 
@@ -197,7 +216,8 @@ class ArtistViewModelTest {
         assertEquals(setOf(10L), viewModel.uiState.value.ownedReleases)
         assertFalse(viewModel.uiState.value.following)
         assertEquals(BioState.Ready(bio), viewModel.uiState.value.bio)
-        assertEquals("Djavan", lastfm.askedFor)
+        assertEquals("Q313571" to "pt", wikipedia.askedFor)
+        assertEquals(listOf("Luz"), link.askedAlbums) // os álbuns do aparelho ajudam a escolher entre homônimos
 
         viewModel.toggleFollow()
         assertTrue(viewModel.uiState.value.following)
@@ -217,7 +237,7 @@ class ArtistViewModelTest {
             FakeDeezer(ProfileResult.Found(profile)),
             follows,
             FakePlayer(),
-            FakeLastfm(),
+            FakeWikipedia(),
             "pt",
             alerts = alerts,
         )
@@ -316,5 +336,39 @@ class AlbumViewModelTest {
         viewModel.playOwned(fromAlbumIndex = 2)
         assertEquals(listOf(7L, 8L), player.played?.first?.map { it.id })
         assertEquals(1, player.played?.second)
+    }
+
+    @Test
+    fun semLigacaoComAWikidataNaoHaBiografiaENemPerguntaAWikipedia() = runTest(dispatcher) {
+        val wikipedia = FakeWikipedia(BioResult.Found(ArtistBio("x", null, "u", "pt")))
+        val viewModel = ArtistViewModel(
+            "Djavan",
+            FakeLibrary(listOf(track(1, "Açaí", "Djavan", "Luz"))),
+            FakeDeezer(ProfileResult.Found(profile)),
+            FakeFollows(),
+            FakePlayer(),
+            wikipedia,
+            "pt",
+            musicBrainz = FakeWikidataLink(MbWikidataResult.NotFound),
+        )
+        backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
+        assertEquals(BioState.NotFound, viewModel.uiState.value.bio)
+        assertEquals(null, wikipedia.askedFor)
+    }
+
+    @Test
+    fun falhaNaLigacaoMostraErroComTentarDeNovo() = runTest(dispatcher) {
+        val viewModel = ArtistViewModel(
+            "Djavan",
+            FakeLibrary(emptyList()),
+            FakeDeezer(ProfileResult.Found(profile)),
+            FakeFollows(),
+            FakePlayer(),
+            FakeWikipedia(),
+            "pt",
+            musicBrainz = FakeWikidataLink(MbWikidataResult.Failed),
+        )
+        backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
+        assertEquals(BioState.Failed, viewModel.uiState.value.bio)
     }
 }

@@ -33,7 +33,8 @@ The app uses these services only for information. It never plays or streams musi
 |---|---|---|
 | LRCLIB (lrclib.net) | Song lyrics | Lyrics database |
 | Deezer API | Artist information | |
-| Last.fm API | Artist biographies and genres | Text under CC BY-SA |
+| Wikipedia and Wikidata (Wikimedia Foundation) | Artist biographies (Wikipedia text under CC BY-SA 4.0; Wikidata data under CC0) | The article is credited and linked on the artist page |
+| Last.fm API | Song genres | |
 | MusicBrainz (MetaBrainz Foundation) | Song and artist data | CC0 |
 | Cover Art Archive (MetaBrainz Foundation and Internet Archive) | Album covers | |
 

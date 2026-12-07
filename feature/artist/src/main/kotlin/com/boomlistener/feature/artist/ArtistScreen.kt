@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,7 +88,7 @@ import com.boomlistener.core.model.ReleaseType
 import com.boomlistener.core.model.Track
 import com.boomlistener.core.player.PlayerConnection
 import com.boomlistener.data.deezer.DeezerData
-import com.boomlistener.data.lastfm.LastfmData
+import com.boomlistener.data.wikipedia.WikipediaData
 import com.boomlistener.data.musicbrainz.MusicBrainzData
 import com.boomlistener.data.library.LibraryData
 import com.boomlistener.data.releases.ReleasesData
@@ -119,9 +118,9 @@ internal fun ArtistScreen(
             follows = ReleasesData.follows(context),
             alerts = ReleasesData.alerts(context),
             player = PlayerConnection.controller(context),
-            lastfm = LastfmData.repository(context),
+            wikipedia = WikipediaData.repository(context),
             musicBrainz = MusicBrainzData.repository(context),
-            // Biografia no idioma do aparelho (o Last.fm cai para inglês se não houver).
+            // Biografia no idioma do aparelho (a Wikipédia cai para inglês se não houver).
             language = java.util.Locale.getDefault().language,
         )
     }
@@ -453,27 +452,12 @@ private fun Biography(bio: BioState, onRetry: () -> Unit) {
                         }
                     }
                 }
-                if (info.tags.isNotEmpty()) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(info.tags) { tag ->
-                            SuggestionChip(onClick = {}, label = { Text(tag) })
-                        }
-                    }
-                }
-                if (info.listeners > 0) {
-                    Text(
-                        text = stringResource(
-                            R.string.feature_artist_listeners,
-                            NumberFormat.getIntegerInstance().format(info.listeners),
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.feature_artist_biography_license),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
             }
         }
     }

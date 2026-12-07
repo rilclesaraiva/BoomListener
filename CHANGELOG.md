@@ -7,11 +7,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ## [Unreleased]
 
 ### Changed
+- **Artist biographies now come from Wikipedia**, because Last.fm started requiring a Pro subscription for its API on December 1 and every biography stopped loading. The right article is found through the artist's link in MusicBrainz (never by name alone, so namesakes aren't mixed up) and is credited on the page with a link. Artists without a Wikipedia article show that there is no biography. Listener counts and Last.fm tags are no longer shown.
 - **Automatic fix cards:** two buttons, "Found" and "Current", let you compare all tags of the song as it is now against what it would become (changed fields highlighted). Songs without a cover now show a music-note icon, and the Tag scan lists ("No lyrics", "No genre", "No track number"…) now show each song's cover.
 - **Repeated songs** now show each copy's cover, like the library list. Tap a cover to select copies and delete them right there (the system asks to confirm on Android 11+); the first Back only clears the selection.
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- The artist page showed "Couldn't load the biography" for every artist (Last.fm change, see above).
 - Fixing the last song of a Tag scan list (for example "No album artist") could close the app instead of returning to the overview.
 
 ### Added

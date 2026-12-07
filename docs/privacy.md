@@ -4,7 +4,7 @@ title: Privacy Policy
 
 # Privacy Policy — BoomListener
 
-_Last updated: November 28, 2026_
+_Last updated: December 7, 2026_
 
 BoomListener ("the app") is a free, open-source music player for Android that plays the music files stored on your phone. This policy explains what the app does with information, based on what its [source code](https://github.com/rilclesaraiva/BoomListener) actually does.
 
@@ -38,13 +38,14 @@ Each request goes directly from your phone to the service (except Last.fm, see b
 |---|---|---|
 | **Deezer** (api.deezer.com and its image servers) | Showing artists on Home, in Library → Artists and in your Profile (their photos; when an artist has no photo, the cover of their latest release is used instead), opening an artist page, choosing between the artists of a song, searching artists in the Library, fixing tags, and the release check for artists you follow (about twice a day, in the background, including the cover of each new release shown in its notice) | Artist names, song title, artist and length, what you type in the artist search, Deezer IDs of artists you follow |
 | **MusicBrainz** and **Cover Art Archive** | When Deezer doesn't know an artist or song | Artist names, song title, artist and length |
-| **Last.fm**, through the project's own Cloudflare Worker | Artist biography and song genres | Artist name (and song title for genres). The Worker only adds the project's access key and forwards the request; it runs on Cloudflare, which can see your IP address. If you enter **your own Last.fm key** (Settings → System → Last.fm), the Worker is not used: your phone asks Last.fm directly, sending your key, and Last.fm can see your IP address |
+| **Wikidata** and **Wikipedia** (wikidata.org and wikipedia.org) | Opening an artist page (the biography) | MusicBrainz artist names for the link, then the artist's Wikidata item number and your language (for the Wikipedia article). No account or key; the services can see your IP address |
+| **Last.fm**, through the project's own Cloudflare Worker | Song genres | Artist name and song title. The Worker only adds the project's access key and forwards the request; it runs on Cloudflare, which can see your IP address. If you enter **your own Last.fm key** (Settings → System → Last.fm), the Worker is not used: your phone asks Last.fm directly, sending your key, and Last.fm can see your IP address |
 | **LRCLIB** | When you open the lyrics of a song, pick "Lyrics" for the share banner, or tap "Find synced lyrics" in the tag editor | Song title, artist, album and length |
 | **GitHub** | When the app opens (new version check) and in Settings → About (the developer's photo: usually once a week; if it couldn't be downloaded, it tries again when you open About, at most every 10 minutes) | Only a request for the latest release and for the photo |
 
 **Your own Last.fm key:** it is optional, and by default the app uses the project's Worker. If you add a key, the app first sends one test request to Last.fm (an artist lookup) to check that the key works, and only then saves it. The key stays on your device, in a file that Android's automatic backup skips, and it is not part of the app's backups. Going back to the Boom server in the same screen deletes it.
 
-The app identifies itself to MusicBrainz, LRCLIB and GitHub with its name ("BoomListener"), as those services ask. These services have their own privacy policies.
+The app identifies itself to MusicBrainz, Wikimedia (Wikidata and Wikipedia), LRCLIB and GitHub with its name ("BoomListener"), as those services ask. These services have their own privacy policies.
 
 **Sharing:** when you share a song, the app builds a YouTube Music *search link* (or an image or a short video made on your phone) and hands it to the app you pick. Nothing is looked up online for that, except the lyrics if you choose a banner with lyrics.
 

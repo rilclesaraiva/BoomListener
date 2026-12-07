@@ -13,7 +13,8 @@ dependencies {
     implementation(project(":data:library"))
     implementation(project(":data:deezer"))
     implementation(project(":data:releases"))
-    implementation(project(":data:lastfm"))
+    // Biografia (a ligação com a Wikipédia vem do MusicBrainz).
+    implementation(project(":data:wikipedia"))
     // Reserva quando o Deezer não acha (MusicBrainz + Cover Art Archive).
     implementation(project(":data:musicbrainz"))
     implementation(project(":core:player"))

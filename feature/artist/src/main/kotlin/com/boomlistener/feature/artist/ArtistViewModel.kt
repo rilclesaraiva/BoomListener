@@ -13,11 +13,12 @@ import com.boomlistener.core.player.PlaybackController
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.ProfileResult
 import com.boomlistener.data.deezer.primaryArtistName
-import com.boomlistener.data.lastfm.ArtistBio
-import com.boomlistener.data.lastfm.BioResult
-import com.boomlistener.data.lastfm.LastfmRepository
+import com.boomlistener.data.wikipedia.ArtistBio
+import com.boomlistener.data.wikipedia.BioResult
+import com.boomlistener.data.wikipedia.WikipediaRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.musicbrainz.MbArtistResult
+import com.boomlistener.data.musicbrainz.MbWikidataResult
 import com.boomlistener.data.musicbrainz.MusicBrainzRepository
 import com.boomlistener.data.releases.FollowRepository
 import com.boomlistener.data.releases.FollowedArtist
@@ -64,7 +65,7 @@ internal class ArtistViewModel(
     private val deezer: DeezerRepository,
     private val follows: FollowRepository,
     private val player: PlaybackController,
-    private val lastfm: LastfmRepository,
+    private val wikipedia: WikipediaRepository,
     private val language: String,
     /** Reserva quando o Deezer não acha o artista. */
     private val musicBrainz: MusicBrainzRepository? = null,
@@ -102,12 +103,25 @@ internal class ArtistViewModel(
 
     fun loadBio() {
         bio.value = BioState.Loading
-        viewModelScope.launch {
-            bio.value = when (val result = lastfm.artistBio(primaryArtistName(artistName), language)) {
-                is BioResult.Found -> BioState.Ready(result.bio)
-                BioResult.NotFound -> BioState.NotFound
-                BioResult.Failed -> BioState.Failed
-            }
+        viewModelScope.launch { bio.value = fetchBio() }
+    }
+
+    /**
+     * A biografia da Wikipédia. O artigo certo vem da Wikidata do artista (guardada pelo MusicBrainz),
+     * nunca de uma busca pelo nome: sem a ligação, não há biografia (melhor nada que a de um homônimo).
+     */
+    private suspend fun fetchBio(): BioState {
+        val lookup = musicBrainz ?: return BioState.NotFound
+        val albums = tracksOfArtist(library.getTracks(), artistName).mapNotNull { it.album }.distinct()
+        val wikidataId = when (val link = lookup.artistWikidataId(artistName, albums)) {
+            is MbWikidataResult.Found -> link.id
+            MbWikidataResult.NotFound -> return BioState.NotFound
+            MbWikidataResult.Failed -> return BioState.Failed
+        }
+        return when (val result = wikipedia.artistBio(wikidataId, language)) {
+            is BioResult.Found -> BioState.Ready(result.bio)
+            BioResult.NotFound -> BioState.NotFound
+            BioResult.Failed -> BioState.Failed
         }
     }
 

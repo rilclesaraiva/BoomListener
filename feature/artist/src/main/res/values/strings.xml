@@ -38,12 +38,12 @@
     <string name="feature_artist_album_failed">Couldn’t load this release. Are you online?</string>
     <string name="feature_artist_album_owned">You have %1$d of %2$d songs</string>
     <string name="feature_artist_album_play_owned">Play what you have</string>
-    <string name="feature_artist_biography_missing">Last.fm doesn’t have a biography for this artist yet.</string>
+    <string name="feature_artist_biography_missing">Wikipedia doesn’t have a biography for this artist.</string>
     <string name="feature_artist_biography_failed">Couldn’t load the biography. Are you online?</string>
     <string name="feature_artist_read_more">Read more</string>
     <string name="feature_artist_read_less">Read less</string>
-    <string name="feature_artist_biography_source">Biography from Last.fm</string>
-    <string name="feature_artist_listeners">%1$s listeners on Last.fm</string>
+    <string name="feature_artist_biography_source">Biography from Wikipedia</string>
+    <string name="feature_artist_biography_license">Text from Wikipedia, available under the CC BY-SA 4.0 license.</string>
     <string name="feature_artist_source_musicbrainz">Artist info from MusicBrainz · covers from the Cover Art Archive</string>
     <string name="feature_artist_alerts_on">Release alerts on for this artist. Tap to turn off</string>
     <string name="feature_artist_alerts_off">Release alerts off for this artist. Tap to turn on</string>

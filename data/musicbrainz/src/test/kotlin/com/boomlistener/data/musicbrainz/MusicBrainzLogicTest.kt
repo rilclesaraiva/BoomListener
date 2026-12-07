@@ -107,4 +107,21 @@ class MusicBrainzLogicTest {
         assertEquals("https://coverartarchive.org/release/rel/front", suggestion.coverUrl)
         assertEquals("", recording.copy(date = "").toTagSuggestion(0.9f).tags.year)
     }
+
+    @Test
+    fun achaOIdDaWikidataNasLigacoes() {
+        val urls = listOf(
+            "official homepage" to "https://djavan.com.br/",
+            "wikidata" to "https://www.wikidata.org/wiki/Q313571",
+        )
+        assertEquals("Q313571", wikidataIdOf(urls))
+    }
+
+    @Test
+    fun semLigacaoOuComFormatoEstranhoNaoHaId() {
+        assertEquals(null, wikidataIdOf(emptyList()))
+        assertEquals(null, wikidataIdOf(listOf("wikidata" to "https://www.wikidata.org/wiki/Special:Search")))
+        assertEquals(null, wikidataIdOf(listOf("wikidata" to "https://www.wikidata.org/wiki/Q")))
+        assertEquals(null, wikidataIdOf(listOf("wikipedia" to "https://pt.wikipedia.org/wiki/Djavan")))
+    }
 }
