@@ -126,12 +126,15 @@ internal class AutoCardsViewModel(
     private val songs: List<AuditSong>,
     private val tags: TagsRepository,
     private val library: LibraryRepository,
-    deezer: DeezerRepository,
+    private val deezer: DeezerRepository,
     lastfm: LastfmRepository,
     private val player: PlaybackController,
     musicBrainz: MusicBrainzRepository? = null,
     private val lyricsRepository: LyricsRepository? = null,
 ) : ViewModel() {
+
+    /** Capa de uma opção (vem da internet; só para mostrar na carta). */
+    suspend fun remoteCover(url: String, sizePx: Int): android.graphics.Bitmap? = deezer.image(url, sizePx)
 
     private val finder = TagFinder(deezer, lastfm, musicBrainz)
 

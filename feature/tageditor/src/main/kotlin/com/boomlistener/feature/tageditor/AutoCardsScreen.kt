@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -229,6 +230,7 @@ internal fun AutoCardsScreen(
                             onAccept = viewModel::accept,
                             onSkip = viewModel::skip,
                             onChoose = viewModel::choose,
+                            loadCover = viewModel::remoteCover,
                         )
                     }
                 }
@@ -350,6 +352,7 @@ private fun CardStack(
     onAccept: () -> Unit,
     onSkip: () -> Unit,
     onChoose: (TrackCandidate) -> Unit,
+    loadCover: suspend (String, Int) -> android.graphics.Bitmap?,
 ) {
     val visible = deck.take(VISIBLE_CARDS)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -366,6 +369,7 @@ private fun CardStack(
                     onAccept = onAccept,
                     onSkip = onSkip,
                     onChoose = onChoose,
+                    loadCover = loadCover,
                 )
             }
         }
@@ -382,6 +386,7 @@ private fun CardLayer(
     onAccept: () -> Unit,
     onSkip: () -> Unit,
     onChoose: (TrackCandidate) -> Unit,
+    loadCover: suspend (String, Int) -> android.graphics.Bitmap?,
 ) {
     val isTop = depth == 0
     val depthAnim by animateFloatAsState(depth.toFloat(), boomSpatialSpec(), label = "cardDepth")
@@ -446,8 +451,8 @@ private fun CardLayer(
             tonalElevation = 2.dp,
             modifier = Modifier.fillMaxSize(),
         ) {
-            // As cartas de trás ficam sem conteúdo: só as bordas aparecem.
-            if (isTop) CardContent(card, fillOnly, onChoose)
+            // A próxima carta mostra o conteúdo (prévia ao arrastar); a terceira, só a borda.
+            if (depth <= 1) CardContent(card, fillOnly, onChoose, loadCover)
         }
         if (isTop) {
             DecisionBadge(visible = offsetX.value > 0f, strength = (offsetX.value / threshold).coerceIn(0f, 1f), accept = true, Modifier.align(Alignment.TopStart))
@@ -479,14 +484,19 @@ private fun DecisionBadge(visible: Boolean, strength: Float, accept: Boolean, mo
 }
 
 @Composable
-private fun CardContent(card: AutoCard, fillOnly: Boolean, onChoose: (TrackCandidate) -> Unit) {
+private fun CardContent(
+    card: AutoCard,
+    fillOnly: Boolean,
+    onChoose: (TrackCandidate) -> Unit,
+    loadCover: suspend (String, Int) -> android.graphics.Bitmap?,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (val body = card.body) {
             is CardBody.Ready -> ReadyContent(card, body, fillOnly)
-            is CardBody.Choose -> ChooseContent(card, body, onChoose)
+            is CardBody.Choose -> ChooseContent(card, body, onChoose, loadCover)
         }
     }
 }
@@ -573,7 +583,19 @@ private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String) {
 }
 
 @Composable
-private fun ChooseContent(card: AutoCard, body: CardBody.Choose, onChoose: (TrackCandidate) -> Unit) {
+private fun ChooseContent(
+    card: AutoCard,
+    body: CardBody.Choose,
+    onChoose: (TrackCandidate) -> Unit,
+    loadCover: suspend (String, Int) -> android.graphics.Bitmap?,
+) {
+    val sizePx = with(LocalDensity.current) { CardCoverSize.roundToPx() }
+    val current by produceState<ImageBitmap?>(null, card.currentCover) {
+        value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, sizePx) } }
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        CoverWithLabel(current, card.current.title, stringResource(R.string.feature_tageditor_cards_cover_yours))
+    }
     Text(card.current.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     if (card.current.artist.isNotBlank()) {
         Text(card.current.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -588,9 +610,14 @@ private fun ChooseContent(card: AutoCard, body: CardBody.Choose, onChoose: (Trac
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BoomLoading() }
     } else {
         body.candidates.forEach { candidate ->
+            val thumbPx = with(LocalDensity.current) { 56.dp.roundToPx() }
+            val cover by produceState<ImageBitmap?>(null, candidate.coverUrl) {
+                value = candidate.coverUrl?.let { url -> loadCover(url, thumbPx)?.asImageBitmap() }
+            }
             ListItem(
                 modifier = Modifier.clickable { onChoose(candidate) },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                leadingContent = { BoomArtwork(image = cover, fallbackText = candidate.title, size = 56.dp) },
                 headlineContent = { Text(candidate.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
                     Text(
