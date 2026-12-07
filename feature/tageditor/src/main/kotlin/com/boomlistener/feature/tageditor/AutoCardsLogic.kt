@@ -54,6 +54,18 @@ internal fun changesOf(before: TrackTags, after: TrackTags): List<FieldChange> =
     add(CardField.Disc, numberOf(before.discNumber, before.discTotal), numberOf(after.discNumber, after.discTotal))
 }
 
+/** Todos os campos da carta com o valor de [tags] (vazio quando não há), na ordem em que aparecem. */
+internal fun fieldValues(tags: TrackTags): List<Pair<CardField, String>> = listOf(
+    CardField.Title to tags.title,
+    CardField.Artist to tags.artist,
+    CardField.Album to tags.album,
+    CardField.AlbumArtist to tags.albumArtist,
+    CardField.Year to tags.year,
+    CardField.Genre to tags.genre,
+    CardField.Track to numberOf(tags.trackNumber, tags.trackTotal),
+    CardField.Disc to numberOf(tags.discNumber, tags.discTotal),
+)
+
 private fun numberOf(number: String, total: String): String = when {
     number.isBlank() -> ""
     total.isBlank() -> number

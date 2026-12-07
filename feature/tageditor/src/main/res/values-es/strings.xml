@@ -139,4 +139,6 @@
     <string name="feature_tageditor_dup_delete_confirm">Eliminar</string>
     <string name="feature_tageditor_dup_delete_cancel">Cancelar</string>
     <string name="feature_tageditor_delete_failed">No se pudieron eliminar las canciones.</string>
+    <string name="feature_tageditor_cards_tab_found">Encontrada</string>
+    <string name="feature_tageditor_cards_tab_current">Actual</string>
 </resources>

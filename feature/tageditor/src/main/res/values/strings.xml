@@ -139,4 +139,6 @@
     <string name="feature_tageditor_dup_delete_confirm">Delete</string>
     <string name="feature_tageditor_dup_delete_cancel">Cancel</string>
     <string name="feature_tageditor_delete_failed">Couldn’t delete the songs.</string>
+    <string name="feature_tageditor_cards_tab_found">Found</string>
+    <string name="feature_tageditor_cards_tab_current">Current</string>
 </resources>

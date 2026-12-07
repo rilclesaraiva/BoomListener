@@ -7,6 +7,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ## [Unreleased]
 
 ### Changed
+- **Automatic fix cards:** two buttons, "Found" and "Current", let you compare all tags of the song as it is now against what it would become (changed fields highlighted). Songs without a cover now show a music-note icon, and the Tag scan lists ("No lyrics", "No genre", "No track number"…) now show each song's cover.
 - **Repeated songs** now show each copy's cover, like the library list. Tap a cover to select copies and delete them right there (the system asks to confirm on Android 11+); the first Back only clears the selection.
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 

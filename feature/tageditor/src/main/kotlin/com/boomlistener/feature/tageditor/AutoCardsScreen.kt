@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -59,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -514,7 +516,7 @@ private fun CoverBackdrop(image: ImageBitmap?, fallbackText: String, fadeFrom: F
             Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.TopCenter) {
-                BoomArtwork(image = null, fallbackText = fallbackText, size = CardCoverSize, modifier = Modifier.padding(top = 48.dp))
+                BoomArtwork(image = null, fallbackText = fallbackText, size = CardCoverSize, modifier = Modifier.padding(top = 48.dp), fallbackIcon = true)
             }
         }
         Box(
@@ -576,26 +578,50 @@ private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                outcome?.changes?.forEach { change ->
-                    Column {
-                        Text(change.field.label(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (change.before.isNotBlank()) {
-                                Text(
-                                    change.before,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textDecoration = TextDecoration.LineThrough,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 4.dp).size(18.dp))
+                // Dois botões: as tags que a música tem hoje ou as que ficarão com o que foi achado.
+                var showCurrent by rememberSaveable(card.uri) { mutableStateOf(false) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !showCurrent,
+                        onClick = { showCurrent = false },
+                        label = { Text(stringResource(R.string.feature_tageditor_cards_tab_found)) },
+                    )
+                    FilterChip(
+                        selected = showCurrent,
+                        onClick = { showCurrent = true },
+                        label = { Text(stringResource(R.string.feature_tageditor_cards_tab_current)) },
+                    )
+                }
+                if (showCurrent) {
+                    fieldValues(card.current).forEach { (field, value) ->
+                        FieldLine(field.label(), value.ifBlank { "—" }, changed = false)
+                    }
+                } else {
+                    val changed = outcome?.changes.orEmpty().associateBy { it.field }
+                    fieldValues(outcome?.tags ?: card.current).forEach { (field, value) ->
+                        val change = changed[field]
+                        if (change != null && change.before.isNotBlank()) {
+                            Column {
+                                Text(field.label(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        change.before,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textDecoration = TextDecoration.LineThrough,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 4.dp).size(18.dp))
+                                    Text(
+                                        change.after,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
                             }
-                            Text(
-                                change.after,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
+                        } else {
+                            FieldLine(field.label(), value.ifBlank { "—" }, changed = change != null)
                         }
                     }
                 }
@@ -622,10 +648,23 @@ private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean
     }
 }
 
+/** Um campo da carta: o nome e o valor (em destaque quando foi o que mudou). */
+@Composable
+private fun FieldLine(label: String, value: String, changed: Boolean) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 @Composable
 private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String, size: Dp = CardCoverSize) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BoomArtwork(image = image, fallbackText = title, size = size)
+        BoomArtwork(image = image, fallbackText = title, size = size, fallbackIcon = true)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -670,7 +709,7 @@ private fun ChooseContent(
                     ListItem(
                         modifier = Modifier.clickable { onChoose(candidate) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                        leadingContent = { BoomArtwork(image = cover, fallbackText = candidate.title, size = 56.dp) },
+                        leadingContent = { BoomArtwork(image = cover, fallbackText = candidate.title, size = 56.dp, fallbackIcon = true) },
                         headlineContent = { Text(candidate.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
                             Text(

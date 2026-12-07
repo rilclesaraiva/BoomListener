@@ -139,4 +139,6 @@
     <string name="feature_tageditor_dup_delete_confirm">Apagar</string>
     <string name="feature_tageditor_dup_delete_cancel">Cancelar</string>
     <string name="feature_tageditor_delete_failed">Não foi possível apagar as músicas.</string>
+    <string name="feature_tageditor_cards_tab_found">Encontrada</string>
+    <string name="feature_tageditor_cards_tab_current">Atual</string>
 </resources>

@@ -133,6 +133,7 @@ fun BoomSelectableArtwork(
     selected: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    fallbackIcon: Boolean = false,
 ) {
     Crossfade(
         targetState = selected,
@@ -151,7 +152,7 @@ fun BoomSelectableArtwork(
                 Icon(BoomIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
             }
         } else {
-            BoomArtwork(image = image, fallbackText = fallbackText)
+            BoomArtwork(image = image, fallbackText = fallbackText, fallbackIcon = fallbackIcon)
         }
     }
 }

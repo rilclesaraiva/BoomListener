@@ -6,7 +6,9 @@ package com.boomlistener.core.designsystem.component
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ val BoomListArtworkSize: Dp = 52.dp
  * Capa de música ou álbum. Sem imagem, mostra a inicial do [fallbackText]
  * sobre a cor de destaque do tema.
  *
+ * @param fallbackIcon sem imagem, mostra o ícone de música em vez da inicial.
  * @param size tamanho fixo; null para o tamanho vir do [modifier] (tela cheia).
  */
 @Composable
@@ -33,6 +36,7 @@ fun BoomArtwork(
     fallbackText: String,
     modifier: Modifier = Modifier,
     size: Dp? = BoomListArtworkSize,
+    fallbackIcon: Boolean = false,
 ) {
     val sized = if (size != null) modifier.size(size) else modifier
     // Capas grandes ganham cantos maiores, como no resto do Material 3.
@@ -50,11 +54,20 @@ fun BoomArtwork(
             modifier = shaped.background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = fallbackText.trim().firstOrNull()?.uppercase() ?: "♪",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+            if (fallbackIcon) {
+                Icon(
+                    BoomIcons.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.fillMaxSize(0.5f),
+                )
+            } else {
+                Text(
+                    text = fallbackText.trim().firstOrNull()?.uppercase() ?: "♪",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         }
     }
 }

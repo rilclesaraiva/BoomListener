@@ -85,4 +85,14 @@ class AutoCardsLogicTest {
         assertNull(lyricsToWrite("letra minha", synced, fillOnly = true))
         assertTrue(lyricsToWrite("letra minha", synced, fillOnly = false)!!.contains("Segunda"))
     }
+
+    @Test
+    fun fieldValuesListaTudoNaOrdemEJuntaNumeroETotal() {
+        val tags = TrackTags(title = "A", artist = "B", trackNumber = "4", trackTotal = "9", discNumber = "1")
+        val values = fieldValues(tags)
+        assertEquals(CardField.entries.toList(), values.map { it.first })
+        assertEquals("4/9", values.first { it.first == CardField.Track }.second)
+        assertEquals("1", values.first { it.first == CardField.Disc }.second)
+        assertEquals("", values.first { it.first == CardField.Genre }.second)
+    }
 }

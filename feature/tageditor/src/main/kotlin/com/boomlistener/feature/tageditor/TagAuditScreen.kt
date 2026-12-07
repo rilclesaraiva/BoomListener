@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import com.boomlistener.core.designsystem.component.BoomArtwork
 import com.boomlistener.core.designsystem.component.rememberMemoryImage
 import com.boomlistener.core.designsystem.component.BoomSelectableArtwork
 import com.boomlistener.core.designsystem.component.BoomListArtworkSize
@@ -177,7 +178,10 @@ internal fun TagAuditScreen(
                     }
                 }
                 items(songs, key = { it.uri }) { song ->
+                    val sizePx = with(androidx.compose.ui.platform.LocalDensity.current) { BoomListArtworkSize.roundToPx() }
+                    val artwork = rememberMemoryImage("cover:${song.uri}@$sizePx") { viewModel.artwork(song.uri, sizePx) }
                     ListItem(
+                        leadingContent = { BoomArtwork(image = artwork, fallbackText = song.title, fallbackIcon = true) },
                         headlineContent = { Text(song.title, maxLines = 1) },
                         supportingContent = { Text(song.artist.orEmpty(), maxLines = 1) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -381,7 +385,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.duplicatesList(
             val artwork = rememberMemoryImage("cover:${track.uri}@$sizePx") { loadArtwork(track.uri, sizePx) }
             ListItem(
                 leadingContent = {
-                    BoomSelectableArtwork(image = artwork, fallbackText = track.title, selected = isMarked, onToggle = { onToggle(track.uri) })
+                    BoomSelectableArtwork(
+                        image = artwork,
+                        fallbackText = track.title,
+                        selected = isMarked,
+                        onToggle = { onToggle(track.uri) },
+                        fallbackIcon = true,
+                    )
                 },
                 headlineContent = { Text(track.title, maxLines = 1) },
                 supportingContent = {
