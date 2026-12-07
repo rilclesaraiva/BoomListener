@@ -138,6 +138,13 @@ private class FakeAlerts : ReleaseAlertsRepository {
     }
 }
 
+private val DJAVAN_PROFILE = ArtistProfile(
+    artist = ExternalArtist(27, "Djavan", null, 1000, null),
+    topTracks = emptyList(),
+    releases = emptyList(),
+    related = emptyList(),
+)
+
 private class FakeWikipedia(private val result: BioResult = BioResult.NotFound) : WikipediaRepository {
     var askedFor: Pair<String, String>? = null
     override suspend fun artistBio(wikidataId: String, language: String): BioResult {
@@ -344,7 +351,7 @@ class AlbumViewModelTest {
         val viewModel = ArtistViewModel(
             "Djavan",
             FakeLibrary(listOf(track(1, "Açaí", "Djavan", "Luz"))),
-            FakeDeezer(ProfileResult.Found(profile)),
+            FakeDeezer(ProfileResult.Found(DJAVAN_PROFILE)),
             FakeFollows(),
             FakePlayer(),
             wikipedia,
@@ -361,7 +368,7 @@ class AlbumViewModelTest {
         val viewModel = ArtistViewModel(
             "Djavan",
             FakeLibrary(emptyList()),
-            FakeDeezer(ProfileResult.Found(profile)),
+            FakeDeezer(ProfileResult.Found(DJAVAN_PROFILE)),
             FakeFollows(),
             FakePlayer(),
             FakeWikipedia(),
