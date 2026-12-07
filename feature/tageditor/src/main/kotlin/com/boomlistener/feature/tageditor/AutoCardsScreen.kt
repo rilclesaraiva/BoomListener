@@ -545,11 +545,12 @@ private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean
     val shownArtist = outcome?.tags?.artist.orEmpty().ifBlank { card.current.artist }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val maxCardHeight = maxHeight
         CoverBackdrop(found ?: current, shownTitle, fadeFrom = 0.45f, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(20.dp)) {
             Spacer(Modifier.weight(1f))
             Column(
-                Modifier.heightIn(max = maxHeight * 0.55f).verticalScroll(rememberScrollState()),
+                Modifier.heightIn(max = maxCardHeight * 0.55f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
