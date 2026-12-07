@@ -80,7 +80,7 @@
     <string name="feature_tageditor_audit_gap_cover">No cover art</string>
     <string name="feature_tageditor_audit_gap_lyrics">No lyrics in the file</string>
     <string name="feature_tageditor_audit_duplicates_title">Repeated songs</string>
-    <string name="feature_tageditor_audit_duplicates_hint">Same title, artist and nearly the same length. This is only a suggestion based on tags: listen before removing a copy, and remove it from the song\'s menu in your library.</string>
+    <string name="feature_tageditor_audit_duplicates_hint">Same title, artist and nearly the same length. This is only a suggestion based on tags: listen before deleting. Tap a cover to select copies, then delete them here.</string>
     <plurals name="feature_tageditor_audit_duplicates_copies">
         <item quantity="one">%1$d copies</item>
         <item quantity="other">%1$d copies</item>
@@ -127,4 +127,16 @@
         <item quantity="other">Fix %d songs automatically</item>
     </plurals>
     <string name="feature_tageditor_audit_auto_hint">Cards, one per song: swipe right to accept what was found, left to fix by hand later.</string>
+    <plurals name="feature_tageditor_dup_delete">
+        <item quantity="one">Delete %1$d song</item>
+        <item quantity="other">Delete %1$d songs</item>
+    </plurals>
+    <plurals name="feature_tageditor_dup_delete_title">
+        <item quantity="one">Delete %1$d song?</item>
+        <item quantity="other">Delete %1$d songs?</item>
+    </plurals>
+    <string name="feature_tageditor_dup_delete_message">The files are removed from this device. Listen first: this is only a suggestion based on tags.</string>
+    <string name="feature_tageditor_dup_delete_confirm">Delete</string>
+    <string name="feature_tageditor_dup_delete_cancel">Cancel</string>
+    <string name="feature_tageditor_delete_failed">Couldn’t delete the songs.</string>
 </resources>

@@ -144,4 +144,25 @@ class TagAuditViewModelTest {
         vm.scan()
         assertTrue(vm.state.value.duplicates.isEmpty())
     }
+
+    @Test
+    fun apagarUmaCopiaDesfazOGrupoENaoMexeNasOutras() {
+        val dup = listOf(track(1, "Açaí", "Djavan"), track(2, "ACAI", "djavan"), track(3, "Quebrada", null))
+        val tags = ScanTags(mutableMapOf("content://media/1" to emptySet(), "content://media/2" to emptySet(), "content://media/3" to emptySet()))
+        val vm = TagAuditViewModel(tags, ListLibrary(dup), io = dispatcher)
+        vm.scan()
+        vm.onDeleted(listOf("content://media/2"))
+        assertTrue(vm.state.value.duplicates.isEmpty()) // sobrou uma só: não é mais grupo
+    }
+
+    @Test
+    fun apagarTodasAsDeUmaListaTiraAListaSemQuebrar() {
+        val tracks = listOf(track(1, "A", "X"), track(2, "B", "Y"))
+        val tags = ScanTags(mutableMapOf("content://media/1" to setOf(TagGap.Cover), "content://media/2" to emptySet()))
+        val vm = TagAuditViewModel(tags, ListLibrary(tracks), io = dispatcher)
+        vm.scan()
+        assertTrue(vm.state.value.found.containsKey(TagGap.Cover))
+        vm.onDeleted(listOf("content://media/1"))
+        assertTrue(vm.state.value.found.isEmpty())
+    }
 }

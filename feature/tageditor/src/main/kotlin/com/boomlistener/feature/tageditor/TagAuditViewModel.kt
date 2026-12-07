@@ -98,6 +98,23 @@ internal class TagAuditViewModel(
         }
     }
 
+    /** A capa de uma música (para as listas). */
+    suspend fun artwork(uri: String, sizePx: Int): android.graphics.Bitmap? = library.loadArtwork(uri, sizePx)
+
+    /** Músicas apagadas: saem das listas na hora (sem esperar uma nova leitura). */
+    fun onDeleted(uris: Collection<String>) {
+        if (uris.isEmpty()) return
+        songs = songs.filterNot { it.uri in uris }
+        uris.forEach { scans.remove(it) }
+        edited.removeAll(uris.toSet())
+        _state.value = _state.value.copy(
+            found = buildAudit(songs, scans),
+            duplicates = _state.value.duplicates
+                .map { group -> DuplicateGroup(group.tracks.filterNot { it.uri in uris }) }
+                .filter { it.tracks.size > 1 },
+        )
+    }
+
     /** Guarda que estas músicas foram abertas no editor: ao voltar, só elas são lidas de novo. */
     fun markEdited(uris: Collection<String>) {
         edited += uris

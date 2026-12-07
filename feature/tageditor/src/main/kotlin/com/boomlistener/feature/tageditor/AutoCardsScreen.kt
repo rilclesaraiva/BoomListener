@@ -12,6 +12,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -490,95 +499,133 @@ private fun CardContent(
     onChoose: (TrackCandidate) -> Unit,
     loadCover: suspend (String, Int) -> android.graphics.Bitmap?,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        when (val body = card.body) {
-            is CardBody.Ready -> ReadyContent(card, body, fillOnly)
-            is CardBody.Choose -> ChooseContent(card, body, onChoose, loadCover)
+    when (val body = card.body) {
+        is CardBody.Ready -> ReadyContent(card, body, fillOnly)
+        is CardBody.Choose -> ChooseContent(card, body, onChoose, loadCover)
+    }
+}
+
+/** A capa como fundo da carta toda, esmaecendo para a cor da carta embaixo, onde ficam os detalhes. */
+@Composable
+private fun CoverBackdrop(image: ImageBitmap?, fallbackText: String, fadeFrom: Float, modifier: Modifier = Modifier) {
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(modifier) {
+        if (image != null) {
+            Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.TopCenter) {
+                BoomArtwork(image = null, fallbackText = fallbackText, size = CardCoverSize, modifier = Modifier.padding(top = 48.dp))
+            }
         }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    fadeFrom to Color.Transparent,
+                    (fadeFrom + 0.3f).coerceAtMost(0.98f) to surface.copy(alpha = 0.92f),
+                    1f to surface,
+                ),
+            ),
+        )
     }
 }
 
 @Composable
 private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean) {
     val outcome = remember(card, body, fillOnly) { card.outcome(fillOnly) }
-    val sizePx = with(LocalDensity.current) { CardCoverSize.roundToPx() }
-    val current by produceState<ImageBitmap?>(null, card.currentCover) {
-        value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, sizePx) } }
-    }
+    // A capa grande é a que ficará no arquivo: a encontrada, se vai trocar; senão a atual.
+    val bigPx = with(LocalDensity.current) { BigCoverSize.roundToPx() }
     val newCover = outcome?.cover
+    val current by produceState<ImageBitmap?>(null, card.currentCover) {
+        value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, bigPx) } }
+    }
     val found by produceState<ImageBitmap?>(null, newCover) {
-        value = newCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, sizePx) } }
+        value = newCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, bigPx) } }
     }
     val shownTitle = outcome?.tags?.title?.ifBlank { card.current.title } ?: card.current.title
     val shownArtist = outcome?.tags?.artist.orEmpty().ifBlank { card.current.artist }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        CoverWithLabel(current, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_yours))
-        if (newCover != null) {
-            Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 12.dp))
-            CoverWithLabel(found, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_found))
-        }
-    }
-    Text(shownTitle, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    if (shownArtist.isNotBlank()) {
-        Text(shownArtist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-    Text(
-        stringResource(R.string.feature_tageditor_auto_match, (body.proposal.candidate.confidence * 100).toInt()),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    outcome?.changes?.forEach { change ->
-        Column {
-            Text(change.field.label(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (change.before.isNotBlank()) {
-                    Text(
-                        change.before,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textDecoration = TextDecoration.LineThrough,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 4.dp).size(20.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        CoverBackdrop(found ?: current, shownTitle, fadeFrom = 0.45f, modifier = Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().padding(20.dp)) {
+            Spacer(Modifier.weight(1f))
+            Column(
+                Modifier.heightIn(max = maxHeight * 0.55f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(shownTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (shownArtist.isNotBlank()) {
+                            Text(
+                                shownArtist,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (newCover != null) {
+                        // A capa de hoje, pequena, para comparar com a grande (a nova).
+                        CoverWithLabel(current, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_yours), size = 56.dp)
+                    }
                 }
                 Text(
-                    change.after,
-                    style = MaterialTheme.typography.bodyLarge,
+                    stringResource(R.string.feature_tageditor_auto_match, (body.proposal.candidate.confidence * 100).toInt()),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
+                outcome?.changes?.forEach { change ->
+                    Column {
+                        Text(change.field.label(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (change.before.isNotBlank()) {
+                                Text(
+                                    change.before,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textDecoration = TextDecoration.LineThrough,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Icon(BoomIcons.ChevronRight, contentDescription = null, modifier = Modifier.padding(horizontal = 4.dp).size(18.dp))
+                            }
+                            Text(
+                                change.after,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                    }
+                }
+                AssistChip(
+                    onClick = {},
+                    label = {
+                        Text(
+                            stringResource(
+                                if (outcome?.lyricsFound == true) R.string.feature_tageditor_cards_lyrics_found else R.string.feature_tageditor_cards_lyrics_none,
+                            ),
+                        )
+                    },
+                    leadingIcon = if (outcome?.lyricsFound == true) {
+                        { Icon(BoomIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    } else {
+                        null
+                    },
+                )
+                if (outcome?.hasChanges != true) {
+                    Text(stringResource(R.string.feature_tageditor_cards_nothing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-    }
-    AssistChip(
-        onClick = {},
-        label = {
-            Text(
-                stringResource(
-                    if (outcome?.lyricsFound == true) R.string.feature_tageditor_cards_lyrics_found else R.string.feature_tageditor_cards_lyrics_none,
-                ),
-            )
-        },
-        leadingIcon = if (outcome?.lyricsFound == true) {
-            { Icon(BoomIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-        } else {
-            null
-        },
-    )
-    if (outcome?.hasChanges != true) {
-        Text(stringResource(R.string.feature_tageditor_cards_nothing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String) {
+private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String, size: Dp = CardCoverSize) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BoomArtwork(image = image, fallbackText = title, size = CardCoverSize)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BoomArtwork(image = image, fallbackText = title, size = size)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -589,53 +636,63 @@ private fun ChooseContent(
     onChoose: (TrackCandidate) -> Unit,
     loadCover: suspend (String, Int) -> android.graphics.Bitmap?,
 ) {
-    val sizePx = with(LocalDensity.current) { CardCoverSize.roundToPx() }
+    val bigPx = with(LocalDensity.current) { BigCoverSize.roundToPx() }
     val current by produceState<ImageBitmap?>(null, card.currentCover) {
-        value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, sizePx) } }
+        value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, bigPx) } }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        CoverWithLabel(current, card.current.title, stringResource(R.string.feature_tageditor_cards_cover_yours))
-    }
-    Text(card.current.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    if (card.current.artist.isNotBlank()) {
-        Text(card.current.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    Text(stringResource(R.string.feature_tageditor_cards_choose_title), style = MaterialTheme.typography.titleMedium)
-    Text(
-        stringResource(if (body.failed) R.string.feature_tageditor_cards_choose_failed else R.string.feature_tageditor_cards_choose_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (body.loading) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BoomLoading() }
-    } else {
-        body.candidates.forEach { candidate ->
-            val thumbPx = with(LocalDensity.current) { 56.dp.roundToPx() }
-            val cover by produceState<ImageBitmap?>(null, candidate.coverUrl) {
-                value = candidate.coverUrl?.let { url -> loadCover(url, thumbPx)?.asImageBitmap() }
+    Box(Modifier.fillMaxSize()) {
+        // A capa da música no topo, esmaecendo para a lista de opções.
+        CoverBackdrop(current, card.current.title, fadeFrom = 0.1f, modifier = Modifier.fillMaxWidth().height(BigCoverSize))
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Spacer(Modifier.height(BigCoverSize - 96.dp))
+            Text(card.current.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (card.current.artist.isNotBlank()) {
+                Text(card.current.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            ListItem(
-                modifier = Modifier.clickable { onChoose(candidate) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                leadingContent = { BoomArtwork(image = cover, fallbackText = candidate.title, size = 56.dp) },
-                headlineContent = { Text(candidate.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                supportingContent = {
-                    Text(
-                        listOf(candidate.artist, candidate.album).filter { it.isNotBlank() }.joinToString(" · "),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingContent = {
-                    Text(
-                        stringResource(R.string.feature_tageditor_auto_match, (candidate.confidence * 100).toInt()),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                },
+            Text(stringResource(R.string.feature_tageditor_cards_choose_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(if (body.failed) R.string.feature_tageditor_cards_choose_failed else R.string.feature_tageditor_cards_choose_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (body.loading) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BoomLoading() }
+            } else {
+                body.candidates.forEach { candidate ->
+                    val thumbPx = with(LocalDensity.current) { 56.dp.roundToPx() }
+                    val cover by produceState<ImageBitmap?>(null, candidate.coverUrl) {
+                        value = candidate.coverUrl?.let { url -> loadCover(url, thumbPx)?.asImageBitmap() }
+                    }
+                    ListItem(
+                        modifier = Modifier.clickable { onChoose(candidate) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                        leadingContent = { BoomArtwork(image = cover, fallbackText = candidate.title, size = 56.dp) },
+                        headlineContent = { Text(candidate.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = {
+                            Text(
+                                listOf(candidate.artist, candidate.album).filter { it.isNotBlank() }.joinToString(" · "),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        trailingContent = {
+                            Text(
+                                stringResource(R.string.feature_tageditor_auto_match, (candidate.confidence * 100).toInt()),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }
 
 private val CardCoverSize = 112.dp
+
+/** Altura da capa grande no topo da carta de escolha (e resolução com que a grande é lida). */
+private val BigCoverSize = 360.dp

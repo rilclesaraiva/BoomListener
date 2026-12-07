@@ -6,6 +6,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+### Fixed
+- Fixing the last song of a Tag scan list (for example "No album artist") could close the app instead of returning to the overview.
+
+### Changed
+- **Repeated songs** now show each copy's cover, like the library list. Tap a cover to select copies and delete them right there (the system asks to confirm on Android 11+); the first Back only clears the selection.
+
+### Changed
+- **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
+
 ### Added
 - **Fix tags automatically, with swipeable cards** (Settings → Library → Tag scan → "Fix automatically"): one card per song with what was found: cover (yours and the found one side by side), each field as "before → after", and whether synced lyrics were found. Swipe right to accept, left to fix by hand later, or use the buttons (undo included). "Only fill in what's missing" is on by default and never replaces a text field or lyrics the file already has; the official cover found always replaces the current one, just like in the manual editor. When the match is unclear, the card lists the options to choose from. Accepting doesn't write anything: the "Save N songs" button (always visible) saves everything you accepted at once, with a single Android confirmation on Android 11+, and leaving with unsaved accepted songs asks first. The songs you left for later can be opened in the editor from the final summary.
 - **Home screen widget (4×1):** a player widget like YouTube Music's: the cover, "title – artist" on top and five buttons below it in the same places as YouTube Music: favorite, previous, play/pause, next and shuffle (lit when on), with the same icons as the app. Its colors come from the cover or, with no cover, from your system colors. Add it from your launcher's widgets list.

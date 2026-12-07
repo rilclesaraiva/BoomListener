@@ -80,7 +80,7 @@
     <string name="feature_tageditor_audit_gap_cover">Sem capa</string>
     <string name="feature_tageditor_audit_gap_lyrics">Sem letra no arquivo</string>
     <string name="feature_tageditor_audit_duplicates_title">Músicas repetidas</string>
-    <string name="feature_tageditor_audit_duplicates_hint">Mesmo título, mesmo artista e duração quase igual. É só uma sugestão baseada nas tags: ouça antes de remover uma cópia e remova pelo menu da música na biblioteca.</string>
+    <string name="feature_tageditor_audit_duplicates_hint">Mesmo título, mesmo artista e duração quase igual. É só uma sugestão baseada nas tags: ouça antes de apagar. Toque na capa para marcar as cópias e apague por aqui.</string>
     <plurals name="feature_tageditor_audit_duplicates_copies">
         <item quantity="one">%1$d cópia</item>
         <item quantity="other">%1$d cópias</item>
@@ -127,4 +127,16 @@
         <item quantity="other">Corrigir %d músicas automaticamente</item>
     </plurals>
     <string name="feature_tageditor_audit_auto_hint">Cartas, uma por música: direita aceita o que foi achado, esquerda deixa para corrigir à mão depois.</string>
+    <plurals name="feature_tageditor_dup_delete">
+        <item quantity="one">Apagar %1$d música</item>
+        <item quantity="other">Apagar %1$d músicas</item>
+    </plurals>
+    <plurals name="feature_tageditor_dup_delete_title">
+        <item quantity="one">Apagar %1$d música?</item>
+        <item quantity="other">Apagar %1$d músicas?</item>
+    </plurals>
+    <string name="feature_tageditor_dup_delete_message">Os arquivos são removidos do aparelho. Ouça antes: é só uma sugestão baseada nas tags.</string>
+    <string name="feature_tageditor_dup_delete_confirm">Apagar</string>
+    <string name="feature_tageditor_dup_delete_cancel">Cancelar</string>
+    <string name="feature_tageditor_delete_failed">Não foi possível apagar as músicas.</string>
 </resources>

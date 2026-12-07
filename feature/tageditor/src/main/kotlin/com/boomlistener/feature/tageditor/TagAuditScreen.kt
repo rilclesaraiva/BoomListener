@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import com.boomlistener.core.designsystem.component.rememberMemoryImage
+import com.boomlistener.core.designsystem.component.BoomSelectableArtwork
+import com.boomlistener.core.designsystem.component.BoomListArtworkSize
+import com.boomlistener.core.designsystem.component.BoomModalSheet
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -93,11 +98,25 @@ internal fun TagAuditScreen(
 
     // A lista de músicas repetidas aberta (separada das lacunas, que são por tag).
     var showDuplicates by rememberSaveable { mutableStateOf(false) }
+    // Cópias marcadas para apagar (guardadas pelo endereço; sobrevivem a girar a tela).
+    var marked by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val deleteSongs = rememberSongsDeleter { uris ->
+        marked = marked - uris.toSet()
+        viewModel.onDeleted(uris)
+    }
+    // Marcadas que sumiram (apagadas ou fora de grupo) não contam mais.
+    val existing = state.duplicates.flatMap { group -> group.tracks.map { it.uri } }.toSet()
+    val markedNow = marked.filter { it in existing }
     val duplicatesOpen = showDuplicates && state.duplicates.isNotEmpty()
 
     BackHandler(enabled = open != null || duplicatesOpen) {
-        openName = null
-        showDuplicates = false
+        if (duplicatesOpen && markedNow.isNotEmpty()) {
+            marked = emptyList() // o primeiro "voltar" só desmarca
+        } else {
+            openName = null
+            showDuplicates = false
+        }
     }
 
     val title = when {
@@ -123,6 +142,10 @@ internal fun TagAuditScreen(
             if (duplicatesOpen) {
                 duplicatesList(
                     groups = state.duplicates,
+                    marked = markedNow.toSet(),
+                    onToggle = { uri -> marked = if (uri in markedNow) markedNow - uri else markedNow + uri },
+                    onAskDelete = { confirmDelete = true },
+                    loadArtwork = viewModel::artwork,
                     onOpenGroup = { group ->
                         val uris = group.tracks.map { it.uri }
                         viewModel.markEdited(uris)
@@ -141,7 +164,7 @@ internal fun TagAuditScreen(
                     },
                 )
             } else {
-                val songs = state.found.getValue(open)
+                val songs = state.found[open].orEmpty()
                 if (songs.size > 1) {
                     item(key = "editAll") {
                         FilledTonalButton(
@@ -182,6 +205,35 @@ internal fun TagAuditScreen(
             )
         }
       }
+    }
+
+    if (confirmDelete && markedNow.isNotEmpty()) {
+        BoomModalSheet(onDismissRequest = { confirmDelete = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    pluralStringResource(R.plurals.feature_tageditor_dup_delete_title, markedNow.size, markedNow.size),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    stringResource(R.string.feature_tageditor_dup_delete_message),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = {
+                        confirmDelete = false
+                        deleteSongs(markedNow)
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) { Text(stringResource(R.string.feature_tageditor_dup_delete_confirm)) }
+                TextButton(onClick = { confirmDelete = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.feature_tageditor_dup_delete_cancel))
+                }
+            }
+        }
     }
 }
 
@@ -285,9 +337,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.overview(
     }
 }
 
-/** Grupos de músicas que parecem repetidas; tocar numa abre o grupo no editor de tags para comparar. */
+/**
+ * Grupos de músicas que parecem repetidas, com a capa de cada uma (como na lista da biblioteca): tocar na
+ * capa marca a cópia; com alguma marcada, tocar na linha também marca e o botão apaga as marcadas.
+ * Sem marcar nada, tocar na linha abre o grupo no editor de tags para comparar.
+ */
 private fun androidx.compose.foundation.lazy.LazyListScope.duplicatesList(
     groups: List<DuplicateGroup>,
+    marked: Set<String>,
+    onToggle: (String) -> Unit,
+    onAskDelete: () -> Unit,
+    loadArtwork: suspend (String, Int) -> android.graphics.Bitmap?,
     onOpenGroup: (DuplicateGroup) -> Unit,
 ) {
     item(key = "dupHint") {
@@ -297,6 +357,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.duplicatesList(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
+    }
+    if (marked.isNotEmpty()) {
+        item(key = "dupDelete") {
+            Button(
+                onClick = onAskDelete,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text(pluralStringResource(R.plurals.feature_tageditor_dup_delete, marked.size, marked.size)) }
+        }
     }
     groups.forEachIndexed { index, group ->
         item(key = "dupHeader$index") {
@@ -308,15 +376,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.duplicatesList(
             )
         }
         items(group.tracks, key = { "dup$index-${it.id}" }) { track ->
+            val isMarked = track.uri in marked
+            val sizePx = with(androidx.compose.ui.platform.LocalDensity.current) { BoomListArtworkSize.roundToPx() }
+            val artwork = rememberMemoryImage("cover:${track.uri}@$sizePx") { loadArtwork(track.uri, sizePx) }
             ListItem(
+                leadingContent = {
+                    BoomSelectableArtwork(image = artwork, fallbackText = track.title, selected = isMarked, onToggle = { onToggle(track.uri) })
+                },
                 headlineContent = { Text(track.title, maxLines = 1) },
                 supportingContent = {
                     val seconds = track.durationMs / 1000
                     val length = "%d:%02d".format(seconds / 60, seconds % 60)
                     Text(listOfNotNull(track.artist, track.album, length).joinToString(" · "), maxLines = 1)
                 },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable { onOpenGroup(group) },
+                colors = ListItemDefaults.colors(
+                    containerColor = if (isMarked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                ),
+                modifier = Modifier.clickable { if (marked.isNotEmpty()) onToggle(track.uri) else onOpenGroup(group) },
             )
         }
     }
