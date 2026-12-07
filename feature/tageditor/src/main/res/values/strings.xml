@@ -20,7 +20,6 @@
     <string name="feature_tageditor_field_track">Track</string>
     <string name="feature_tageditor_field_disc">Disc</string>
     <string name="feature_tageditor_field_genre">Genre</string>
-    <string name="feature_tageditor_field_composer">Composer</string>
     <string name="feature_tageditor_field_lyrics">Lyrics</string>
     <string name="feature_tageditor_field_lyrics_hint">Plain text, or LRC with [mm:ss.xx] times for synced lyrics</string>
     <string name="feature_tageditor_changed">Changed</string>
@@ -78,7 +77,6 @@
     <string name="feature_tageditor_audit_gap_genre">No genre</string>
     <string name="feature_tageditor_audit_gap_track">No track number</string>
     <string name="feature_tageditor_audit_gap_album_artist">No album artist</string>
-    <string name="feature_tageditor_audit_gap_composer">No composer</string>
     <string name="feature_tageditor_audit_gap_cover">No cover art</string>
     <string name="feature_tageditor_audit_gap_lyrics">No lyrics in the file</string>
     <string name="feature_tageditor_audit_duplicates_title">Repeated songs</string>

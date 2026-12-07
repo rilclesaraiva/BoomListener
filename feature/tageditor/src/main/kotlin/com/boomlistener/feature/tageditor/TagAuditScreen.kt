@@ -55,7 +55,6 @@ private fun TagGap.label(): String = stringResource(
         TagGap.Genre -> R.string.feature_tageditor_audit_gap_genre
         TagGap.TrackNumber -> R.string.feature_tageditor_audit_gap_track
         TagGap.AlbumArtist -> R.string.feature_tageditor_audit_gap_album_artist
-        TagGap.Composer -> R.string.feature_tageditor_audit_gap_composer
         TagGap.Cover -> R.string.feature_tageditor_audit_gap_cover
         TagGap.Lyrics -> R.string.feature_tageditor_audit_gap_lyrics
     },

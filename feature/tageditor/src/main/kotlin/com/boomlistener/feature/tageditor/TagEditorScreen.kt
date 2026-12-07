@@ -296,7 +296,6 @@ private fun EditorForm(
             }
         }
         TagField(R.string.feature_tageditor_field_genre, tags.genre, original.genre) { value -> viewModel.edit { it.copy(genre = value) } }
-        TagField(R.string.feature_tageditor_field_composer, tags.composer, original.composer) { value -> viewModel.edit { it.copy(composer = value) } }
         TagField(
             label = R.string.feature_tageditor_field_lyrics,
             value = tags.lyrics,

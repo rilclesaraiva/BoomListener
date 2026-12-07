@@ -21,7 +21,6 @@ data class TrackTags(
     val trackTotal: String = "",
     val discNumber: String = "",
     val discTotal: String = "",
-    val composer: String = "",
     val lyrics: String = "",
 )
 

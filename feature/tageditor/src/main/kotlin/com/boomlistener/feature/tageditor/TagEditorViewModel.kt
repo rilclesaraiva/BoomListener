@@ -376,7 +376,10 @@ internal class TagEditorViewModel(
     fun undoAutoTag() {
         val (tags, cover) = beforeAuto ?: return
         beforeAuto = null
-        _state.update { it.copy(tags = tags, cover = cover, autoTag = AutoTagState.Idle) }
+        // As tags de antes já trazem a letra de antes: a busca automática da letra também é desfeita.
+        lyricsJob?.cancel()
+        lyricsBefore = null
+        _state.update { it.copy(tags = tags, cover = cover, autoTag = AutoTagState.Idle, lyricsSync = LyricsSyncState.Idle) }
     }
 
     private suspend fun applyCandidate(candidate: TrackCandidate, all: List<TrackCandidate>) {
@@ -420,6 +423,7 @@ internal class TagEditorViewModel(
             current.cover == CoverState.Original && current.originalCover != null
         ) {
             _state.update { it.copy(autoTag = AutoTagState.AlreadyCorrect(candidate, others, coverBytes)) }
+            syncLyrics()
             return
         }
         if (beforeAuto == null) beforeAuto = current.tags to current.cover
@@ -431,6 +435,8 @@ internal class TagEditorViewModel(
                 autoTag = AutoTagState.Applied(candidate, others),
             )
         }
+        // Corrigir tags já busca a letra sincronizada, com as tags novas (mesmo caminho do botão da letra).
+        syncLyrics()
     }
 
     private fun AutoTagState.toAppliedOrIdle(): AutoTagState = when (this) {
@@ -499,7 +505,7 @@ internal class TagEditorViewModel(
 
 /**
  * Junta as tags oficiais com o que o usuário já tem: o que veio da fonte
- * oficial substitui; o que a fonte não tem (letra, compositor…) fica como estava.
+ * oficial substitui; o que a fonte não tem (a letra, por exemplo) fica como estava.
  */
 internal fun mergeSuggestion(current: TrackTags, official: TrackTags): TrackTags {
     fun pick(officialValue: String, currentValue: String) = officialValue.ifBlank { currentValue }
@@ -514,7 +520,6 @@ internal fun mergeSuggestion(current: TrackTags, official: TrackTags): TrackTags
         trackTotal = if (official.trackNumber.isNotBlank()) official.trackTotal else current.trackTotal,
         discNumber = pick(official.discNumber, current.discNumber),
         discTotal = if (official.discNumber.isNotBlank()) official.discTotal else current.discTotal,
-        composer = pick(official.composer, current.composer),
         lyrics = pick(official.lyrics, current.lyrics),
     )
 }

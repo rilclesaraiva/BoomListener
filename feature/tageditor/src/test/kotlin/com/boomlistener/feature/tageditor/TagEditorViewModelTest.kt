@@ -330,6 +330,20 @@ class TagEditorViewModelTest {
     }
 
     @Test
+    fun corrigirTagsJaBuscaALetraEDesfazerDevolve() {
+        val lyrics = FakeLyrics(LyricsResult.Found(syncedLyrics))
+        val vm = viewModel(lyrics = lyrics)
+        vm.autoTag()
+        val state = vm.state.value
+        assertTrue(state.autoTag is AutoTagState.Applied)
+        assertEquals(SYNCED_TEXT, state.tags.lyrics)
+        assertEquals(LyricsSyncState.Applied("LRCLIB"), state.lyricsSync)
+        vm.undoAutoTag()
+        assertEquals("letra minha", vm.state.value.tags.lyrics)
+        assertEquals(LyricsSyncState.Idle, vm.state.value.lyricsSync)
+    }
+
+    @Test
     fun letraSincronizadaVaiParaOCampoSemGravar() {
         val tags = FakeTags()
         val lyrics = FakeLyrics(LyricsResult.Found(syncedLyrics))

@@ -12,7 +12,11 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Temporary back-gesture log** (Settings → System → Diagnostics, off by default): to track down a bug where the system back gesture closes the app from Settings, the app can keep on your phone a short text log of screen names and counts (never song names). Nothing is sent by itself; you share it yourself. This is only in test builds and will be removed before the next public release.
 - **Repeated songs in the tag scan:** after a scan (Settings → Library → Tag scan), a new "Repeated songs" entry lists songs that look like the same one: same title and artist (ignoring accents, capital letters and "feat. …") and nearly the same length. Live, remix or acoustic versions and songs by different artists with the same title are not mixed up. It is only a suggestion based on tags: nothing is ever removed for you, and tapping a group opens its songs in the tag editor so you can compare them.
 
+### Removed
+- **"Composer" field:** removed from the tag editor and from the Tag scan, since it was almost never filled in. A composer already saved in a file is kept untouched when you save other changes.
+
 ### Changed
+- **Fix tags now also looks up the lyrics:** after "Fix tags" fills the form, the synced lyrics are fetched with the new tags and put in the lyrics field (nothing is saved until you tap Save). "Undo" brings back your old tags and your old lyrics.
 - **Songs with several artists in the tag count for each of them:** a song tagged "Artist, Orchestra" now shows on the artist page of both, and counts as yours in their albums. Band names with a comma (like "Earth, Wind & Fire") still work.
 - **Shuffle on the Music tab always shuffles your whole library**, even if the search box still has text. Before, it only shuffled the search results, so a forgotten search (for example an artist with two songs) made it play just those. To shuffle one artist, open the artist and shuffle there.
 - **Home screen widget is slimmer:** it keeps a fixed height instead of filling a tall widget cell, and it has no progress bar or repeat button.

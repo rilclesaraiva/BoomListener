@@ -21,7 +21,6 @@ internal const val KEY_TRACK = "TRACKNUMBER"
 internal const val KEY_TRACK_TOTAL = "TRACKTOTAL"
 internal const val KEY_DISC = "DISCNUMBER"
 internal const val KEY_DISC_TOTAL = "DISCTOTAL"
-internal const val KEY_COMPOSER = "COMPOSER"
 internal const val KEY_LYRICS = "LYRICS"
 private const val KEY_UNSYNCED_LYRICS = "UNSYNCEDLYRICS"
 
@@ -48,7 +47,6 @@ internal fun tagsFromProperties(properties: Map<String, List<String>>): TrackTag
         trackTotal = trackTotalInline.ifEmpty { cleanNumber(first(KEY_TRACK_TOTAL)) },
         discNumber = disc,
         discTotal = discTotalInline.ifEmpty { cleanNumber(first(KEY_DISC_TOTAL)) },
-        composer = joined(KEY_COMPOSER),
         lyrics = map[KEY_LYRICS].orEmpty().firstOrNull { it.isNotBlank() }
             ?: map[KEY_UNSYNCED_LYRICS].orEmpty().firstOrNull { it.isNotBlank() }
             ?: "",
@@ -83,7 +81,6 @@ internal fun applyTags(original: Map<String, List<String>>, tags: TrackTags): Ma
     set(KEY_ALBUM, tags.album)
     setMulti(KEY_ALBUM_ARTIST, tags.albumArtist)
     setMulti(KEY_GENRE, tags.genre)
-    setMulti(KEY_COMPOSER, tags.composer)
 
     // Data: se o arquivo tem a data completa (2023-05-12) e o ano não mudou,
     // mantém a data completa.

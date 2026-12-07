@@ -11,7 +11,7 @@ import org.junit.Test
 class TagGapsTest {
     private val complete = TrackTags(
         title = "Açaí", artist = "Djavan", album = "Luz", albumArtist = "Djavan", year = "1982",
-        genre = "MPB", trackNumber = "3", composer = "Djavan", lyrics = "letra",
+        genre = "MPB", trackNumber = "3", lyrics = "letra",
     )
 
     @Test
