@@ -131,7 +131,7 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
                     val resource = relation.optJSONObject("url")?.str("resource") ?: return@mapNotNull null
                     type to resource
                 }
-                DiagnosticLog.log("bio", "MusicBrainz: ${hits.size} achados, ${matches.size} servem, ${urls.size} ligações externas")
+                DiagnosticLog.log("bio", "MusicBrainz: ${hits.size} achados, ${matches.size} servem, ${urls.size} ligações externas (${urls.joinToString { it.first }})")
                 wikidataIdOf(urls)?.let { MbWikidataResult.Found(it) } ?: MbWikidataResult.NotFound
             } catch (e: Exception) {
                 DiagnosticLog.log("bio", "MusicBrainz: erro ${e.javaClass.simpleName}: ${e.message}")
