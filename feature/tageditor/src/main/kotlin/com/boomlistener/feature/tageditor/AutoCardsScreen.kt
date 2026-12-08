@@ -507,26 +507,24 @@ private fun CardContent(
     }
 }
 
-/** A capa como fundo da carta toda, esmaecendo para a cor da carta embaixo, onde ficam os detalhes. */
+/**
+ * A capa no topo da carta, inteira e sem nada por cima; só uma faixa curta embaixo esmaece para a cor da
+ * carta, onde começam os detalhes.
+ */
 @Composable
-private fun CoverBackdrop(image: ImageBitmap?, fallbackText: String, fadeFrom: Float, modifier: Modifier = Modifier) {
+private fun CoverHeader(image: ImageBitmap?, fallbackText: String, modifier: Modifier = Modifier) {
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(modifier) {
         if (image != null) {
             Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.TopCenter) {
-                BoomArtwork(image = null, fallbackText = fallbackText, size = CardCoverSize, modifier = Modifier.padding(top = 48.dp), fallbackIcon = true)
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                BoomArtwork(image = null, fallbackText = fallbackText, size = CardCoverSize, fallbackIcon = true)
             }
         }
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    fadeFrom to Color.Transparent,
-                    (fadeFrom + 0.3f).coerceAtMost(0.98f) to surface.copy(alpha = 0.92f),
-                    1f to surface,
-                ),
-            ),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, surface))),
         )
     }
 }
@@ -546,13 +544,11 @@ private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean
     val shownTitle = outcome?.tags?.title?.ifBlank { card.current.title } ?: card.current.title
     val shownArtist = outcome?.tags?.artist.orEmpty().ifBlank { card.current.artist }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val maxCardHeight = maxHeight
-        CoverBackdrop(found ?: current, shownTitle, fadeFrom = 0.45f, modifier = Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize()) {
+        CoverHeader(found ?: current, shownTitle, modifier = Modifier.fillMaxWidth().weight(0.5f))
+        Column(Modifier.fillMaxWidth().weight(0.5f).padding(horizontal = 20.dp)) {
             Column(
-                Modifier.heightIn(max = maxCardHeight * 0.55f).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -680,14 +676,13 @@ private fun ChooseContent(
     val current by produceState<ImageBitmap?>(null, card.currentCover) {
         value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, bigPx) } }
     }
-    Box(Modifier.fillMaxSize()) {
-        // A capa da música no topo, esmaecendo para a lista de opções.
-        CoverBackdrop(current, card.current.title, fadeFrom = 0.1f, modifier = Modifier.fillMaxWidth().height(BigCoverSize))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // A capa da música no topo, sem nada por cima; embaixo, o que perguntar.
+        CoverHeader(current, card.current.title, modifier = Modifier.fillMaxWidth().height(ChooseCoverHeight))
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Spacer(Modifier.height(BigCoverSize - 96.dp))
             Text(card.current.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (card.current.artist.isNotBlank()) {
                 Text(card.current.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -736,3 +731,6 @@ private val CardCoverSize = 112.dp
 
 /** Altura da capa grande no topo da carta de escolha (e resolução com que a grande é lida). */
 private val BigCoverSize = 360.dp
+
+/** Altura da capa no topo da carta de escolha. */
+private val ChooseCoverHeight = 220.dp

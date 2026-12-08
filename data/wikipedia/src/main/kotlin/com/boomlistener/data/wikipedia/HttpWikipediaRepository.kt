@@ -4,6 +4,7 @@
 package com.boomlistener.data.wikipedia
 
 import android.content.Context
+import com.boomlistener.core.common.DiagnosticLog
 import com.boomlistener.core.common.OfflineMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,6 +38,7 @@ internal class HttpWikipediaRepository(context: Context) : WikipediaRepository {
             val titles = languages.mapNotNull { lang ->
                 links?.optJSONObject("${lang}wiki")?.optString("title")?.takeIf { it.isNotBlank() }?.let { lang to it }
             }.toMap()
+            DiagnosticLog.log("bio", "Wikidata: artigos em ${titles.keys.sorted()}")
             val (lang, title) = pickSitelink(titles, language) ?: return@withContext BioResult.NotFound
 
             val page = getJson(
@@ -50,7 +52,8 @@ internal class HttpWikipediaRepository(context: Context) : WikipediaRepository {
                 ?: return@withContext BioResult.NotFound
             val url = pageJson.optString("fullurl").ifBlank { "https://$lang.wikipedia.org/wiki/${encode(title.replace(' ', '_'))}" }
             BioResult.Found(ArtistBio(summary, content, url, lang))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DiagnosticLog.log("bio", "Wikimedia: erro ${e.javaClass.simpleName}: ${e.message}")
             BioResult.Failed
         }
     }

@@ -6,6 +6,8 @@ package com.boomlistener.feature.artist
 import com.boomlistener.core.common.ExternalLinks
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.withTimeoutOrNull
+import com.boomlistener.core.common.DiagnosticLog
 import androidx.lifecycle.viewModelScope
 import com.boomlistener.core.model.ArtistProfile
 import com.boomlistener.core.model.Track
@@ -59,6 +61,9 @@ internal data class ArtistUiState(
     val bio: BioState = BioState.Loading,
 )
 
+/** Tempo máximo da procura da biografia (MusicBrainz + Wikidata + Wikipédia). */
+private const val BIO_TIMEOUT_MS = 60_000L
+
 internal class ArtistViewModel(
     private val artistName: String,
     private val library: LibraryRepository,
@@ -111,18 +116,48 @@ internal class ArtistViewModel(
      * nunca de uma busca pelo nome: sem a ligação, não há biografia (melhor nada que a de um homônimo).
      */
     private suspend fun fetchBio(): BioState {
-        val lookup = musicBrainz ?: return BioState.NotFound
-        val albums = tracksOfArtist(library.getTracks(), artistName).mapNotNull { it.album }.distinct()
-        val wikidataId = when (val link = lookup.artistWikidataId(artistName, albums)) {
-            is MbWikidataResult.Found -> link.id
-            MbWikidataResult.NotFound -> return BioState.NotFound
-            MbWikidataResult.Failed -> return BioState.Failed
+        // TEMPORÁRIO (08/12/2026): registro "bio" (Diagnóstico); sai antes de qualquer release.
+        val startedAt = System.currentTimeMillis()
+        fun spent() = "${System.currentTimeMillis() - startedAt} ms"
+        val lookup = musicBrainz ?: run {
+            DiagnosticLog.log("bio", "sem MusicBrainz")
+            return BioState.NotFound
         }
-        return when (val result = wikipedia.artistBio(wikidataId, language)) {
-            is BioResult.Found -> BioState.Ready(result.bio)
-            BioResult.NotFound -> BioState.NotFound
-            BioResult.Failed -> BioState.Failed
+        // Nunca fica carregando para sempre: passou de um minuto, mostra o erro com "Tentar de novo".
+        val state = withTimeoutOrNull(BIO_TIMEOUT_MS) {
+            val albums = tracksOfArtist(library.getTracks(), artistName).mapNotNull { it.album }.distinct()
+            DiagnosticLog.log("bio", "início: ${albums.size} álbuns locais, idioma=$language")
+            val wikidataId = when (val link = lookup.artistWikidataId(artistName, albums)) {
+                is MbWikidataResult.Found -> {
+                    DiagnosticLog.log("bio", "MusicBrainz: ligação ${link.id} (${spent()})")
+                    link.id
+                }
+                MbWikidataResult.NotFound -> {
+                    DiagnosticLog.log("bio", "MusicBrainz: sem ligação com a Wikidata (${spent()})")
+                    return@withTimeoutOrNull BioState.NotFound
+                }
+                MbWikidataResult.Failed -> {
+                    DiagnosticLog.log("bio", "MusicBrainz: falhou (${spent()})")
+                    return@withTimeoutOrNull BioState.Failed
+                }
+            }
+            when (val result = wikipedia.artistBio(wikidataId, language)) {
+                is BioResult.Found -> {
+                    DiagnosticLog.log("bio", "Wikipédia: artigo em ${result.bio.language} (${spent()})")
+                    BioState.Ready(result.bio)
+                }
+                BioResult.NotFound -> {
+                    DiagnosticLog.log("bio", "Wikipédia: sem artigo (${spent()})")
+                    BioState.NotFound
+                }
+                BioResult.Failed -> {
+                    DiagnosticLog.log("bio", "Wikipédia: falhou (${spent()})")
+                    BioState.Failed
+                }
+            }
         }
+        if (state == null) DiagnosticLog.log("bio", "passou de ${BIO_TIMEOUT_MS / 1000} s sem resposta")
+        return state ?: BioState.Failed
     }
 
     fun loadProfile() {

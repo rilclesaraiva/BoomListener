@@ -3,6 +3,7 @@
 
 package com.boomlistener.data.musicbrainz
 
+import com.boomlistener.core.common.DiagnosticLog
 import com.boomlistener.core.common.OfflineMode
 import android.content.Context
 import android.os.SystemClock
@@ -130,8 +131,10 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
                     val resource = relation.optJSONObject("url")?.str("resource") ?: return@mapNotNull null
                     type to resource
                 }
+                DiagnosticLog.log("bio", "MusicBrainz: ${hits.size} achados, ${matches.size} servem, ${urls.size} ligações externas")
                 wikidataIdOf(urls)?.let { MbWikidataResult.Found(it) } ?: MbWikidataResult.NotFound
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DiagnosticLog.log("bio", "MusicBrainz: erro ${e.javaClass.simpleName}: ${e.message}")
                 MbWikidataResult.Failed
             }
         }

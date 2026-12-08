@@ -326,21 +326,22 @@ private fun LazyListScope.songsTab(
     viewModel: ArtistViewModel,
     context: Context,
 ) {
-    if (state.localTracks.isNotEmpty()) {
-        item { SectionTitle(stringResource(R.string.feature_artist_on_device)) }
-        itemsIndexed(state.localTracks, key = { _, track -> "local-${track.id}" }) { index, track ->
-            LocalTrackRow(track, viewModel, onClick = { viewModel.play(index) })
-        }
-    }
-    if (profile != null) {
-        if (profile.topTracks.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.feature_artist_popular)) }
-            items(profile.topTracks, key = { "top-${it.id}" }) { popular ->
-                PopularRow(popular, state.name, owned = popular.id in state.ownedPopular, viewModel, context)
-            }
+    // Só "Populares no Deezer": o que você tem já aparece marcado na aba Discografia. Sem a lista do Deezer
+    // (artista não achado, sem internet), a aba não fica vazia: mostra as músicas do aparelho.
+    val popular = profile?.topTracks.orEmpty()
+    if (profile != null && popular.isNotEmpty()) {
+        item { SectionTitle(stringResource(R.string.feature_artist_popular)) }
+        items(popular, key = { "top-${it.id}" }) { track ->
+            PopularRow(track, state.name, owned = track.id in state.ownedPopular, viewModel, context)
         }
     } else {
-        profileStatus(state, viewModel)
+        if (state.localTracks.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.feature_artist_on_device)) }
+            itemsIndexed(state.localTracks, key = { _, track -> "local-${track.id}" }) { index, track ->
+                LocalTrackRow(track, viewModel, onClick = { viewModel.play(index) })
+            }
+        }
+        if (profile == null) profileStatus(state, viewModel)
     }
 }
 
