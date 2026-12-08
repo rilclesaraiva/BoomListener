@@ -8,15 +8,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Changed
 - **Automatic fix cards:** the cover is now shown whole at the top of the card with nothing over it; the details sit in a solid area below.
-- **Artist page, Songs tab:** it now shows only "Popular on Deezer" (what you own is already marked in the Discography tab). If Deezer has no list for the artist, your songs are shown there instead.
-- **Artist biographies now come from Wikipedia**, because Last.fm started requiring a Pro subscription for its API on December 1 and every biography stopped loading. The right article is found through the artist's link in MusicBrainz (never by name alone, so namesakes aren't mixed up) and is credited on the page with a link. Artists without a Wikipedia article show that there is no biography. Listener counts and Last.fm tags are no longer shown.
+- **Artist page, Songs tab:** it now shows "Popular on Deezer" followed by "Similar artists" and the data source; "On this device" is gone (what you own is already marked in the Discography tab). If Deezer has no list for the artist, your songs are shown there instead. The page now has two tabs: Songs and Discography.
 - **Automatic fix cards:** two buttons, "Found" and "Current", let you compare all tags of the song as it is now against what it would become (changed fields highlighted). Songs without a cover now show a music-note icon, and the Tag scan lists ("No lyrics", "No genre", "No track number"…) now show each song's cover.
 - **Repeated songs** now show each copy's cover, like the library list. Tap a cover to select copies and delete them right there (the system asks to confirm on Android 11+); the first Back only clears the selection.
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
-- The artist biography could keep loading forever; it now gives up after a minute and offers "Try again".
-- The artist page showed "Couldn't load the biography" for every artist (Last.fm change, see above).
 - Fixing the last song of a Tag scan list (for example "No album artist") could close the app instead of returning to the overview.
 
 ### Added
@@ -27,6 +24,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Repeated songs in the tag scan:** after a scan (Settings → Library → Tag scan), a new "Repeated songs" entry lists songs that look like the same one: same title and artist (ignoring accents, capital letters and "feat. …") and nearly the same length. Live, remix or acoustic versions and songs by different artists with the same title are not mixed up. It is only a suggestion based on tags: nothing is ever removed for you, and tapping a group opens its songs in the tag editor so you can compare them.
 
 ### Removed
+- **Artist biography, listener counts and Last.fm tags on the artist page:** the biography stopped loading for everyone when Last.fm started requiring a Pro subscription for its API on December 1. A Wikipedia replacement would only work for artists with a Wikipedia link in MusicBrainz, which many independent artists don't have, so the biography was removed instead. The "About" tab is gone; "Similar artists" moved to the Songs tab.
 - **"Composer" field:** removed from the tag editor and from the Tag scan, since it was almost never filled in. A composer already saved in a file is kept untouched when you save other changes.
 
 ### Changed

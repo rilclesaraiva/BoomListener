@@ -3,7 +3,6 @@
 
 package com.boomlistener.data.musicbrainz
 
-import com.boomlistener.core.common.DiagnosticLog
 import com.boomlistener.core.common.OfflineMode
 import android.content.Context
 import android.os.SystemClock
@@ -100,42 +99,6 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
                 )
             } catch (_: Exception) {
                 MbArtistResult.Failed
-            }
-        }
-
-    override suspend fun artistWikidataId(artistName: String, localAlbums: List<String>): MbWikidataResult =
-        withContext(Dispatchers.IO) {
-            val name = primaryName(artistName)
-            if (name.isBlank()) return@withContext MbWikidataResult.NotFound
-            try {
-                val search = getJson("$API_URL/artist?query=${encode("artist:" + luceneQuote(name))}&limit=10&fmt=json")
-                val hits = search.optJSONArray("artists").objects().map { artist ->
-                    MbArtistHit(
-                        id = artist.optString("id"),
-                        name = artist.optString("name"),
-                        score = artist.optInt("score"),
-                        aliases = artist.optJSONArray("aliases").objects().mapNotNull { it.str("name") },
-                    )
-                }
-                val matches = matchingArtists(name, hits)
-                if (matches.isEmpty()) return@withContext MbWikidataResult.NotFound
-                // Mesma escolha do perfil: entre homônimos, o de mais álbuns em comum com os do aparelho.
-                val chosen = if (matches.size == 1 || localAlbums.isEmpty()) {
-                    matches.first()
-                } else {
-                    matches.take(3).maxByOrNull { albumsInCommon(localAlbums, releasesOf(it.id).map { r -> r.title }) } ?: matches.first()
-                }
-                val lookup = getJson("$API_URL/artist/${chosen.id}?inc=url-rels&fmt=json")
-                val urls = lookup.optJSONArray("relations").objects().mapNotNull { relation ->
-                    val type = relation.str("type") ?: return@mapNotNull null
-                    val resource = relation.optJSONObject("url")?.str("resource") ?: return@mapNotNull null
-                    type to resource
-                }
-                DiagnosticLog.log("bio", "MusicBrainz: ${hits.size} achados, ${matches.size} servem, ${urls.size} ligações externas (${urls.joinToString { it.first }})")
-                wikidataIdOf(urls)?.let { MbWikidataResult.Found(it) } ?: MbWikidataResult.NotFound
-            } catch (e: Exception) {
-                DiagnosticLog.log("bio", "MusicBrainz: erro ${e.javaClass.simpleName}: ${e.message}")
-                MbWikidataResult.Failed
             }
         }
 

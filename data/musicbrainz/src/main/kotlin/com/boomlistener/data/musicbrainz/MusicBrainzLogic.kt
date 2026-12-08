@@ -14,15 +14,6 @@ fun musicBrainzKey(mbid: String): Long =
     runCatching { UUID.fromString(mbid).mostSignificantBits }.getOrElse { mbid.hashCode().toLong() }
         .let { if (it > 0) -it else if (it == 0L) -1L else it }
 
-/**
- * O id da Wikidata ("Q123") entre as ligações externas do artista ([urlRelations]: tipo → endereço), ou null.
- * Só vale o formato `…/Q` + número.
- */
-internal fun wikidataIdOf(urlRelations: List<Pair<String, String>>): String? =
-    urlRelations.firstOrNull { it.first == "wikidata" }?.second
-        ?.substringAfterLast('/')
-        ?.takeIf { id -> id.length > 1 && id[0] == 'Q' && id.drop(1).all(Char::isDigit) }
-
 /** Aspas e barras escapadas para a busca do MusicBrainz (Lucene). */
 internal fun luceneQuote(text: String): String =
     "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""

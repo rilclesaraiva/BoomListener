@@ -41,12 +41,6 @@ sealed interface MbArtistResult {
     data object Failed : MbArtistResult
 }
 
-sealed interface MbWikidataResult {
-    data class Found(val id: String) : MbWikidataResult
-    data object NotFound : MbWikidataResult
-    data object Failed : MbWikidataResult
-}
-
 /**
  * MusicBrainz + Cover Art Archive: bancos abertos e estáveis, usados como
  * reserva quando o Deezer não acha a música ou o artista. Só informação;
@@ -65,12 +59,6 @@ interface MusicBrainzRepository {
      * homônimos, fica o que tem mais álbuns em comum com [localAlbums].
      */
     suspend fun artistProfile(artistName: String, localAlbums: List<String>): MbArtistResult
-
-    /**
-     * O item da Wikidata do artista ("Q123"), a ligação para a biografia da Wikipédia. Entre homônimos,
-     * vale o escolhido como em [artistProfile].
-     */
-    suspend fun artistWikidataId(artistName: String, localAlbums: List<String>): MbWikidataResult = MbWikidataResult.NotFound
 }
 
 /** Ponto de acesso provisório enquanto o app não tem Hilt. */

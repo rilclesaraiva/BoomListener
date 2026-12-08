@@ -50,7 +50,7 @@ A **local** music player for Android. Free, open source, no ads, no account.
 - If your tags are already right, nothing is overwritten. When a different cover is found, you see both side by side and decide
 
 ### Artists and releases
-- **Artist pages** with photo, biography (Wikipedia), popular songs and the full discography, marking what you have and what you're missing
+- **Artist pages** with photo, popular songs, similar artists and the full discography, marking what you have and what you're missing
 - Songs with more than one artist let you pick which one to open, with their photos
 - **Releases**: follow artists and see their new albums, EPs and singles in one place, filtered by type and time
 - **Release alerts** on your phone, which you can turn off for everything or just for one artist
@@ -74,13 +74,13 @@ A **local** music player for Android. Free, open source, no ads, no account.
 - Tells you when a new version is out, with the release notes. You can pause these notices or skip a version
 - Made for phones held upright: on phones the app stays in portrait, and tablets use the same layout
 
-The app **never streams** from external services. Deezer, MusicBrainz, Wikipedia and Last.fm are used only for information, and outside links open in the service you choose.
+The app **never streams** from external services. Deezer, MusicBrainz and Last.fm are used only for information, and outside links open in the service you choose.
 
 ## Privacy and permissions
 
 Your library, playlists, favorites, profile, followed artists and stats stay **on your phone only**. There is no account, no ads, no analytics and no server of ours keeping your data. The app only goes online for:
 
-- public artist, album and lyrics information (Deezer, MusicBrainz, Cover Art Archive, Wikipedia, Last.fm and LRCLIB), unless offline mode is on. Last.fm goes through the project's Cloudflare Worker by default; in Settings → System you can enter your own free Last.fm key, and the app then asks Last.fm directly
+- public artist, album and lyrics information (Deezer, MusicBrainz, Cover Art Archive, Last.fm and LRCLIB), unless offline mode is on. Last.fm goes through the project's Cloudflare Worker by default; in Settings → System you can enter your own free Last.fm key, and the app then asks Last.fm directly
 - checking GitHub for a new version, and showing the developer's GitHub photo in Settings → About
 
 It asks for access to your music and audio, and (on Android 13 and newer) for permission to show release alerts, which you can turn off. The full details are in the [Privacy Policy](https://rilclesaraiva.github.io/BoomListener/privacy).

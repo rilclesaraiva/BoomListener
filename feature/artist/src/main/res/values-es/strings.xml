@@ -2,7 +2,6 @@
 <resources>
     <string name="feature_artist_tab_songs">Canciones</string>
     <string name="feature_artist_tab_discography">Discografía</string>
-    <string name="feature_artist_tab_about">Acerca de</string>
     <string name="feature_artist_fans">%1$s fans en Deezer</string>
     <string name="feature_artist_follow">Seguir</string>
     <string name="feature_artist_following">Siguiendo</string>
@@ -17,7 +16,6 @@
     <string name="feature_artist_eps">EP</string>
     <string name="feature_artist_singles">Sencillos</string>
     <string name="feature_artist_compilations">Recopilatorios</string>
-    <string name="feature_artist_biography">Biografía</string>
     <string name="feature_artist_related">Artistas similares</string>
     <string name="feature_artist_source">Información del artista de Deezer</string>
     <string name="feature_artist_owned">En tu biblioteca</string>
@@ -38,12 +36,6 @@
     <string name="feature_artist_album_failed">No se pudo cargar este lanzamiento. ¿Estás en línea?</string>
     <string name="feature_artist_album_owned">Tienes %1$d de %2$d canciones</string>
     <string name="feature_artist_album_play_owned">Reproducir lo que tienes</string>
-    <string name="feature_artist_biography_missing">Wikipedia no tiene biografía de este artista.</string>
-    <string name="feature_artist_biography_failed">No se pudo cargar la biografía. ¿Estás en línea?</string>
-    <string name="feature_artist_read_more">Leer más</string>
-    <string name="feature_artist_read_less">Leer menos</string>
-    <string name="feature_artist_biography_source">Biografía de Wikipedia</string>
-    <string name="feature_artist_biography_license">Texto de Wikipedia, disponible bajo la licencia CC BY-SA 4.0.</string>
     <string name="feature_artist_source_musicbrainz">Información del artista de MusicBrainz · portadas del Cover Art Archive</string>
     <string name="feature_artist_alerts_on">Avisos de lanzamientos de este artista activados. Toca para desactivar</string>
     <string name="feature_artist_alerts_off">Avisos de lanzamientos de este artista desactivados. Toca para activar</string>
