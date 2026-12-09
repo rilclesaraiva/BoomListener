@@ -73,14 +73,50 @@ private fun numberOf(number: String, total: String): String = when {
 }
 
 /**
- * A capa nova a gravar, ou null para manter a do arquivo. A capa encontrada (a oficial) sempre substitui
- * a do arquivo, como no editor à mão; [fillOnly] só vale para os campos de texto e a letra.
+ * A capa nova a gravar, ou null para manter a do arquivo. Sem capa no arquivo, entra a encontrada. Com capa,
+ * só troca se a encontrada for **maior** (lado maior pelo menos [COVER_GAIN] vezes o da atual): a mesma capa
+ * reencodada ou do mesmo tamanho não vira carta. Sem como medir uma das imagens, vale só "diferente".
+ * [fillOnly] só vale para os campos de texto e a letra.
  */
 @Suppress("UNUSED_PARAMETER")
-internal fun coverToWrite(currentCover: ByteArray?, found: ByteArray?, fillOnly: Boolean): ByteArray? = when {
-    found == null -> null
-    currentCover != null && currentCover.contentEquals(found) -> null
-    else -> found
+internal fun coverToWrite(currentCover: ByteArray?, found: ByteArray?, fillOnly: Boolean): ByteArray? {
+    if (found == null) return null
+    if (currentCover == null) return found
+    if (currentCover.contentEquals(found)) return null
+    val have = imageSize(currentCover)
+    val offered = imageSize(found)
+    if (have == null || offered == null) return found
+    return if (maxOf(offered.first, offered.second) >= maxOf(have.first, have.second) * COVER_GAIN) found else null
+}
+
+/** Quanto maior (no lado maior) a capa encontrada precisa ser para trocar a do arquivo. */
+internal const val COVER_GAIN = 1.1f
+
+/** Largura × altura de uma imagem PNG ou JPEG, lendo só o cabeçalho; null se não for um dos dois ou estiver truncada. */
+internal fun imageSize(bytes: ByteArray): Pair<Int, Int>? {
+    fun u8(i: Int) = bytes[i].toInt() and 0xFF
+    fun u16(i: Int) = (u8(i) shl 8) or u8(i + 1)
+    fun u32(i: Int) = (u8(i) shl 24) or (u8(i + 1) shl 16) or (u8(i + 2) shl 8) or u8(i + 3)
+    if (bytes.size >= 24 && u8(0) == 0x89 && u8(1) == 'P'.code && u8(2) == 'N'.code && u8(3) == 'G'.code) {
+        val width = u32(16)
+        val height = u32(20)
+        return if (width > 0 && height > 0) width to height else null
+    }
+    if (bytes.size < 4 || u8(0) != 0xFF || u8(1) != 0xD8) return null
+    var i = 2
+    while (i + 9 < bytes.size) {
+        if (u8(i) != 0xFF) { i++; continue }
+        val marker = u8(i + 1)
+        if (marker == 0xFF) { i++; continue } // enchimento
+        if (marker in 0xC0..0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+            val height = u16(i + 5)
+            val width = u16(i + 7)
+            return if (width > 0 && height > 0) width to height else null
+        }
+        if (marker == 0xD8 || marker == 0x01 || marker in 0xD0..0xD7) { i += 2; continue } // sem tamanho
+        i += 2 + u16(i + 2)
+    }
+    return null
 }
 
 /**

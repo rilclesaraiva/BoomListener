@@ -65,15 +65,42 @@ class AutoCardsLogicTest {
         assertTrue(changesOf(official, mergedTags(official, official, fillOnly = false)).isEmpty())
     }
 
+    private fun png(w: Int, h: Int, tag: Int = 0): ByteArray {
+        val b = ByteArray(24)
+        byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte()).copyInto(b)
+        for (k in 0..3) { b[16 + k] = (w shr (24 - 8 * k)).toByte(); b[20 + k] = (h shr (24 - 8 * k)).toByte() }
+        b[23] = (h and 0xFF).toByte(); b[8] = tag.toByte() // o byte 8 só diferencia as imagens
+        return b
+    }
+
+    private fun jpeg(w: Int, h: Int): ByteArray = byteArrayOf(
+        0xFF.toByte(), 0xD8.toByte(),
+        0xFF.toByte(), 0xE0.toByte(), 0, 4, 0, 0, // APP0 vazio (tamanho 4 = só o próprio campo + 2 bytes)
+        0xFF.toByte(), 0xC0.toByte(), 0, 11, 8, (h shr 8).toByte(), h.toByte(), (w shr 8).toByte(), w.toByte(), 1, 0, 0,
+    )
+
     @Test
-    fun capaSoPreencheQuandoFaltaEmSoPreencher() {
-        val mine = byteArrayOf(1)
-        val found = byteArrayOf(2)
-        assertArrayEquals(found, coverToWrite(mine, found, fillOnly = true)) // a oficial troca, como no editor
-        assertArrayEquals(found, coverToWrite(null, found, fillOnly = true))
-        assertArrayEquals(found, coverToWrite(mine, found, fillOnly = false))
-        assertNull(coverToWrite(mine, byteArrayOf(1), fillOnly = false)) // igual: nada a trocar
+    fun medeOTamanhoDePngEJpeg() {
+        assertEquals(500 to 500, imageSize(png(500, 500)))
+        assertEquals(600 to 640, imageSize(jpeg(600, 640)))
+        assertNull(imageSize(byteArrayOf(1, 2, 3)))
+        assertNull(imageSize(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
+    }
+
+    @Test
+    fun capaSoTrocaQuandoFaltaOuAEncontradaEMaior() {
+        val mine = png(500, 500, tag = 1)
         assertNull(coverToWrite(mine, null, fillOnly = false))
+        assertNull(coverToWrite(mine, mine.copyOf(), fillOnly = false)) // igual: nada a trocar
+        assertArrayEquals(mine, coverToWrite(null, mine, fillOnly = true)) // sem capa no arquivo: entra
+        val same = png(500, 500, tag = 2)
+        assertNull(coverToWrite(mine, same, fillOnly = false)) // mesmo tamanho: praticamente a mesma
+        assertNull(coverToWrite(mine, jpeg(520, 520), fillOnly = false)) // só 4% maior: não compensa
+        val bigger = jpeg(1000, 1000)
+        assertArrayEquals(bigger, coverToWrite(mine, bigger, fillOnly = true)) // bem maior: troca
+        assertNull(coverToWrite(bigger, mine, fillOnly = false)) // menor: mantém a do arquivo
+        // sem como medir: vale "diferente"
+        assertArrayEquals(byteArrayOf(2), coverToWrite(byteArrayOf(1), byteArrayOf(2), fillOnly = false))
     }
 
     @Test
