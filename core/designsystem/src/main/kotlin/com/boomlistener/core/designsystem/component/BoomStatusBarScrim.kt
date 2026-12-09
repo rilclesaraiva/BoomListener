@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 
+/** Cor do texto sobre um escurecimento (scrim): claro nos dois temas, pois o fundo ali é sempre escuro. */
+val BoomOnScrim: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.White
+
 /** Opacidade do escurecimento no topo da tela (some em degradê para baixo). */
 private const val SCRIM_ALPHA = 0.45f
 

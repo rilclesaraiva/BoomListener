@@ -7,7 +7,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ## [Unreleased]
 
 ### Changed
-- **Automatic fix cards:** the cover is now shown whole at the top of the card with nothing over it; the details sit in a solid area below.
+- **Automatic fix cards:** the whole cover (no cropping) now sits at the top of the card; only its bottom is slightly darkened, like behind the audio visualizer, so the title and artist are readable over it. The details sit below and the card scrolls.
 - **Artist page, Songs tab:** it now shows "Popular on Deezer" followed by "Similar artists" and the data source; "On this device" is gone (what you own is already marked in the Discography tab). If Deezer has no list for the artist, your songs are shown there instead. The page now has two tabs: Songs and Discography.
 - **Automatic fix cards:** two buttons, "Found" and "Current", let you compare all tags of the song as it is now against what it would become (changed fields highlighted). Songs without a cover now show a music-note icon, and the Tag scan lists ("No lyrics", "No genre", "No track number"…) now show each song's cover.
 - **Repeated songs** now show each copy's cover, like the library list. Tap a cover to select copies and delete them right there (the system asks to confirm on Android 11+); the first Back only clears the selection.

@@ -17,6 +17,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import com.boomlistener.core.designsystem.component.BoomOnScrim
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -508,13 +513,18 @@ private fun CardContent(
 }
 
 /**
- * A capa no topo da carta, inteira e sem nada por cima; só uma faixa curta embaixo esmaece para a cor da
- * carta, onde começam os detalhes.
+ * A capa inteira (quadrada, sem corte) no topo da carta. Só a parte de baixo, onde ficam o título e o
+ * artista, é levemente escurecida (como atrás do visualizador de áudio); o resto da capa fica como é.
  */
 @Composable
-private fun CoverHeader(image: ImageBitmap?, fallbackText: String, modifier: Modifier = Modifier) {
-    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    Box(modifier) {
+private fun CoverHero(
+    image: ImageBitmap?,
+    fallbackText: String,
+    modifier: Modifier = Modifier,
+    overlay: @Composable ColumnScope.() -> Unit,
+) {
+    val scrim = MaterialTheme.colorScheme.scrim
+    Box(modifier.aspectRatio(1f)) {
         if (image != null) {
             Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
@@ -523,9 +533,12 @@ private fun CoverHeader(image: ImageBitmap?, fallbackText: String, modifier: Mod
             }
         }
         Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, surface))),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.45f)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, scrim.copy(alpha = 0.7f)))),
         )
+        CompositionLocalProvider(LocalContentColor provides BoomOnScrim) {
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) { overlay() }
+        }
     }
 }
 
@@ -544,31 +557,23 @@ private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean
     val shownTitle = outcome?.tags?.title?.ifBlank { card.current.title } ?: card.current.title
     val shownArtist = outcome?.tags?.artist.orEmpty().ifBlank { card.current.artist }
 
-    Column(Modifier.fillMaxSize()) {
-        CoverHeader(found ?: current, shownTitle, modifier = Modifier.fillMaxWidth().weight(0.5f))
-        Column(Modifier.fillMaxWidth().weight(0.5f).padding(horizontal = 20.dp)) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text(shownTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (shownArtist.isNotBlank()) {
-                            Text(
-                                shownArtist,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (newCover != null) {
-                        // A capa de hoje, pequena, para comparar com a grande (a nova).
-                        CoverWithLabel(current, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_yours), size = 56.dp)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        CoverHero(found ?: current, shownTitle, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text(shownTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (shownArtist.isNotBlank()) {
+                        Text(shownArtist, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                if (newCover != null) {
+                    // A capa de hoje, pequena, para comparar com a grande (a nova).
+                    CoverWithLabel(current, shownTitle, stringResource(R.string.feature_tageditor_cards_cover_yours), size = 56.dp, labelColor = BoomOnScrim)
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.feature_tageditor_auto_match, (body.proposal.candidate.confidence * 100).toInt()),
                     style = MaterialTheme.typography.labelLarge,
@@ -658,10 +663,10 @@ private fun FieldLine(label: String, value: String, changed: Boolean) {
 }
 
 @Composable
-private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String, size: Dp = CardCoverSize) {
+private fun CoverWithLabel(image: ImageBitmap?, title: String, label: String, size: Dp = CardCoverSize, labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BoomArtwork(image = image, fallbackText = title, size = size, fallbackIcon = true)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = labelColor)
     }
 }
 
@@ -677,16 +682,16 @@ private fun ChooseContent(
         value = card.currentCover?.let { bytes -> withContext(Dispatchers.Default) { decodeSampled(bytes, bigPx) } }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        // A capa da música no topo, sem nada por cima; embaixo, o que perguntar.
-        CoverHeader(current, card.current.title, modifier = Modifier.fillMaxWidth().height(ChooseCoverHeight))
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        CoverHero(current, card.current.title, modifier = Modifier.fillMaxWidth()) {
             Text(card.current.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (card.current.artist.isNotBlank()) {
-                Text(card.current.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.current.artist, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(stringResource(R.string.feature_tageditor_cards_choose_title), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(if (body.failed) R.string.feature_tageditor_cards_choose_failed else R.string.feature_tageditor_cards_choose_hint),
@@ -732,5 +737,3 @@ private val CardCoverSize = 112.dp
 /** Altura da capa grande no topo da carta de escolha (e resolução com que a grande é lida). */
 private val BigCoverSize = 360.dp
 
-/** Altura da capa no topo da carta de escolha. */
-private val ChooseCoverHeight = 220.dp
