@@ -13,6 +13,7 @@ import com.boomlistener.core.player.PlaybackController
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.LocalTrackInfo
 import com.boomlistener.data.deezer.TrackCandidate
+import com.boomlistener.data.deezer.comparableTitle
 import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.lyrics.LyricsQuery
@@ -187,10 +188,15 @@ internal class AutoCardsViewModel(
                     artist = read.tags.artist.ifBlank { song.artist.orEmpty() }.ifBlank { null },
                     album = read.tags.album.ifBlank { null },
                     durationMs = read.durationMs,
+                    year = read.tags.year,
+                    trackNumber = read.tags.trackNumber.substringBefore('/').trim().toIntOrNull() ?: 0,
+                    trackTotal = read.tags.trackTotal.trim().toIntOrNull() ?: 0,
+                    likelyAlbumIds = albumAffinity[albumKey(read.tags.album)].orEmpty(),
                 )
                 when (val found = finder.find(local)) {
                     is FindResult.Clear -> {
                         failures = 0
+                        rememberAlbum(read.tags.album, found.best.albumId)
                         log("#$n procura: certeza, melhor id=${found.best.trackId} álbum=${found.best.albumId} confiança=${found.best.confidence} de ${found.all.size}")
                         val proposal = finder.propose(found.best, found.all)
                         if (proposal == null) {
@@ -204,7 +210,7 @@ internal class AutoCardsViewModel(
                             val outcome = card.outcome(fillOnly)
                             log(
                                 "#$n proposta: oficial=[${describeTags(proposal.official)}] capa achada=${describeCover(proposal.cover)} " +
-                                    "letra sincronizada=${lyrics != null}",
+                                    "letra achada (pode não ser sincronizada)=${lyrics != null}",
                             )
                             log(
                                 "#$n resultado (só preencher=$fillOnly): mudanças=${diffTags(read.tags, outcome?.tags ?: read.tags)} " +
@@ -244,6 +250,17 @@ internal class AutoCardsViewModel(
             }
             _state.update { it.copy(preparing = false) }
         }
+    }
+
+    /** Álbum local → álbuns do Deezer já escolhidos para outras músicas dele (desempate da busca). */
+    private val albumAffinity = mutableMapOf<String, MutableSet<Long>>()
+
+    private fun albumKey(album: String?): String = album?.let(::comparableTitle).orEmpty()
+
+    private fun rememberAlbum(album: String?, deezerAlbumId: Long) {
+        val key = albumKey(album)
+        if (key.isEmpty() || deezerAlbumId <= 0) return
+        albumAffinity.getOrPut(key) { mutableSetOf() }.add(deezerAlbumId)
     }
 
     private fun push(card: AutoCard) {
@@ -331,6 +348,7 @@ internal class AutoCardsViewModel(
         val choose = card.body as? CardBody.Choose ?: return
         if (choose.loading) return
         log("#${pos(card.uri)} escolheu id=${candidate.trackId} conf=${candidate.confidence}")
+        rememberAlbum(card.current.album, candidate.albumId)
         replaceFront(card, CardBody.Choose(choose.candidates, loading = true))
         viewModelScope.launch {
             val proposal = finder.propose(candidate, choose.candidates)

@@ -130,4 +130,77 @@ class TagMatchingTest {
         assertEquals("Do Tha Thing", searchableSongTitle("Do Tha Thing #JerseyClub"))
         assertEquals("we are 1", comparableSongTitle("We Are #1"))
     }
+
+    @Test
+    fun albumDoArquivoDesempataSingleEAlbum() {
+        val local = LocalTrackInfo("Blink", "Chikoi The Maid", "Blink Album", 200_000)
+        val album = candidate(1, "Blink", "Chikoi The Maid", album = "Blink Album")
+        val single = candidate(2, "Blink", "Chikoi The Maid", album = "Blink")
+        assertTrue(matchConfidence(local, album) - matchConfidence(local, single) >= MIN_MARGIN)
+        val ranked = rankCandidates(local, listOf(single, album))
+        assertEquals(1L, ranked.first().trackId)
+        assertTrue(hasClearWinner(local, ranked))
+    }
+
+    @Test
+    fun albumNaoEhMaisCortadoEmUm() {
+        // Antes: título 0,45 + artista 0,35 + duração 0,2 já davam 1,0 e o bônus do álbum sumia.
+        val local = LocalTrackInfo("Blink", "Chikoi The Maid", "Certo", 200_000)
+        val right = matchConfidence(local, candidate(1, "Blink", "Chikoi The Maid", album = "Certo"))
+        val wrong = matchConfidence(local, candidate(2, "Blink", "Chikoi The Maid", album = "Outro"))
+        assertTrue(right > wrong)
+    }
+
+    @Test
+    fun anoENumeroDaFaixaAjudam() {
+        val local = LocalTrackInfo("Blink", "Chikoi The Maid", null, 200_000, year = "2021", trackNumber = 3, trackTotal = 10)
+        val a = candidate(1, "Blink", "Chikoi The Maid").copy(year = "2021", trackNumber = 3, trackTotal = 10)
+        val b = candidate(2, "Blink", "Chikoi The Maid").copy(year = "2015", trackNumber = 1, trackTotal = 1)
+        assertTrue(matchConfidence(local, a) > matchConfidence(local, b))
+    }
+
+    @Test
+    fun penalidadeDeDuracaoComoOPicard() {
+        assertEquals(1f, durationPenalty(60_000), 0.0001f)
+        assertEquals(0.3f, durationPenalty(600_000), 0.0001f)
+        assertEquals(0.65f, durationPenalty(330_000), 0.0001f)
+    }
+
+    @Test
+    fun aoVivoLongoNaoPassaDoLimiteDeEscolhaSozinha() {
+        val local = LocalTrackInfo("Oceano", "Djavan", null, 200_000)
+        val live = candidate(1, "Oceano", "Djavan", durationMs = 560_000)
+        assertTrue(matchConfidence(local, live) < AUTO_PICK_CONFIDENCE)
+    }
+
+    @Test
+    fun semDuracaoNoArquivoNaoPenaliza() {
+        val local = LocalTrackInfo("Oceano", "Djavan", null, 0)
+        assertTrue(matchConfidence(local, candidate(1, "Oceano", "Djavan", durationMs = 560_000)) >= AUTO_PICK_CONFIDENCE)
+    }
+
+    @Test
+    fun empateDesfeitoPeloTipoDeLancamento() {
+        val local = LocalTrackInfo("Blink", "Chikoi The Maid", null, 200_000)
+        val single = candidate(1, "Blink", "Chikoi The Maid").copy(albumType = "single")
+        val album = candidate(2, "Blink", "Chikoi The Maid").copy(albumType = "album")
+        val ranked = rankCandidates(local, listOf(single, album))
+        assertEquals(2L, ranked.first().trackId)
+        assertTrue(hasClearWinner(local, ranked))
+    }
+
+    @Test
+    fun empateSemNenhumSinalContinuaSendoDuvida() {
+        val local = LocalTrackInfo("Blink", "Chikoi The Maid", null, 200_000)
+        val ranked = rankCandidates(local, listOf(candidate(1, "Blink", "Chikoi The Maid"), candidate(2, "Blink", "Chikoi The Maid")))
+        assertTrue(!hasClearWinner(local, ranked))
+    }
+
+    @Test
+    fun albumJaEscolhidoParaOutraMusicaDesempata() {
+        val local = LocalTrackInfo("Blink", "Chikoi The Maid", null, 200_000, likelyAlbumIds = setOf(20L))
+        val ranked = rankCandidates(local, listOf(candidate(1, "Blink", "Chikoi The Maid"), candidate(2, "Blink", "Chikoi The Maid")))
+        assertEquals(20L, ranked.first().albumId)
+        assertTrue(hasClearWinner(local, ranked))
+    }
 }

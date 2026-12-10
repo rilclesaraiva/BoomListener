@@ -51,6 +51,13 @@ interface MusicBrainzRepository {
     /** Procura a música (título + artista) para as tags automáticas. */
     suspend fun searchRecordings(title: String, artist: String?): MbSearchResult
 
+    /**
+     * Gêneros da música pelos votos do MusicBrainz (gravação + grupo do lançamento, ou o artista),
+     * já no formato "Pop; Rock". Vazio se não achou ou não há votos. [known] evita a busca quando
+     * a gravação já é conhecida.
+     */
+    suspend fun genres(title: String, artist: String?, known: MbRecording? = null): String
+
     /** A capa do lançamento (ou, sem ela, a do álbum em qualquer edição), para gravar no arquivo. */
     suspend fun coverBytes(recording: MbRecording): ByteArray?
 

@@ -181,15 +181,41 @@ internal class HttpDeezerRepository(context: Context) : DeezerRepository {
                     artists.map { name -> async { runCatching { searchInArtistTracks(local, name) }.getOrDefault(emptyList()) } }
                         .flatMap { it.await() }
                 }
-                ranked = (fromArtists + ranked)
-                    .sortedByDescending { it.confidence }
-                    .distinctBy { it.trackId }
-                    .take(6)
+                ranked = preferTiebreak(
+                    local,
+                    (fromArtists + ranked).sortedByDescending { it.confidence }.distinctBy { it.trackId },
+                ).take(6)
             }
+            ranked = resolveTie(local, ranked)
             if (ranked.isEmpty()) TrackSearchResult.NotFound else TrackSearchResult.Found(ranked)
         } catch (_: Exception) {
             TrackSearchResult.Failed
         }
+    }
+
+    /**
+     * Só quando os primeiros empatam (e o álbum já escolhido não resolve): busca o
+     * álbum dos empatados (no máximo 3) para saber o tipo (álbum, EP, single…), o
+     * ano e o total de faixas, e ordena de novo com tudo isso.
+     */
+    private suspend fun resolveTie(local: LocalTrackInfo, ranked: List<TrackCandidate>): List<TrackCandidate> {
+        val top = ranked.firstOrNull() ?: return ranked
+        if (hasClearWinner(local, ranked) || top.confidence < MIN_CONFIDENCE) return ranked
+        val tied = ranked.filter { top.confidence - it.confidence < MIN_MARGIN && it.albumType.isEmpty() && it.albumId > 0 }.take(3)
+        if (tied.isEmpty() || ranked.count { top.confidence - it.confidence < MIN_MARGIN } < 2) return ranked
+        val details = coroutineScope {
+            tied.map { c -> async { c.albumId to runCatching { getJson("$API/album/${c.albumId}") }.getOrNull() } }.map { it.await() }
+        }.toMap()
+        val enriched = ranked.map { c ->
+            val album = details[c.albumId] ?: return@map c
+            c.copy(
+                albumType = album.str("record_type").orEmpty(),
+                year = c.year.ifEmpty { album.str("release_date")?.take(4).orEmpty() },
+                trackTotal = if (c.trackTotal > 0) c.trackTotal else album.optInt("nb_tracks"),
+            )
+        }
+        // Com os novos sinais (ano, total) a confiança é recalculada e reordenada.
+        return rankCandidates(local, enriched, limit = ranked.size.coerceAtLeast(6))
     }
 
     /** As músicas do artista (achado do mesmo jeito que a página dele), comparadas com o arquivo. */
@@ -205,7 +231,14 @@ internal class HttpDeezerRepository(context: Context) : DeezerRepository {
                 val cover = album.str("cover_xl") ?: album.str("cover_big") ?: album.str("cover_medium")
                 // As músicas do álbum vêm sem o álbum dentro: completa com o do próprio álbum.
                 album.optJSONObject("tracks")?.optJSONArray("data").objects().map { track ->
-                    track.toCandidate().copy(albumId = release.id, album = release.title, coverUrl = cover)
+                    track.toCandidate().copy(
+                        albumId = release.id,
+                        album = release.title,
+                        coverUrl = cover,
+                        year = album.str("release_date")?.take(4).orEmpty(),
+                        trackTotal = album.optInt("nb_tracks"),
+                        albumType = album.str("record_type").orEmpty(),
+                    )
                 }
             }
         }.flatMap { it.await() }
@@ -360,6 +393,7 @@ private fun JSONObject.toCandidate(): TrackCandidate {
         coverUrl = album?.let { it.str("cover_xl") ?: it.str("cover_big") ?: it.str("cover_medium") },
         durationMs = optLong("duration") * 1000,
         link = str("link"),
+        trackNumber = optInt("track_position"),
     )
 }
 

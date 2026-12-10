@@ -15,6 +15,10 @@ import com.boomlistener.data.deezer.TrackSearchResult
 import com.boomlistener.data.deezer.TrackTagsResult
 import com.boomlistener.data.lastfm.BioResult
 import com.boomlistener.data.lastfm.LastfmRepository
+import com.boomlistener.data.musicbrainz.MbArtistResult
+import com.boomlistener.data.musicbrainz.MbRecording
+import com.boomlistener.data.musicbrainz.MbSearchResult
+import com.boomlistener.data.musicbrainz.MusicBrainzRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -47,9 +51,16 @@ private class Genres(private val tags: List<String>) : LastfmRepository {
     override suspend fun trackTags(artistName: String, title: String) = tags
 }
 
+private class GenreMusicBrainz(private val genre: String) : MusicBrainzRepository {
+    override suspend fun searchRecordings(title: String, artist: String?) = MbSearchResult.NotFound
+    override suspend fun genres(title: String, artist: String?, known: MbRecording?) = genre
+    override suspend fun coverBytes(recording: MbRecording): ByteArray? = null
+    override suspend fun artistProfile(artistName: String, localAlbums: List<String>) = MbArtistResult.NotFound
+}
+
 class TagFinderTest {
-    private fun finder(search: TrackSearchResult, tags: TrackTagsResult? = null, genres: List<String> = emptyList()) =
-        TagFinder(SearchDeezer(search, tags), Genres(genres))
+    private fun finder(search: TrackSearchResult, tags: TrackTagsResult? = null, genre: String = "") =
+        TagFinder(SearchDeezer(search, tags), Genres(emptyList()), GenreMusicBrainz(genre))
 
     @Test
     fun resultadoClaroComFolgaViraClear() = runTest {
@@ -61,8 +72,14 @@ class TagFinderTest {
 
     @Test
     fun duasOpcoesParecidasViramDuvida() = runTest {
-        val result = finder(TrackSearchResult.Found(listOf(cand(1, 0.9f), cand(2, 0.85f)))).find(local)
+        val result = finder(TrackSearchResult.Found(listOf(cand(1, 0.9f), cand(2, 0.89f)))).find(local)
         assertTrue(result is FindResult.Unsure)
+    }
+
+    @Test
+    fun diferencaPequenaMasReal_naoPergunta() = runTest {
+        val result = finder(TrackSearchResult.Found(listOf(cand(1, 0.95f), cand(2, 0.9f)))).find(local)
+        assertTrue(result is FindResult.Clear)
     }
 
     @Test
@@ -81,16 +98,16 @@ class TagFinderTest {
     }
 
     @Test
-    fun propostaTrazGeneroDoLastfmCapaEOutrasOpcoes() = runTest {
+    fun propostaTrazGeneroDoMusicBrainzCapaEOutrasOpcoes() = runTest {
         val official = TagSuggestion(
             tags = TrackTags(title = "Açaí", artist = "Djavan", album = "Luz", year = "1982", genre = "Pop"),
             coverUrl = "https://cdn/c1.jpg", durationMs = 200_000, confidence = 0.95f, source = "Deezer", link = null,
         )
-        val finder = finder(TrackSearchResult.NotFound, TrackTagsResult.Found(official), genres = listOf("mpb", "seen live"))
+        val finder = finder(TrackSearchResult.NotFound, TrackTagsResult.Found(official), genre = "MPB; Samba")
         val all = listOf(cand(1, 0.95f), cand(2, 0.5f))
         val proposal = finder.propose(all.first(), all)
         assertNotNull(proposal)
-        assertTrue(proposal!!.official.genre.equals("mpb", ignoreCase = true)) // vem do Last.fm, não do "Pop" do Deezer
+        assertEquals("MPB; Samba", proposal!!.official.genre) // votos do MusicBrainz, não o "Pop" do Deezer
         assertEquals("1982", proposal.official.year)
         assertArrayEquals(byteArrayOf(7, 7), proposal.cover)
         assertEquals(listOf(2L), proposal.others.map { it.trackId })

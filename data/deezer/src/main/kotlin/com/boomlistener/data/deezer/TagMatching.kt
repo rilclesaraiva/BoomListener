@@ -24,6 +24,12 @@ data class TrackCandidate(
     val link: String?,
     /** De 0 a 1: o quanto bate com o que está no arquivo. */
     val confidence: Float = 0f,
+    /** Posição e total de faixas no álbum, e o ano (0 / vazio quando a fonte não diz). */
+    val trackNumber: Int = 0,
+    val trackTotal: Int = 0,
+    val year: String = "",
+    /** Tipo do lançamento (`record_type` do Deezer: album, ep, single, compile); vazio = não se sabe. */
+    val albumType: String = "",
 )
 
 /** O que já se sabe da música pelo arquivo (pode estar errado ou faltando). */
@@ -32,6 +38,12 @@ data class LocalTrackInfo(
     val artist: String?,
     val album: String?,
     val durationMs: Long,
+    /** Outros sinais do arquivo, quando ele os tem (vazio/0 = não tem). */
+    val year: String = "",
+    val trackNumber: Int = 0,
+    val trackTotal: Int = 0,
+    /** Álbuns do Deezer já escolhidos para outras músicas do mesmo álbum local: desempatam a favor deles. */
+    val likelyAlbumIds: Set<Long> = emptySet(),
 )
 
 private val FEAT_IN_TITLE = Regex("""\s*[(\[]\s*(feat\.?|ft\.?|featuring|with|part\.?)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
@@ -104,20 +116,71 @@ internal fun durationSimilarity(localMs: Long, remoteMs: Long): Float {
     }
 }
 
-/** Confiança de 0 a 1 de que [candidate] é a música do arquivo. */
+/**
+ * Confiança de 0 a 1 de que [candidate] é a música do arquivo: média ponderada
+ * só dos sinais que existem dos dois lados (título, artista, duração, álbum,
+ * ano, número e total de faixas), sem corte em 1. Uma duração muito diferente
+ * ainda multiplica o resultado (ideia do Picard: `length_mismatch_penalty`).
+ */
 fun matchConfidence(local: LocalTrackInfo, candidate: TrackCandidate): Float {
     val title = titleSimilarity(local.title, candidate.title)
     val artist = artistSimilarity(local.artist, candidate.artist)
-    val duration = durationSimilarity(local.durationMs, candidate.durationMs)
-    val albumBonus = if (!local.album.isNullOrBlank() &&
-        comparableTitle(local.album) == comparableTitle(candidate.album)
-    ) 0.05f else 0f
     // Artista diferente quase nunca é a mesma música (homônimos de título).
     if (!local.artist.isNullOrBlank() && artist == 0f) return (0.2f * title).coerceAtMost(0.2f)
     // Título com quase nada em comum ("SKY.exe (Slowed)" x "MONTAGEM DEMORA
     // (Slowed)") não é a música, mesmo sendo do mesmo artista e com duração parecida.
     if (title < MIN_TITLE_SIMILARITY) return (0.3f * title).coerceAtMost(0.3f)
-    return (0.45f * title + 0.35f * artist + 0.2f * duration + albumBonus).coerceIn(0f, 1f)
+    var sum = W_TITLE * title
+    var weight = W_TITLE
+    fun add(w: Float, value: Float) {
+        sum += w * value
+        weight += w
+    }
+    if (!local.artist.isNullOrBlank()) add(W_ARTIST, artist)
+    val bothDurations = local.durationMs > 0 && candidate.durationMs > 0
+    if (bothDurations) add(W_DURATION, durationSimilarity(local.durationMs, candidate.durationMs))
+    if (!local.album.isNullOrBlank() && candidate.album.isNotBlank()) {
+        add(W_ALBUM, if (comparableTitle(local.album) == comparableTitle(candidate.album)) 1f else 0f)
+    }
+    val localYear = local.year.take(4)
+    val candidateYear = candidate.year.take(4)
+    if (localYear.length == 4 && candidateYear.length == 4) {
+        val gap = abs((localYear.toIntOrNull() ?: 0) - (candidateYear.toIntOrNull() ?: 0))
+        add(W_YEAR, when (gap) { 0 -> 1f; 1 -> 0.6f; else -> 0f })
+    }
+    if (local.trackNumber > 0 && candidate.trackNumber > 0) add(W_TRACK, if (local.trackNumber == candidate.trackNumber) 1f else 0f)
+    if (local.trackTotal > 0 && candidate.trackTotal > 0) add(W_TRACK, if (local.trackTotal == candidate.trackTotal) 1f else 0f)
+    val base = sum / weight
+    return if (bothDurations) base * durationPenalty(abs(local.durationMs - candidate.durationMs)) else base
+}
+
+private const val W_TITLE = 13f
+private const val W_ARTIST = 8f
+private const val W_DURATION = 6f
+private const val W_ALBUM = 5f
+private const val W_YEAR = 3f
+private const val W_TRACK = 3f
+
+/** 1 até 60 s de diferença; cai em linha reta até 0,3 aos 600 s (como o Picard). */
+internal fun durationPenalty(gapMs: Long): Float {
+    val gap = gapMs / 1000f
+    return when {
+        gap <= 60f -> 1f
+        gap >= 600f -> 0.3f
+        else -> 1f - 0.7f * (gap - 60f) / 540f
+    }
+}
+
+/** Diferença de confiança abaixo da qual duas opções contam como empatadas (o Picard usa 0,02). */
+const val MIN_MARGIN = 0.02f
+
+/** Preferência de tipo de lançamento no desempate: álbum, depois EP, depois o resto, e single por último. */
+internal fun albumTypeRank(type: String): Int = when (type.lowercase()) {
+    "album" -> 0
+    "ep" -> 1
+    "compile", "compilation" -> 3
+    "single" -> 2
+    else -> 1 // não se sabe
 }
 
 /** Abaixo disso o título é outro (só uma palavra solta em comum, como "Slowed"). */
@@ -134,12 +197,44 @@ const val AUTO_PICK_CONFIDENCE = 0.8f
  * música no mesmo álbum, e deixa de fora os que não batem.
  */
 fun rankCandidates(local: LocalTrackInfo, candidates: List<TrackCandidate>, limit: Int = 6): List<TrackCandidate> =
-    candidates
-        .map { it.copy(confidence = matchConfidence(local, it)) }
-        .filter { it.confidence >= MIN_CONFIDENCE }
-        .sortedByDescending { it.confidence }
-        .distinctBy { it.albumId to comparableSongTitle(it.title) }
-        .take(limit)
+    preferTiebreak(
+        local,
+        candidates
+            .map { it.copy(confidence = matchConfidence(local, it)) }
+            .filter { it.confidence >= MIN_CONFIDENCE }
+            .sortedByDescending { it.confidence }
+            .distinctBy { it.albumId to comparableSongTitle(it.title) },
+    ).take(limit)
+
+/**
+ * Entre os empatados no topo (diferença menor que [MIN_MARGIN]), vem primeiro o
+ * álbum que já foi escolhido para outra música do mesmo álbum local e depois o
+ * de tipo mais "álbum" (álbum antes de single e coletânea). A confiança não muda.
+ */
+fun preferTiebreak(local: LocalTrackInfo, sorted: List<TrackCandidate>): List<TrackCandidate> {
+    val top = sorted.firstOrNull() ?: return sorted
+    val (tied, rest) = sorted.partition { top.confidence - it.confidence < MIN_MARGIN }
+    if (tied.size < 2) return sorted
+    return tied.sortedWith(
+        compareBy<TrackCandidate> { it.albumId !in local.likelyAlbumIds }.thenBy { albumTypeRank(it.albumType) },
+    ) + rest
+}
+
+/**
+ * Há um vencedor claro? O primeiro precisa passar de [AUTO_PICK_CONFIDENCE] e o
+ * segundo não pode empatar com ele depois de usar todos os sinais (mesma
+ * margem, e nem o álbum já escolhido nem o tipo de lançamento desempatam).
+ */
+fun hasClearWinner(local: LocalTrackInfo, ranked: List<TrackCandidate>): Boolean {
+    val best = ranked.firstOrNull() ?: return false
+    if (best.confidence < AUTO_PICK_CONFIDENCE) return false
+    val second = ranked.getOrNull(1) ?: return true
+    if (best.confidence - second.confidence >= MIN_MARGIN) return true
+    val bestKnown = best.albumId in local.likelyAlbumIds
+    val secondKnown = second.albumId in local.likelyAlbumIds
+    if (bestKnown != secondKnown) return true
+    return albumTypeRank(best.albumType) != albumTypeRank(second.albumType)
+}
 
 /**
  * Músicas da página do artista no Deezer (as populares dele): é o mesmo

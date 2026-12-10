@@ -105,7 +105,8 @@ private val mbRecording = MbRecording(
     durationMs = 180_500, date = "2023-09-01", trackNumber = "5", trackTotal = "9", discNumber = "", discTotal = "",
 )
 
-private class FakeMusicBrainz(private val result: MbSearchResult) : MusicBrainzRepository {
+private class FakeMusicBrainz(private val result: MbSearchResult, private val genre: String = "Math Rock") : MusicBrainzRepository {
+    override suspend fun genres(title: String, artist: String?, known: MbRecording?) = genre
     override suspend fun searchRecordings(title: String, artist: String?) = result
     override suspend fun coverBytes(recording: MbRecording): ByteArray = byteArrayOf(9)
     override suspend fun artistProfile(artistName: String, localAlbums: List<String>) = MbArtistResult.NotFound
@@ -167,14 +168,14 @@ class TagEditorViewModelTest {
 
     private fun viewModel(
         candidates: List<TrackCandidate> = listOf(candidate(1, 0.95f)),
-        lastfmTags: List<String> = listOf("seen live", "math rock"),
+        genre: String = "Math Rock",
         tags: FakeTags = FakeTags(),
         library: FakeLibrary = FakeLibrary(),
         player: FakePlayer = FakePlayer(),
         deezer: DeezerRepository = FakeDeezer(candidates),
         musicBrainz: MusicBrainzRepository? = null,
         lyrics: LyricsRepository? = null,
-    ) = TagEditorViewModel(URI, tags, library, deezer, FakeLastfm(lastfmTags), player, musicBrainz, lyrics)
+    ) = TagEditorViewModel(URI, tags, library, deezer, FakeLastfm(emptyList()), player, musicBrainz ?: FakeMusicBrainz(MbSearchResult.NotFound, genre), lyrics)
 
     @Test
     fun deezerNaoAchaUsaMusicBrainz() {
@@ -185,7 +186,7 @@ class TagEditorViewModelTest {
         assertEquals("Insertion (MB)", state.tags.album)
         assertEquals("2023", state.tags.year)
         assertEquals("5", state.tags.trackNumber)
-        assertEquals("Math Rock", state.tags.genre) // gênero continua vindo do Last.fm
+        assertEquals("Math Rock", state.tags.genre) // gênero pelos votos do MusicBrainz
         assertArrayEquals(byteArrayOf(9), state.shownCover) // capa do Cover Art Archive
     }
 
@@ -220,22 +221,22 @@ class TagEditorViewModelTest {
     }
 
     @Test
-    fun resultadoClaroPreencheSozinhoComGeneroDoLastfmECapa() {
+    fun resultadoClaroPreencheSozinhoComGeneroDoMusicBrainzECapa() {
         val vm = viewModel()
         vm.autoTag()
         val state = vm.state.value
         assertTrue(state.autoTag is AutoTagState.Applied)
         assertEquals("Insertion", state.tags.album)
         assertEquals("4", state.tags.trackNumber)
-        assertEquals("Math Rock", state.tags.genre) // Last.fm, mais preciso que o "Rock" do Deezer
+        assertEquals("Math Rock", state.tags.genre) // MusicBrainz, mais preciso que o "Rock" do Deezer
         assertEquals("letra minha", state.tags.lyrics) // a fonte não tem letra: mantém a do arquivo
         assertArrayEquals(byteArrayOf(1, 2, 3), state.shownCover)
         assertTrue(state.hasChanges)
     }
 
     @Test
-    fun semGeneroNoLastfmUsaODoDeezer() {
-        val vm = viewModel(lastfmTags = emptyList())
+    fun semGeneroNoMusicBrainzUsaODoDeezer() {
+        val vm = viewModel(genre = "")
         vm.autoTag()
         assertEquals("Rock", vm.state.value.tags.genre)
     }

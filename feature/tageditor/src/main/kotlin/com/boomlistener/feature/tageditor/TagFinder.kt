@@ -14,7 +14,6 @@ import com.boomlistener.data.deezer.artistSearchNames
 import com.boomlistener.data.deezer.rankCandidates
 import com.boomlistener.data.deezer.splitArtistNames
 import com.boomlistener.data.lastfm.LastfmRepository
-import com.boomlistener.data.lastfm.pickGenre
 import com.boomlistener.data.musicbrainz.MbRecording
 import com.boomlistener.data.musicbrainz.MbSearchResult
 import com.boomlistener.data.musicbrainz.MusicBrainzRepository
@@ -60,18 +59,14 @@ internal class TagFinder(
 
     /** Procura a música. Resultado claro vira [FindResult.Clear]; com dúvida, [FindResult.Unsure]. */
     suspend fun find(local: LocalTrackInfo): FindResult = when (val result = deezer.searchTrack(local)) {
-        is TrackSearchResult.Found -> classify(result.candidates)
+        is TrackSearchResult.Found -> classify(local, result.candidates)
         TrackSearchResult.NotFound -> searchMusicBrainz(local, deezerFailed = false)
         TrackSearchResult.Failed -> searchMusicBrainz(local, deezerFailed = true)
     }
 
-    private fun classify(candidates: List<TrackCandidate>): FindResult {
-        val best = candidates.first()
-        val runnerUp = candidates.getOrNull(1)
-        val clearWinner = best.confidence >= AUTO_PICK_CONFIDENCE &&
-            (runnerUp == null || best.confidence - runnerUp.confidence >= 0.1f)
-        return if (clearWinner) FindResult.Clear(best, candidates) else FindResult.Unsure(candidates)
-    }
+    /** Só pergunta quando os dois primeiros empatam depois de usar todos os sinais (margem do Picard: 0,02). */
+    private fun classify(local: LocalTrackInfo, candidates: List<TrackCandidate>): FindResult =
+        if (hasClearWinner(local, candidates)) FindResult.Clear(candidates.first(), candidates) else FindResult.Unsure(candidates)
 
     /**
      * O Deezer não achou: tenta no MusicBrainz, com as mesmas regras de
@@ -100,7 +95,7 @@ internal class TagFinder(
             candidate
         }.let { rankCandidates(local, it) }
         return when {
-            candidates.isNotEmpty() -> classify(candidates)
+            candidates.isNotEmpty() -> classify(local, candidates)
             deezerFailed && (result == null || result == MbSearchResult.Failed) -> FindResult.Failed
             else -> FindResult.NotFound
         }
@@ -122,12 +117,12 @@ internal class TagFinder(
         }
         val official = suggestion.tags
         // Gênero e capa ao mesmo tempo (mais rápido que um depois do outro).
-        val (lastfmGenre, coverBytes) = coroutineScope {
-            // Gênero: o do Last.fm é mais preciso ("Math Rock" em vez de "Rock"),
-            // procurado pelo primeiro artista (com vários, o Last.fm não acha).
+        val (mbGenre, coverBytes) = coroutineScope {
+            // Gênero: pelos votos do MusicBrainz (gravação + lançamento, ou o artista), como o Picard;
+            // o do Deezer é amplo demais ("Metal" para quase tudo) e fica de reserva.
             val genre = async {
                 val firstArtist = splitArtistNames(official.artist).firstOrNull() ?: official.artist
-                pickGenre(lastfm.trackTags(firstArtist, official.title), firstArtist)
+                musicBrainz?.genres(official.title, firstArtist, fromMb)?.ifBlank { null }
             }
             // Capa: a do Cover Art Archive (lançamento, ou o álbum em qualquer edição) ou a do Deezer.
             val cover = async {
@@ -138,7 +133,7 @@ internal class TagFinder(
         return Proposal(
             candidate = candidate,
             others = all.filter { it.trackId != candidate.trackId },
-            official = official.copy(genre = lastfmGenre ?: official.genre),
+            official = official.copy(genre = mbGenre ?: official.genre),
             cover = coverBytes,
         )
     }

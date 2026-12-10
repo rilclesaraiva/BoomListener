@@ -264,6 +264,9 @@ internal class TagEditorViewModel(
             artist = current.tags.artist.ifBlank { current.original.artist }.ifBlank { null },
             album = current.tags.album.ifBlank { null },
             durationMs = current.durationMs,
+            year = current.tags.year,
+            trackNumber = current.tags.trackNumber.substringBefore('/').trim().toIntOrNull() ?: 0,
+            trackTotal = current.tags.trackTotal.trim().toIntOrNull() ?: 0,
         )
         if (local.title.isBlank()) {
             _state.update { it.copy(autoTag = AutoTagState.NotFound) }

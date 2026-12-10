@@ -4,6 +4,7 @@
 package com.boomlistener.data.musicbrainz
 
 import com.boomlistener.core.common.OfflineMode
+import com.boomlistener.core.common.normalizedForSearch
 import android.content.Context
 import android.os.SystemClock
 import com.boomlistener.core.model.ArtistProfile
@@ -48,6 +49,23 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
             .getOrElse { return@withContext MbSearchResult.Failed }
         val recordings = json.optJSONArray("recordings").objects().mapNotNull(::toRecording)
         if (recordings.isEmpty()) MbSearchResult.NotFound else MbSearchResult.Found(recordings)
+    }
+
+    override suspend fun genres(title: String, artist: String?, known: MbRecording?): String = withContext(Dispatchers.IO) {
+        runCatching {
+            val recording = known ?: (searchRecordings(title, artist) as? MbSearchResult.Found)?.recordings?.let { list ->
+                list.firstOrNull { it.title.normalizedForSearch() == title.normalizedForSearch() } ?: list.first()
+            } ?: return@runCatching ""
+            val recordingJson = getJson("$API_URL/recording/${recording.recordingId}?inc=genres+artists&fmt=json")
+            val sources = mutableListOf(recordingJson.genreVotes())
+            recording.releaseGroupId?.let { sources += getJson("$API_URL/release-group/$it?inc=genres&fmt=json").genreVotes() }
+            var picked = pickGenres(sources)
+            if (picked.isEmpty()) {
+                val artistId = recordingJson.optJSONArray("artist-credit").objects().firstOrNull()?.optJSONObject("artist")?.str("id")
+                if (artistId != null) picked = pickGenres(listOf(getJson("$API_URL/artist/$artistId?inc=genres&fmt=json").genreVotes()))
+            }
+            picked
+        }.getOrDefault("")
     }
 
     override suspend fun coverBytes(recording: MbRecording): ByteArray? = withContext(Dispatchers.IO) {
@@ -236,6 +254,9 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
     private fun sha1(text: String): String =
         MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }
+
+private fun JSONObject.genreVotes(): Map<String, Int> =
+    optJSONArray("genres").objects().mapNotNull { g -> g.str("name")?.let { it to g.optInt("count", 1) } }.toMap()
 
 private fun JSONArray?.objects(): List<JSONObject> =
     if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
