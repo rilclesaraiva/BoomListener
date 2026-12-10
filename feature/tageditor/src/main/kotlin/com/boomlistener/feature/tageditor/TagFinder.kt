@@ -11,6 +11,7 @@ import com.boomlistener.data.deezer.TrackCandidate
 import com.boomlistener.data.deezer.TrackSearchResult
 import com.boomlistener.data.deezer.TrackTagsResult
 import com.boomlistener.data.deezer.artistSearchNames
+import com.boomlistener.data.deezer.hasClearWinner
 import com.boomlistener.data.deezer.rankCandidates
 import com.boomlistener.data.deezer.splitArtistNames
 import com.boomlistener.data.lastfm.LastfmRepository
