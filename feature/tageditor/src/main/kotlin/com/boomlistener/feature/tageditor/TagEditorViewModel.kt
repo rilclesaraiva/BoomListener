@@ -12,7 +12,6 @@ import com.boomlistener.core.player.PlaybackController
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.LocalTrackInfo
 import com.boomlistener.data.deezer.TrackCandidate
-import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.musicbrainz.MusicBrainzRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.lyrics.LyricsQuery
@@ -114,7 +113,7 @@ internal sealed interface TagEditorEvent {
 /**
  * Editor de tags de uma música: carrega do arquivo, deixa editar, preenche
  * sozinho com dados oficiais (Deezer, ou MusicBrainz quando o Deezer não
- * acha; gênero do Last.fm) e grava. Nada é
+ * acha; gênero do MusicBrainz) e grava. Nada é
  * gravado sem o usuário tocar em "Salvar".
  */
 internal class TagEditorViewModel(
@@ -122,7 +121,6 @@ internal class TagEditorViewModel(
     private val tagsRepository: TagsRepository,
     private val library: LibraryRepository,
     private val deezer: DeezerRepository,
-    private val lastfm: LastfmRepository,
     private val player: PlaybackController,
     /** Reserva quando o Deezer não acha a música (ou está fora do ar). */
     private val musicBrainz: MusicBrainzRepository? = null,
@@ -131,7 +129,7 @@ internal class TagEditorViewModel(
 ) : ViewModel() {
 
     // A busca das tags (a mesma das cartas do escaneamento).
-    private val finder = TagFinder(deezer, lastfm, musicBrainz)
+    private val finder = TagFinder(deezer, musicBrainz)
 
     private val _state = MutableStateFlow(TagEditorUiState())
     val state: StateFlow<TagEditorUiState> = _state.asStateFlow()

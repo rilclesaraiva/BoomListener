@@ -400,7 +400,7 @@ private fun JSONObject.toCandidate(): TrackCandidate {
 /**
  * Junta a faixa (/track) e o álbum (/album) do Deezer nas tags do arquivo.
  * O gênero do Deezer é amplo ("Pop", "Rock"); quem chama pode trocar por um
- * mais preciso do Last.fm.
+ * mais preciso (votos do MusicBrainz).
  */
 internal fun tagSuggestionOf(track: JSONObject, album: JSONObject, candidate: TrackCandidate): TagSuggestion {
     val contributors = track.optJSONArray("contributors").objects()

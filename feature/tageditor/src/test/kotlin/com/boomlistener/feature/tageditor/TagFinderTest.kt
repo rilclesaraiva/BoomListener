@@ -13,8 +13,6 @@ import com.boomlistener.data.deezer.ProfileResult
 import com.boomlistener.data.deezer.TrackCandidate
 import com.boomlistener.data.deezer.TrackSearchResult
 import com.boomlistener.data.deezer.TrackTagsResult
-import com.boomlistener.data.lastfm.BioResult
-import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.musicbrainz.MbArtistResult
 import com.boomlistener.data.musicbrainz.MbRecording
 import com.boomlistener.data.musicbrainz.MbSearchResult
@@ -46,11 +44,6 @@ private class SearchDeezer(
     override suspend fun imageBytes(url: String): ByteArray = byteArrayOf(7, 7)
 }
 
-private class Genres(private val tags: List<String>) : LastfmRepository {
-    override suspend fun artistBio(artistName: String, language: String) = BioResult.NotFound
-    override suspend fun trackTags(artistName: String, title: String) = tags
-}
-
 private class GenreMusicBrainz(private val genre: String) : MusicBrainzRepository {
     override suspend fun searchRecordings(title: String, artist: String?) = MbSearchResult.NotFound
     override suspend fun genres(title: String, artist: String?, known: MbRecording?) = genre
@@ -60,7 +53,7 @@ private class GenreMusicBrainz(private val genre: String) : MusicBrainzRepositor
 
 class TagFinderTest {
     private fun finder(search: TrackSearchResult, tags: TrackTagsResult? = null, genre: String = "") =
-        TagFinder(SearchDeezer(search, tags), Genres(emptyList()), if (genre.isEmpty()) null else GenreMusicBrainz(genre))
+        TagFinder(SearchDeezer(search, tags), if (genre.isEmpty()) null else GenreMusicBrainz(genre))
 
     @Test
     fun resultadoClaroComFolgaViraClear() = runTest {

@@ -18,8 +18,6 @@ import com.boomlistener.data.deezer.ProfileResult
 import com.boomlistener.data.deezer.TrackCandidate
 import com.boomlistener.data.deezer.TrackSearchResult
 import com.boomlistener.data.deezer.TrackTagsResult
-import com.boomlistener.data.lastfm.BioResult
-import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.lyrics.LyricsQuery
 import com.boomlistener.data.lyrics.LyricsRepository
@@ -116,11 +114,6 @@ private class FailingDeezer : DeezerRepository by FakeDeezer(emptyList()) {
     override suspend fun searchTrack(local: LocalTrackInfo) = TrackSearchResult.Failed
 }
 
-private class FakeLastfm(private val tags: List<String>) : LastfmRepository {
-    override suspend fun artistBio(artistName: String, language: String) = BioResult.NotFound
-    override suspend fun trackTags(artistName: String, title: String) = tags
-}
-
 private class FakeLyrics(private val result: LyricsResult) : LyricsRepository {
     var asked: LyricsQuery? = null
     var refreshed = false
@@ -175,7 +168,7 @@ class TagEditorViewModelTest {
         deezer: DeezerRepository = FakeDeezer(candidates),
         musicBrainz: MusicBrainzRepository? = null,
         lyrics: LyricsRepository? = null,
-    ) = TagEditorViewModel(URI, tags, library, deezer, FakeLastfm(emptyList()), player, musicBrainz ?: FakeMusicBrainz(MbSearchResult.NotFound, genre), lyrics)
+    ) = TagEditorViewModel(URI, tags, library, deezer, player, musicBrainz ?: FakeMusicBrainz(MbSearchResult.NotFound, genre), lyrics)
 
     @Test
     fun deezerNaoAchaUsaMusicBrainz() {

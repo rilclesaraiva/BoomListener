@@ -14,7 +14,6 @@ import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.LocalTrackInfo
 import com.boomlistener.data.deezer.TrackCandidate
 import com.boomlistener.data.deezer.comparableTitle
-import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.lyrics.LyricsQuery
 import com.boomlistener.data.lyrics.LyricsRepository
@@ -129,7 +128,6 @@ internal class AutoCardsViewModel(
     private val tags: TagsRepository,
     private val library: LibraryRepository,
     private val deezer: DeezerRepository,
-    lastfm: LastfmRepository,
     private val player: PlaybackController,
     musicBrainz: MusicBrainzRepository? = null,
     private val lyricsRepository: LyricsRepository? = null,
@@ -138,7 +136,7 @@ internal class AutoCardsViewModel(
     /** Capa de uma opção (vem da internet; só para mostrar na carta). */
     suspend fun remoteCover(url: String, sizePx: Int): android.graphics.Bitmap? = deezer.image(url, sizePx)
 
-    private val finder = TagFinder(deezer, lastfm, musicBrainz)
+    private val finder = TagFinder(deezer, musicBrainz)
 
     /** Álbum local → álbuns do Deezer já escolhidos para outras músicas dele (desempate da busca). */
     private val albumAffinity = mutableMapOf<String, MutableSet<Long>>()

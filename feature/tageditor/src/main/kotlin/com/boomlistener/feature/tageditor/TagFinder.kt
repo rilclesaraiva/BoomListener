@@ -4,7 +4,6 @@
 package com.boomlistener.feature.tageditor
 
 import com.boomlistener.core.model.TrackTags
-import com.boomlistener.data.deezer.AUTO_PICK_CONFIDENCE
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.LocalTrackInfo
 import com.boomlistener.data.deezer.TrackCandidate
@@ -14,7 +13,6 @@ import com.boomlistener.data.deezer.artistSearchNames
 import com.boomlistener.data.deezer.hasClearWinner
 import com.boomlistener.data.deezer.rankCandidates
 import com.boomlistener.data.deezer.splitArtistNames
-import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.musicbrainz.MbRecording
 import com.boomlistener.data.musicbrainz.MbSearchResult
 import com.boomlistener.data.musicbrainz.MusicBrainzRepository
@@ -36,7 +34,7 @@ internal sealed interface FindResult {
     data object Failed : FindResult
 }
 
-/** As tags oficiais de uma opção escolhida, com o gênero do Last.fm e a capa já baixada. */
+/** As tags oficiais de uma opção escolhida, com o gênero do MusicBrainz e a capa já baixada. */
 internal class Proposal(
     val candidate: TrackCandidate,
     /** As outras opções (para trocar a escolhida). */
@@ -47,12 +45,11 @@ internal class Proposal(
 
 /**
  * A busca das tags automáticas, fora do editor para que ele e as cartas usem o mesmo caminho:
- * Deezer; o MusicBrainz quando o Deezer não acha; gênero do Last.fm (mais preciso); capa do Cover Art
+ * Deezer; o MusicBrainz quando o Deezer não acha; gênero pelos votos do MusicBrainz; capa do Cover Art
  * Archive ou do Deezer. Não grava nada e não guarda estado da tela (só quais opções vieram do MusicBrainz).
  */
 internal class TagFinder(
     private val deezer: DeezerRepository,
-    private val lastfm: LastfmRepository,
     private val musicBrainz: MusicBrainzRepository? = null,
 ) {
     // Opções que vieram do MusicBrainz (pelo trackId da opção).

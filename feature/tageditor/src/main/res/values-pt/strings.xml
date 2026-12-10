@@ -25,9 +25,9 @@
     <string name="feature_tageditor_changed">Alterado</string>
     <string name="feature_tageditor_reset">Desfazer todas as alterações</string>
     <string name="feature_tageditor_auto_title">Corrigir tags automaticamente</string>
-    <string name="feature_tageditor_auto_message">Busca no Deezer, no MusicBrainz e no Last.fm o título, artista, álbum, ano, gênero, número da faixa e capa oficiais. Você revisa tudo antes de salvar.</string>
+    <string name="feature_tageditor_auto_message">Busca no Deezer, e no MusicBrainz o título, artista, álbum, ano, gênero, número da faixa e capa oficiais. Você revisa tudo antes de salvar.</string>
     <string name="feature_tageditor_auto_search">Buscar</string>
-    <string name="feature_tageditor_auto_searching">Buscando no Deezer, no MusicBrainz e no Last.fm…</string>
+    <string name="feature_tageditor_auto_searching">Buscando no Deezer, e no MusicBrainz…</string>
     <string name="feature_tageditor_auto_applied">Preenchido com %1$s. Confira os campos e toque em Salvar.</string>
     <string name="feature_tageditor_auto_already_correct">Suas tags já batem com %1$s. Nada a mudar.</string>
     <string name="feature_tageditor_auto_other">Outras opções</string>

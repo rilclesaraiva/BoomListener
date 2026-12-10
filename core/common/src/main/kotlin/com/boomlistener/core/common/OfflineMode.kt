@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Modo 100% offline (Ajustes → Modo offline; desligado por padrão). Ligado,
- * nenhuma consulta vai para a internet (Deezer, Last.fm, MusicBrainz, letras,
+ * nenhuma consulta vai para a internet (Deezer, MusicBrainz, letras,
  * imagens, radar de lançamentos). Só a verificação de atualizações continua.
  * O que já foi baixado antes (capas e fotos em cache) continua aparecendo.
  *

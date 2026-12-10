@@ -99,7 +99,7 @@ internal fun albumsInCommon(localAlbums: List<String>, discography: List<String>
     return localAlbums.map(::comparableAlbum).filter { it.isNotEmpty() }.distinct().count { it in remote }
 }
 
-/** A gravação como sugestão de tags (o gênero fica para o Last.fm). */
+/** A gravação como sugestão de tags (o gênero vem de `genres`). */
 fun MbRecording.toTagSuggestion(confidence: Float): TagSuggestion = TagSuggestion(
     tags = TrackTags(
         title = title,

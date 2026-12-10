@@ -46,7 +46,7 @@ A **local** music player for Android. Free, open source, no ads, no account.
 - **Edit several songs in a row**: with a selection, the editor opens on the first song and moves to the next each time you save (or skip)
 - **Tag scan** (Settings → Library, still in development): reads your library and shows how many songs are missing an artist, album, year, genre, track number, album artist, cover or lyrics saved in the file, then takes you through them in the editor. Everything stays on your phone
 - **Fix automatically with cards**: after a Tag scan, one swipeable card per song (right to accept, left to fix by hand later), saved in one go
-- **Automatic tags** from Deezer, with MusicBrainz and Cover Art Archive as backup and genres from Last.fm, plus the synced lyrics from LRCLIB. Songs with several artists ("feat.", "x", "&") are matched too
+- **Automatic tags** from Deezer, with MusicBrainz and Cover Art Archive as backup and genres by MusicBrainz votes, plus the synced lyrics from LRCLIB. Songs with several artists ("feat.", "x", "&") are matched too
 - If your tags are already right, nothing is overwritten. When a different cover is found, you see both side by side and decide
 
 ### Artists and releases
@@ -74,13 +74,13 @@ A **local** music player for Android. Free, open source, no ads, no account.
 - Tells you when a new version is out, with the release notes. You can pause these notices or skip a version
 - Made for phones held upright: on phones the app stays in portrait, and tablets use the same layout
 
-The app **never streams** from external services. Deezer, MusicBrainz and Last.fm are used only for information, and outside links open in the service you choose.
+The app **never streams** from external services. Deezer and MusicBrainz are used only for information, and outside links open in the service you choose.
 
 ## Privacy and permissions
 
 Your library, playlists, favorites, profile, followed artists and stats stay **on your phone only**. There is no account, no ads, no analytics and no server of ours keeping your data. The app only goes online for:
 
-- public artist, album and lyrics information (Deezer, MusicBrainz, Cover Art Archive, Last.fm and LRCLIB), unless offline mode is on. Last.fm goes through the project's Cloudflare Worker by default; in Settings → System you can enter your own free Last.fm key, and the app then asks Last.fm directly
+- public artist, album and lyrics information (Deezer, MusicBrainz, Cover Art Archive and LRCLIB), unless offline mode is on.
 - checking GitHub for a new version, and showing the developer's GitHub photo in Settings → About
 
 It asks for access to your music and audio, and (on Android 13 and newer) for permission to show release alerts, which you can turn off. The full details are in the [Privacy Policy](https://rilclesaraiva.github.io/BoomListener/privacy).

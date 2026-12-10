@@ -36,6 +36,9 @@ class BoomApplication : Application() {
         // Antes de tudo: com o modo offline ligado, nada pode ir para a internet.
         OfflineMode.init(this)
         DiagnosticLog.init(this)
+        // O Last.fm saiu (07-10/12/2026): apaga a chave própria que alguém tenha salvo e o cache dele.
+        java.io.File(noBackupFilesDir, "lastfm_own_key").delete()
+        java.io.File(cacheDir, "lastfm").deleteRecursively()
         val stats = StatsData.repository(this)
         val history = HistoryData.repository(this)
         val daily = DailyStatsData.repository(this)

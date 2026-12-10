@@ -13,7 +13,6 @@ dependencies {
     implementation(project(":data:tags"))
     implementation(project(":data:library"))
     implementation(project(":data:deezer"))
-    implementation(project(":data:lastfm"))
     // Reserva quando o Deezer não acha (MusicBrainz + Cover Art Archive).
     implementation(project(":data:musicbrainz"))
     // Letra sincronizada do LRCLIB para gravar no arquivo.

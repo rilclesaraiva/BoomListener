@@ -15,7 +15,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.boomlistener.core.player.PlayerConnection
 import com.boomlistener.data.deezer.DeezerData
-import com.boomlistener.data.lastfm.LastfmData
 import com.boomlistener.data.lyrics.LyricsData
 import com.boomlistener.data.musicbrainz.MusicBrainzData
 import com.boomlistener.data.library.LibraryData
@@ -75,7 +74,6 @@ fun NavGraphBuilder.tageditorScreen(
                 tags = TagsData.repository(context),
                 library = LibraryData.repository(context),
                 deezer = DeezerData.repository(context),
-                lastfm = LastfmData.repository(context),
                 player = PlayerConnection.controller(context),
                 musicBrainz = MusicBrainzData.repository(context),
                 lyricsRepository = LyricsData.repository(context),
@@ -97,7 +95,6 @@ fun NavGraphBuilder.tageditorScreen(
                 tagsRepository = TagsData.repository(context),
                 library = LibraryData.repository(context),
                 deezer = DeezerData.repository(context),
-                lastfm = LastfmData.repository(context),
                 player = PlayerConnection.controller(context),
                 musicBrainz = MusicBrainzData.repository(context),
                 lyricsRepository = LyricsData.repository(context),

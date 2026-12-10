@@ -32,17 +32,14 @@ None of this is sent anywhere. If you make a **backup** (Settings → System →
 
 ## What is sent over the internet, and to whom
 
-Each request goes directly from your phone to the service (except Last.fm, see below). Like any internet request, the service can see your IP address. The app sends only what each lookup needs:
+Each request goes directly from your phone to the service. Like any internet request, the service can see your IP address. The app sends only what each lookup needs:
 
 | Service | When | What is sent |
 |---|---|---|
 | **Deezer** (api.deezer.com and its image servers) | Showing artists on Home, in Library → Artists and in your Profile (their photos; when an artist has no photo, the cover of their latest release is used instead), opening an artist page, choosing between the artists of a song, searching artists in the Library, fixing tags, and the release check for artists you follow (about twice a day, in the background, including the cover of each new release shown in its notice) | Artist names, song title, artist and length, what you type in the artist search, Deezer IDs of artists you follow |
 | **MusicBrainz** and **Cover Art Archive** | When Deezer doesn't know an artist or song, and when fixing tags (to read the song's genres) | Artist names, song title, artist and length, and MusicBrainz IDs of the song, its release and its artist |
-| **Last.fm**, through the project's own Cloudflare Worker | No longer used for song genres (they now come from MusicBrainz). Kept only while the "own key" screen exists | Nothing is sent unless you save your own key. The Worker only adds the project's access key and forwards the request; it runs on Cloudflare, which can see your IP address. If you enter **your own Last.fm key** (Settings → System → Last.fm), the Worker is not used: your phone asks Last.fm directly, sending your key, and Last.fm can see your IP address |
 | **LRCLIB** | When you open the lyrics of a song, pick "Lyrics" for the share banner, or tap "Find synced lyrics" in the tag editor | Song title, artist, album and length |
 | **GitHub** | When the app opens (new version check) and in Settings → About (the developer's photo: usually once a week; if it couldn't be downloaded, it tries again when you open About, at most every 10 minutes) | Only a request for the latest release and for the photo |
-
-**Your own Last.fm key:** it is optional, and by default the app uses the project's Worker. If you add a key, the app first sends one test request to Last.fm (an artist lookup) to check that the key works, and only then saves it. The key stays on your device, in a file that Android's automatic backup skips, and it is not part of the app's backups. Going back to the Boom server in the same screen deletes it.
 
 The app identifies itself to MusicBrainz, LRCLIB and GitHub with its name ("BoomListener"), as those services ask. These services have their own privacy policies.
 
@@ -65,7 +62,7 @@ Everything stays on your phone until you delete it: remove items inside the app,
 
 ## Your rights (LGPD and GDPR)
 
-Brazil's LGPD and the EU's GDPR give you rights over your personal data, such as access, correction and deletion. Since the app keeps your data only on your device, you exercise them directly in the app or in Android's settings. Requests made to the services above (Deezer, MusicBrainz, Last.fm, LRCLIB, GitHub, Cloudflare) are covered by their own policies.
+Brazil's LGPD and the EU's GDPR give you rights over your personal data, such as access, correction and deletion. Since the app keeps your data only on your device, you exercise them directly in the app or in Android's settings. Requests made to the services above (Deezer, MusicBrainz, LRCLIB, GitHub) are covered by their own policies.
 
 ## Children
 

@@ -12,7 +12,6 @@ android {
 dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":data:updates"))
-    implementation(project(":data:lastfm"))
     implementation(project(":data:library"))
     implementation(project(":data:wellbeing"))
     implementation(project(":core:player"))

@@ -29,6 +29,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Repeated songs in the tag scan:** after a scan (Settings → Library → Tag scan), a new "Repeated songs" entry lists songs that look like the same one: same title and artist (ignoring accents, capital letters and "feat. …") and nearly the same length. Live, remix or acoustic versions and songs by different artists with the same title are not mixed up. It is only a suggestion based on tags: nothing is ever removed for you, and tapping a group opens its songs in the tag editor so you can compare them.
 
 ### Removed
+- **Last.fm is gone from the app:** the "Last.fm" section in Settings → System (Boom server / your own key) was removed, along with the project's Cloudflare Worker; any key you had saved is deleted from your phone the next time the app opens. Nothing in the app asks Last.fm anymore (genres come from MusicBrainz).
 - **Artist biography, listener counts and Last.fm tags on the artist page:** the biography stopped loading for everyone when Last.fm started requiring a Pro subscription for its API on December 1. A Wikipedia replacement would only work for artists with a Wikipedia link in MusicBrainz, which many independent artists don't have, so the biography was removed instead. The "About" tab is gone; "Similar artists" moved to the Songs tab.
 - **"Composer" field:** removed from the tag editor and from the Tag scan, since it was almost never filled in. A composer already saved in a file is kept untouched when you save other changes.
 

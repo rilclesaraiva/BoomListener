@@ -14,7 +14,7 @@ The app is free, has no ads and no account. Its source code is published under t
 
 ## What the app does
 
-The app plays music files that are already on your phone. It **never streams** music from other services. Information from Deezer, MusicBrainz, Cover Art Archive, Last.fm and LRCLIB is shown only as information, and links to other services only open them.
+The app plays music files that are already on your phone. It **never streams** music from other services. Information from Deezer, MusicBrainz, Cover Art Archive and LRCLIB is shown only as information, and links to other services only open them.
 
 ## Your files
 

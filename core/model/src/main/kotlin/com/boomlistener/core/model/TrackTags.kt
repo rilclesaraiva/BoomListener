@@ -25,7 +25,7 @@ data class TrackTags(
 )
 
 /**
- * Sugestão de tags vinda de uma fonte oficial (Deezer, com gênero do Last.fm),
+ * Sugestão de tags vinda de uma fonte oficial (Deezer, com gênero do MusicBrainz),
  * para a correção automática. [coverUrl] é a capa em alta resolução.
  */
 data class TagSuggestion(

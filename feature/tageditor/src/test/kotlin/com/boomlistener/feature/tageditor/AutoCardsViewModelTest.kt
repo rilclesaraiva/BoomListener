@@ -16,8 +16,6 @@ import com.boomlistener.data.deezer.ProfileResult
 import com.boomlistener.data.deezer.TrackCandidate
 import com.boomlistener.data.deezer.TrackSearchResult
 import com.boomlistener.data.deezer.TrackTagsResult
-import com.boomlistener.data.lastfm.BioResult
-import com.boomlistener.data.lastfm.LastfmRepository
 import com.boomlistener.data.library.LibraryRepository
 import com.boomlistener.data.tags.CoverEdit
 import com.boomlistener.data.tags.TagsReadResult
@@ -96,11 +94,6 @@ private class CardsDeezer(private val search: TrackSearchResult) : DeezerReposit
     )
 }
 
-private class NoGenres : LastfmRepository {
-    override suspend fun artistBio(artistName: String, language: String) = BioResult.NotFound
-    override suspend fun trackTags(artistName: String, title: String) = emptyList<String>()
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutoCardsViewModelTest {
     @Before
@@ -118,7 +111,7 @@ class AutoCardsViewModelTest {
         tags: FileTags = FileTags(files),
         library: FileLibrary = FileLibrary(),
         list: List<AuditSong> = songs,
-    ) = AutoCardsViewModel(list, tags, library, CardsDeezer(search), NoGenres(), QuietPlayer())
+    ) = AutoCardsViewModel(list, tags, library, CardsDeezer(search), QuietPlayer())
 
     @Test
     fun resultadoClaroViraCartaProntaComOQueMuda() {
