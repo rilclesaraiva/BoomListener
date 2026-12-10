@@ -97,6 +97,11 @@
     <string name="feature_tageditor_cards_cover_found">Found</string>
     <string name="feature_tageditor_cards_lyrics_found">Synced lyrics found</string>
     <string name="feature_tageditor_cards_lyrics_none">No synced lyrics found</string>
+    <string name="feature_tageditor_cards_cover_size">%1$d×%2$d px</string>
+    <string name="feature_tageditor_cards_cover_reason_better">Better cover: %1$s (yours: %2$s)</string>
+    <string name="feature_tageditor_cards_cover_reason_missing">No cover in the file: the found one (%1$s) will be added</string>
+    <string name="feature_tageditor_cards_cover_reason_missing_unknown">No cover in the file: the found one will be added</string>
+    <string name="feature_tageditor_cards_cover_reason_different">A different cover will replace yours</string>
     <string name="feature_tageditor_cards_nothing">Nothing to change in this one</string>
     <string name="feature_tageditor_cards_accept">Accept</string>
     <string name="feature_tageditor_cards_skip">Fix by hand later</string>

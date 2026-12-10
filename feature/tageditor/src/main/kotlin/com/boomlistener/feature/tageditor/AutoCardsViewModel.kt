@@ -6,6 +6,7 @@ package com.boomlistener.feature.tageditor
 import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.boomlistener.core.common.DiagnosticLog
 import com.boomlistener.core.model.Lyrics
 import com.boomlistener.core.model.TrackTags
 import com.boomlistener.core.player.PlaybackController
@@ -152,7 +153,13 @@ internal class AutoCardsViewModel(
     private var failedNow = 0
     private var prepareJob: Job? = null
 
+    private fun log(message: String) = DiagnosticLog.log("tags", message)
+
+    /** Posição (1 a N) da música na fila, para o registro (sem nomes). */
+    private fun pos(uri: String) = songs.indexOfFirst { it.uri == uri } + 1
+
     init {
+        log("cartas: ${songs.size} músicas, só preencher=${_state.value.fillOnly}")
         prepare()
     }
 
@@ -164,14 +171,17 @@ internal class AutoCardsViewModel(
     private fun prepare() {
         prepareJob = viewModelScope.launch {
             var failures = 0
-            for (song in songs) {
+            for ((index, song) in songs.withIndex()) {
                 // Espera haver lugar no monte (as próximas cartas ficam prontas, sem exagerar).
                 _state.first { it.deck.size < PREFETCH }
+                val n = index + 1
                 val read = tags.read(song.uri) as? TagsReadResult.Found
                 if (read == null) {
+                    log("#$n não consegui ler as tags")
                     _state.update { it.copy(noResult = it.noResult + 1) }
                     continue
                 }
+                log("#$n lê: ${describeTags(read.tags)} capa=${describeCover(read.cover)} duração=${read.durationMs / 1000}s")
                 val local = LocalTrackInfo(
                     title = read.tags.title.ifBlank { song.title },
                     artist = read.tags.artist.ifBlank { song.artist.orEmpty() }.ifBlank { null },
@@ -181,28 +191,53 @@ internal class AutoCardsViewModel(
                 when (val found = finder.find(local)) {
                     is FindResult.Clear -> {
                         failures = 0
+                        log("#$n procura: certeza, melhor id=${found.best.trackId} álbum=${found.best.albumId} confiança=${found.best.confidence} de ${found.all.size}")
                         val proposal = finder.propose(found.best, found.all)
                         if (proposal == null) {
+                            log("#$n proposta falhou (rede?)")
                             failures++
                         } else {
                             val lyrics = fetchLyrics(read.tags, proposal, read.durationMs)
                             val card = AutoCard(song.uri, read.tags, read.cover, read.durationMs, CardBody.Ready(proposal, lyrics))
                             // Nada a mudar mesmo com "substituir": nem aparece. Com "só preencher" aparece só se algo falta.
-                            if (card.outcome(_state.value.fillOnly)?.hasChanges == true) push(card)
+                            val fillOnly = _state.value.fillOnly
+                            val outcome = card.outcome(fillOnly)
+                            log(
+                                "#$n proposta: oficial=[${describeTags(proposal.official)}] capa achada=${describeCover(proposal.cover)} " +
+                                    "letra sincronizada=${lyrics != null}",
+                            )
+                            log(
+                                "#$n resultado (só preencher=$fillOnly): mudanças=${diffTags(read.tags, outcome?.tags ?: read.tags)} " +
+                                    "capa=${if (outcome?.cover != null) "troca ${describeCover(read.cover)}→${describeCover(outcome.cover)}" else "mantém"} " +
+                                    "letra nova=${outcome?.lyricsFound} → ${if (outcome?.hasChanges == true) "vira carta" else "já correta"}",
+                            )
+                            if (outcome?.hasChanges == true) push(card)
                             else _state.update { it.copy(alreadyRight = it.alreadyRight + 1) }
                         }
                     }
                     is FindResult.Unsure -> {
                         failures = 0
+                        log(
+                            "#$n procura: dúvida, vira carta de escolha sem checar se já está certa; opções: " +
+                                found.candidates.joinToString { c ->
+                                    "id=${c.trackId} álbum=${c.albumId} conf=${c.confidence} título=${diffKind(read.tags.title, c.title)} " +
+                                        "artista=${diffKind(read.tags.artist, c.artist)} álbum=${diffKind(read.tags.album, c.album)}"
+                                },
+                        )
                         push(AutoCard(song.uri, read.tags, read.cover, read.durationMs, CardBody.Choose(found.candidates)))
                     }
                     FindResult.NotFound -> {
+                        log("#$n procura: não achou")
                         failures = 0
                         _state.update { it.copy(noResult = it.noResult + 1) }
                     }
-                    FindResult.Failed -> failures++
+                    FindResult.Failed -> {
+                        log("#$n procura: falhou (rede ou serviço)")
+                        failures++
+                    }
                 }
                 if (failures >= OFFLINE_AFTER) {
+                    log("sem conexão: $failures falhas seguidas, parei")
                     _state.update { it.copy(offline = true) }
                     break
                 }
@@ -232,6 +267,7 @@ internal class AutoCardsViewModel(
     // ---- Decidir ------------------------------------------------------------
 
     fun setFillOnly(value: Boolean) {
+        log("só preencher → $value (as cartas já no monte não são refeitas)")
         _state.update { it.copy(fillOnly = value) }
     }
 
@@ -239,6 +275,7 @@ internal class AutoCardsViewModel(
     fun accept() {
         val card = _state.value.deck.firstOrNull() ?: return
         val outcome = card.outcome(_state.value.fillOnly) ?: return
+        log("#${pos(card.uri)} aceita: mudanças=${diffTags(card.current, outcome.tags)} capa=${if (outcome.cover != null) "troca" else "mantém"} tem mudança=${outcome.hasChanges}")
         if (outcome.hasChanges) {
             accepted[card.uri] = AcceptedEdit(card.uri, outcome.tags, outcome.cover, card.current)
             decide(card, Decision.Accepted)
@@ -251,6 +288,7 @@ internal class AutoCardsViewModel(
     fun skip() {
         val card = _state.value.deck.firstOrNull() ?: return
         skippedUris += card.uri
+        log("#${pos(card.uri)} deixada para depois")
         decide(card, Decision.Skipped)
     }
 
@@ -270,6 +308,7 @@ internal class AutoCardsViewModel(
     /** Desfaz a última decisão e traz a carta de volta para a frente. */
     fun undo() {
         val last = history.removeLastOrNull() ?: return
+        log("#${pos(last.card.uri)} desfez ${last.decision}")
         when (last.decision) {
             Decision.Accepted -> accepted.remove(last.card.uri)
             Decision.Skipped -> skippedUris.remove(last.card.uri)
@@ -291,6 +330,7 @@ internal class AutoCardsViewModel(
         val card = _state.value.deck.firstOrNull() ?: return
         val choose = card.body as? CardBody.Choose ?: return
         if (choose.loading) return
+        log("#${pos(card.uri)} escolheu id=${candidate.trackId} conf=${candidate.confidence}")
         replaceFront(card, CardBody.Choose(choose.candidates, loading = true))
         viewModelScope.launch {
             val proposal = finder.propose(candidate, choose.candidates)
@@ -301,6 +341,12 @@ internal class AutoCardsViewModel(
             }
             val lyrics = fetchLyrics(card.current, proposal, card.durationMs)
             val ready = AutoCard(card.uri, card.current, card.currentCover, card.durationMs, CardBody.Ready(proposal, lyrics))
+            val outcome = ready.outcome(_state.value.fillOnly)
+            log(
+                "#${pos(card.uri)} escolha pronta: mudanças=${diffTags(card.current, outcome?.tags ?: card.current)} " +
+                    "capa=${if (outcome?.cover != null) "troca ${describeCover(card.currentCover)}→${describeCover(outcome.cover)}" else "mantém"} " +
+                    "letra nova=${outcome?.lyricsFound}",
+            )
             _state.update { s -> s.copy(deck = s.deck.map { if (it.uri == card.uri) ready else it }) }
         }
     }
@@ -316,6 +362,7 @@ internal class AutoCardsViewModel(
     fun commit() {
         if (_state.value.writing || accepted.isEmpty()) return
         writeQueue = ArrayDeque(accepted.values)
+        log("grava: ${writeQueue.size} músicas")
         savedNow = 0
         failedNow = 0
         _state.update { it.copy(writing = true) }
@@ -342,6 +389,16 @@ internal class AutoCardsViewModel(
                 val cover = edit.cover?.let { CoverEdit.Replace(it) } ?: CoverEdit.Keep
                 when (val result = tags.write(edit.uri, edit.tags, cover)) {
                     TagsWriteResult.Success -> {
+                        log("#${pos(edit.uri)} gravou: capa=${if (edit.cover != null) describeCover(edit.cover) else "mantida"}")
+                        // Confere o que ficou no arquivo (só com o registro ligado): o que foi gravado volta igual?
+                        if (DiagnosticLog.enabled.value) {
+                            val back = tags.read(edit.uri) as? TagsReadResult.Found
+                            if (back == null) {
+                                log("#${pos(edit.uri)} releitura: não consegui ler")
+                            } else {
+                                log("#${pos(edit.uri)} releitura: diferenças entre o gravado e o lido=${diffTags(edit.tags, back.tags)} capa lida=${describeCover(back.cover)}")
+                            }
+                        }
                         writeQueue.removeFirst()
                         accepted.remove(edit.uri)
                         savedNow++
@@ -363,6 +420,7 @@ internal class AutoCardsViewModel(
                         return@launch
                     }
                     TagsWriteResult.Failed -> {
+                        log("#${pos(edit.uri)} falhou ao gravar")
                         writeQueue.removeFirst()
                         accepted.remove(edit.uri)
                         failedNow++

@@ -97,6 +97,11 @@
     <string name="feature_tageditor_cards_cover_found">Encontrada</string>
     <string name="feature_tageditor_cards_lyrics_found">Letra sincronizada encontrada</string>
     <string name="feature_tageditor_cards_lyrics_none">Sem letra sincronizada</string>
+    <string name="feature_tageditor_cards_cover_size">%1$d×%2$d px</string>
+    <string name="feature_tageditor_cards_cover_reason_better">Capa de melhor qualidade: %1$s (a sua: %2$s)</string>
+    <string name="feature_tageditor_cards_cover_reason_missing">Sem capa no arquivo: entra a encontrada (%1$s)</string>
+    <string name="feature_tageditor_cards_cover_reason_missing_unknown">Sem capa no arquivo: entra a encontrada</string>
+    <string name="feature_tageditor_cards_cover_reason_different">Outra capa vai substituir a sua</string>
     <string name="feature_tageditor_cards_nothing">Nada a mudar nesta</string>
     <string name="feature_tageditor_cards_accept">Aceitar</string>
     <string name="feature_tageditor_cards_skip">Corrigir à mão depois</string>

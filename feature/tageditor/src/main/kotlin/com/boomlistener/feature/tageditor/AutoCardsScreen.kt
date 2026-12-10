@@ -627,6 +627,23 @@ private fun ReadyContent(card: AutoCard, body: CardBody.Ready, fillOnly: Boolean
                         }
                     }
                 }
+                if (!showCurrent && outcome?.cover != null) {
+                    // Por que a capa vai trocar: sem capa no arquivo, ou a encontrada é maior.
+                    val offered = imageSize(outcome.cover)
+                    val have = card.currentCover?.let { imageSize(it) }
+                    val offeredPx = offered?.let { stringResource(R.string.feature_tageditor_cards_cover_size, it.first, it.second) }
+                    val havePx = have?.let { stringResource(R.string.feature_tageditor_cards_cover_size, it.first, it.second) }
+                    Text(
+                        text = when {
+                            card.currentCover == null && offeredPx != null -> stringResource(R.string.feature_tageditor_cards_cover_reason_missing, offeredPx)
+                            card.currentCover == null -> stringResource(R.string.feature_tageditor_cards_cover_reason_missing_unknown)
+                            offeredPx != null && havePx != null -> stringResource(R.string.feature_tageditor_cards_cover_reason_better, offeredPx, havePx)
+                            else -> stringResource(R.string.feature_tageditor_cards_cover_reason_different)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 AssistChip(
                     onClick = {},
                     label = {

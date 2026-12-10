@@ -122,4 +122,19 @@ class AutoCardsLogicTest {
         assertEquals("1", values.first { it.first == CardField.Disc }.second)
         assertEquals("", values.first { it.first == CardField.Genre }.second)
     }
+
+    @Test
+    fun registroDescreveDiferencasSemNomes() {
+        assertEquals("igual", diffKind("Pull", "Pull"))
+        assertEquals("caixa", diffKind("PULL THE TRIGGER", "Pull The Trigger"))
+        assertEquals("espaços", diffKind("A  B ", "A B"))
+        assertEquals("acentos", diffKind("Açaí", "acai"))
+        assertEquals("outro", diffKind("A", "B"))
+        val a = TrackTags(title = "Um", artist = "X", trackNumber = "1", trackTotal = "1", genre = "Electro")
+        val b = TrackTags(title = "UM", artist = "X", trackNumber = "1", trackTotal = "", genre = "Electro")
+        assertEquals(listOf("título[caixa 2→2]", "total '1'→''"), diffTags(a, b))
+        assertTrue(diffTags(a, a).isEmpty())
+        assertTrue(!describeTags(a).contains("Um")) // sem nomes no registro
+        assertEquals("sem", describeCover(null))
+    }
 }

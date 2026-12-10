@@ -97,6 +97,11 @@
     <string name="feature_tageditor_cards_cover_found">Encontrada</string>
     <string name="feature_tageditor_cards_lyrics_found">Letra sincronizada encontrada</string>
     <string name="feature_tageditor_cards_lyrics_none">Sin letra sincronizada</string>
+    <string name="feature_tageditor_cards_cover_size">%1$d×%2$d px</string>
+    <string name="feature_tageditor_cards_cover_reason_better">Carátula de mejor calidad: %1$s (la tuya: %2$s)</string>
+    <string name="feature_tageditor_cards_cover_reason_missing">Sin carátula en el archivo: se añadirá la encontrada (%1$s)</string>
+    <string name="feature_tageditor_cards_cover_reason_missing_unknown">Sin carátula en el archivo: se añadirá la encontrada</string>
+    <string name="feature_tageditor_cards_cover_reason_different">Otra carátula sustituirá a la tuya</string>
     <string name="feature_tageditor_cards_nothing">Nada que cambiar en esta</string>
     <string name="feature_tageditor_cards_accept">Aceptar</string>
     <string name="feature_tageditor_cards_skip">Corregir a mano después</string>
