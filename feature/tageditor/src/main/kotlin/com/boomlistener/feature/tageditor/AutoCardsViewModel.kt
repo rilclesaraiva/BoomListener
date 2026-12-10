@@ -25,6 +25,8 @@ import com.boomlistener.data.tags.TagsRepository
 import com.boomlistener.data.tags.TagsWriteResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +37,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Quantas cartas ficam prontas à frente da que está na tela (a próxima já espera quando você decide). */
-private const val PREFETCH = 4
+private const val PREFETCH = 6
+
+/** Quantas músicas são procuradas ao mesmo tempo. */
+private const val PARALLEL = 3
 
 /** Falhas de rede seguidas que mostram "sem conexão" e param de procurar. */
 private const val OFFLINE_AFTER = 3
@@ -170,86 +175,116 @@ internal class AutoCardsViewModel(
 
     // ---- Procurar -----------------------------------------------------------
 
+    /** O resultado de procurar uma música; só o laço de [prepare] mexe no estado, na ordem das músicas. */
+    private sealed interface Step {
+        data class Push(val card: AutoCard) : Step
+        data object AlreadyRight : Step
+        data class NoResult(val resetFailures: Boolean) : Step
+        data object Failure : Step
+    }
+
+    /**
+     * Procura as músicas até [PARALLEL] ao mesmo tempo (o MusicBrainz e o Deezer
+     * respondem em paralelo; só o MusicBrainz tem fila própria de 1 por segundo),
+     * mas aplica os resultados na ordem das músicas.
+     */
     private fun prepare() {
         prepareJob = viewModelScope.launch {
             var failures = 0
-            for ((index, song) in songs.withIndex()) {
-                // Espera haver lugar no monte (as próximas cartas ficam prontas, sem exagerar).
-                _state.first { it.deck.size < PREFETCH }
-                val n = index + 1
-                val read = tags.read(song.uri) as? TagsReadResult.Found
-                if (read == null) {
-                    log("#$n não consegui ler as tags")
-                    _state.update { it.copy(noResult = it.noResult + 1) }
+            var next = 0
+            val inflight = ArrayDeque<Deferred<Step>>()
+            while (next < songs.size || inflight.isNotEmpty()) {
+                while (next < songs.size && inflight.size < PARALLEL && _state.value.deck.size + inflight.size < PREFETCH) {
+                    val index = next++
+                    inflight += async { process(index, songs[index]) }
+                }
+                // Monte cheio e nada em andamento: espera a pessoa decidir alguma carta.
+                if (inflight.isEmpty()) {
+                    _state.first { it.deck.size < PREFETCH }
                     continue
                 }
-                log("#$n lê: ${describeTags(read.tags)} capa=${describeCover(read.cover)} duração=${read.durationMs / 1000}s")
-                val local = LocalTrackInfo(
-                    title = read.tags.title.ifBlank { song.title },
-                    artist = read.tags.artist.ifBlank { song.artist.orEmpty() }.ifBlank { null },
-                    album = read.tags.album.ifBlank { null },
-                    durationMs = read.durationMs,
-                    year = read.tags.year,
-                    trackNumber = read.tags.trackNumber.substringBefore('/').trim().toIntOrNull() ?: 0,
-                    trackTotal = read.tags.trackTotal.trim().toIntOrNull() ?: 0,
-                    likelyAlbumIds = albumAffinity[albumKey(read.tags.album)].orEmpty(),
-                )
-                when (val found = finder.find(local)) {
-                    is FindResult.Clear -> {
-                        failures = 0
-                        rememberAlbum(read.tags.album, found.best.albumId)
-                        log("#$n procura: certeza, melhor id=${found.best.trackId} álbum=${found.best.albumId} confiança=${found.best.confidence} de ${found.all.size}")
-                        val proposal = finder.propose(found.best, found.all)
-                        if (proposal == null) {
-                            log("#$n proposta falhou (rede?)")
-                            failures++
-                        } else {
-                            val lyrics = fetchLyrics(read.tags, proposal, read.durationMs)
-                            val card = AutoCard(song.uri, read.tags, read.cover, read.durationMs, CardBody.Ready(proposal, lyrics))
-                            // Nada a mudar mesmo com "substituir": nem aparece. Com "só preencher" aparece só se algo falta.
-                            val fillOnly = _state.value.fillOnly
-                            val outcome = card.outcome(fillOnly)
-                            log(
-                                "#$n proposta: oficial=[${describeTags(proposal.official)}] capa achada=${describeCover(proposal.cover)} " +
-                                    "letra achada (pode não ser sincronizada)=${lyrics != null}",
-                            )
-                            log(
-                                "#$n resultado (só preencher=$fillOnly): mudanças=${diffTags(read.tags, outcome?.tags ?: read.tags)} " +
-                                    "capa=${if (outcome?.cover != null) "troca ${describeCover(read.cover)}→${describeCover(outcome.cover)}" else "mantém"} " +
-                                    "letra nova=${outcome?.lyricsFound} → ${if (outcome?.hasChanges == true) "vira carta" else "já correta"}",
-                            )
-                            if (outcome?.hasChanges == true) push(card)
-                            else _state.update { it.copy(alreadyRight = it.alreadyRight + 1) }
-                        }
-                    }
-                    is FindResult.Unsure -> {
-                        failures = 0
-                        log(
-                            "#$n procura: dúvida, vira carta de escolha sem checar se já está certa; opções: " +
-                                found.candidates.joinToString { c ->
-                                    "id=${c.trackId} álbum=${c.albumId} conf=${c.confidence} título=${diffKind(read.tags.title, c.title)} " +
-                                        "artista=${diffKind(read.tags.artist, c.artist)} álbum=${diffKind(read.tags.album, c.album)}"
-                                },
-                        )
-                        push(AutoCard(song.uri, read.tags, read.cover, read.durationMs, CardBody.Choose(found.candidates)))
-                    }
-                    FindResult.NotFound -> {
-                        log("#$n procura: não achou")
-                        failures = 0
+                when (val step = inflight.removeFirst().await()) {
+                    is Step.Push -> { failures = 0; push(step.card) }
+                    Step.AlreadyRight -> { failures = 0; _state.update { it.copy(alreadyRight = it.alreadyRight + 1) } }
+                    is Step.NoResult -> {
+                        if (step.resetFailures) failures = 0
                         _state.update { it.copy(noResult = it.noResult + 1) }
                     }
-                    FindResult.Failed -> {
-                        log("#$n procura: falhou (rede ou serviço)")
-                        failures++
-                    }
+                    Step.Failure -> failures++
                 }
                 if (failures >= OFFLINE_AFTER) {
                     log("sem conexão: $failures falhas seguidas, parei")
+                    inflight.forEach { it.cancel() }
                     _state.update { it.copy(offline = true) }
                     break
                 }
             }
             _state.update { it.copy(preparing = false) }
+        }
+    }
+
+    private suspend fun process(index: Int, song: AuditSong): Step {
+        val n = index + 1
+        val read = tags.read(song.uri) as? TagsReadResult.Found
+        if (read == null) {
+            log("#$n não consegui ler as tags")
+            return Step.NoResult(resetFailures = false)
+        }
+        log("#$n lê: ${describeTags(read.tags)} capa=${describeCover(read.cover)} duração=${read.durationMs / 1000}s")
+        val local = LocalTrackInfo(
+            title = read.tags.title.ifBlank { song.title },
+            artist = read.tags.artist.ifBlank { song.artist.orEmpty() }.ifBlank { null },
+            album = read.tags.album.ifBlank { null },
+            durationMs = read.durationMs,
+            year = read.tags.year,
+            trackNumber = read.tags.trackNumber.substringBefore('/').trim().toIntOrNull() ?: 0,
+            trackTotal = read.tags.trackTotal.trim().toIntOrNull() ?: 0,
+            likelyAlbumIds = albumAffinity[albumKey(read.tags.album)].orEmpty(),
+        )
+        return when (val found = finder.find(local)) {
+            is FindResult.Clear -> {
+                rememberAlbum(read.tags.album, found.best.albumId)
+                log("#$n procura: certeza, melhor id=${found.best.trackId} álbum=${found.best.albumId} confiança=${found.best.confidence} de ${found.all.size}")
+                val proposal = finder.propose(found.best, found.all)
+                if (proposal == null) {
+                    log("#$n proposta falhou (rede?)")
+                    return Step.Failure
+                } else {
+                    val lyrics = fetchLyrics(read.tags, proposal, read.durationMs)
+                    val card = AutoCard(song.uri, read.tags, read.cover, read.durationMs, CardBody.Ready(proposal, lyrics))
+                    // Nada a mudar mesmo com "substituir": nem aparece. Com "só preencher" aparece só se algo falta.
+                    val fillOnly = _state.value.fillOnly
+                    val outcome = card.outcome(fillOnly)
+                    log(
+                        "#$n proposta: oficial=[${describeTags(proposal.official)}] capa achada=${describeCover(proposal.cover)} " +
+                            "letra achada (pode não ser sincronizada)=${lyrics != null}",
+                    )
+                    log(
+                        "#$n resultado (só preencher=$fillOnly): mudanças=${diffTags(read.tags, outcome?.tags ?: read.tags)} " +
+                            "capa=${if (outcome?.cover != null) "troca ${describeCover(read.cover)}→${describeCover(outcome.cover)}" else "mantém"} " +
+                            "letra nova=${outcome?.lyricsFound} → ${if (outcome?.hasChanges == true) "vira carta" else "já correta"}",
+                    )
+                    return if (outcome?.hasChanges == true) Step.Push(card) else Step.AlreadyRight
+                }
+            }
+            is FindResult.Unsure -> {
+                log(
+                    "#$n procura: dúvida, vira carta de escolha sem checar se já está certa; opções: " +
+                        found.candidates.joinToString { c ->
+                            "id=${c.trackId} álbum=${c.albumId} conf=${c.confidence} título=${diffKind(read.tags.title, c.title)} " +
+                                "artista=${diffKind(read.tags.artist, c.artist)} álbum=${diffKind(read.tags.album, c.album)}"
+                        },
+                )
+                return Step.Push(AutoCard(song.uri, read.tags, read.cover, read.durationMs, CardBody.Choose(found.candidates)))
+            }
+            FindResult.NotFound -> {
+                log("#$n procura: não achou")
+                return Step.NoResult(resetFailures = true)
+            }
+            FindResult.Failed -> {
+                log("#$n procura: falhou (rede ou serviço)")
+                return Step.Failure
+            }
         }
     }
 

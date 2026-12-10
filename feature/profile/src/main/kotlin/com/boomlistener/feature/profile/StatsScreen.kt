@@ -125,7 +125,8 @@ internal fun StatsScreen(
                 item(key = "wrapped") {
                     WrappedEntry(
                         daysLeft = wrappedDaysLeft(current.dataSince, state?.today ?: LocalDate.now()),
-                        onOpen = { onOpenWrapped(period.name) },
+                        // O Wrapped é sempre o ano corrente, não importa o período escolhido aqui.
+                        onOpen = { onOpenWrapped(com.boomlistener.data.wellbeing.StatsPeriod.ThisYear.name) },
                     )
                 }
                 if (current.bestDay != null || current.longestStreak > 1 || current.mostArtistsDay != null) {

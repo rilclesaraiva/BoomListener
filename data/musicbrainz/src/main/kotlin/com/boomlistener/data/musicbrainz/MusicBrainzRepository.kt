@@ -23,6 +23,8 @@ data class MbRecording(
     val trackTotal: String,
     val discNumber: String,
     val discTotal: String,
+    /** MBID do primeiro artista (para os gêneros dele, se o resto não tiver votos). */
+    val artistId: String? = null,
 ) {
     /** Capa pequena (para a lista de opções). */
     val thumbnailUrl: String? get() = releaseId?.let { "$COVER_ART_URL/release/$it/front-250" }

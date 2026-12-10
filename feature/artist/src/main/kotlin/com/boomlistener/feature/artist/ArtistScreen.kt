@@ -79,6 +79,7 @@ import com.boomlistener.core.designsystem.component.LocalBottomOverlay
 import com.boomlistener.core.designsystem.component.BoomListArtworkSize
 import com.boomlistener.core.designsystem.component.BoomLoading
 import com.boomlistener.core.designsystem.component.BoomTabs
+import com.boomlistener.core.designsystem.component.swipeBetweenTabs
 import com.boomlistener.core.model.ArtistProfile
 import com.boomlistener.core.model.ExternalArtist
 import com.boomlistener.core.model.PopularTrack
@@ -126,7 +127,10 @@ internal fun ArtistScreen(
     val fromMusicBrainz = (state.profile as? ProfileState.Ready)?.fromMusicBrainz == true
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalBottomOverlay.current)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.swipeBetweenTabs(tab, count = 2) { tab = it },
+            contentPadding = PaddingValues(bottom = 24.dp + LocalBottomOverlay.current)) {
             item(key = "header") { Header(state, ready, viewModel) }
             item(key = "stats") { Stats(state, ready?.takeUnless { fromMusicBrainz }) }
             item(key = "actions") {

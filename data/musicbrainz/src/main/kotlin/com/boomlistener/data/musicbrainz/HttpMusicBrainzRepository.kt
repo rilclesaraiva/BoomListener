@@ -51,18 +51,30 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
         if (recordings.isEmpty()) MbSearchResult.NotFound else MbSearchResult.Found(recordings)
     }
 
+    // Votos já buscados (o grupo do lançamento e o artista valem para o álbum inteiro: 1 consulta, não 1 por música).
+    private val voteCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, Int>>()
+
+    private suspend fun votesOf(url: String): Map<String, Int> =
+        voteCache[url] ?: getJson(url).genreVotes().also { voteCache[url] = it }
+
+    /**
+     * O mínimo de consultas (o MusicBrainz libera 1 por segundo): a busca da gravação, os votos do
+     * grupo do lançamento (iguais para o álbum todo, guardados) e, só se estiver vazio, a
+     * gravação e depois o artista.
+     */
     override suspend fun genres(title: String, artist: String?, known: MbRecording?): String = withContext(Dispatchers.IO) {
         runCatching {
             val recording = known ?: (searchRecordings(title, artist) as? MbSearchResult.Found)?.recordings?.let { list ->
                 list.firstOrNull { it.title.normalizedForSearch() == title.normalizedForSearch() } ?: list.first()
             } ?: return@runCatching ""
-            val recordingJson = getJson("$API_URL/recording/${recording.recordingId}?inc=genres+artists&fmt=json")
-            val sources = mutableListOf(recordingJson.genreVotes())
-            recording.releaseGroupId?.let { sources += getJson("$API_URL/release-group/$it?inc=genres&fmt=json").genreVotes() }
-            var picked = pickGenres(sources)
+            var picked = recording.releaseGroupId
+                ?.let { pickGenres(listOf(votesOf("$API_URL/release-group/$it?inc=genres&fmt=json"))) }
+                .orEmpty()
             if (picked.isEmpty()) {
-                val artistId = recordingJson.optJSONArray("artist-credit").objects().firstOrNull()?.optJSONObject("artist")?.str("id")
-                if (artistId != null) picked = pickGenres(listOf(getJson("$API_URL/artist/$artistId?inc=genres&fmt=json").genreVotes()))
+                picked = pickGenres(listOf(votesOf("$API_URL/recording/${recording.recordingId}?inc=genres&fmt=json")))
+            }
+            if (picked.isEmpty() && recording.artistId != null) {
+                picked = pickGenres(listOf(votesOf("$API_URL/artist/${recording.artistId}?inc=genres&fmt=json")))
             }
             picked
         }.getOrDefault("")
@@ -178,6 +190,7 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
             trackTotal = release?.trackTotal?.takeIf { it > 0 }?.toString().orEmpty(),
             discNumber = release?.takeIf { it.discTotal > 1 }?.discNumber?.takeIf { it > 0 }?.toString().orEmpty(),
             discTotal = release?.discTotal?.takeIf { it > 1 }?.toString().orEmpty(),
+            artistId = json.optJSONArray("artist-credit").objects().firstOrNull()?.optJSONObject("artist")?.str("id"),
         )
     }
 
