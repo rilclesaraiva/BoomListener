@@ -30,7 +30,8 @@ internal fun mergedTags(current: TrackTags, official: TrackTags, fillOnly: Boole
         album = fill(current.album, official.album),
         albumArtist = fill(current.albumArtist, official.albumArtist),
         year = fill(current.year, official.year),
-        genre = fill(current.genre, official.genre),
+        // Exceção do "só preencher" (pedido do mantenedor, 10/12/2026): o gênero oficial achado é preferido ao do arquivo.
+        genre = official.genre.ifBlank { current.genre },
         // O total anda junto com o número: só entra quando o número da faixa estava vazio.
         trackNumber = fill(current.trackNumber, official.trackNumber),
         trackTotal = if (current.trackNumber.isBlank()) official.trackTotal.ifBlank { current.trackTotal } else current.trackTotal,

@@ -7,6 +7,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ## [Unreleased]
 
 ### Changed
+- **Automatic fix cards prefer the official genre:** even with "Only fill in what's missing" on, the genre found replaces the one in the file (everything else is still only filled in when empty).
 - **Automatic fix cards:** the whole cover (no cropping) now sits at the top of the card; only its bottom is slightly darkened, like behind the audio visualizer, so the title and artist are readable over it. The details sit below and the card scrolls.
 - **Artist page, Songs tab:** it now shows "Popular on Deezer" followed by "Similar artists" and the data source; "On this device" is gone (what you own is already marked in the Discography tab). If Deezer has no list for the artist, your songs are shown there instead. The page now has two tabs: Songs and Discography.
 - **Automatic fix cards say why the cover changes:** a line under the fields tells whether your file has no cover or the found one has better quality (with both sizes).

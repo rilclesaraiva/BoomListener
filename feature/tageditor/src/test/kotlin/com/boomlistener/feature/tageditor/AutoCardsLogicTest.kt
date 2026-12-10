@@ -20,13 +20,13 @@ private val synced = Lyrics(listOf(LyricLine(1000, "Primeira"), LyricLine(2000, 
 
 class AutoCardsLogicTest {
     @Test
-    fun soPreencherNaoTrocaOQueJaTem() {
+    fun soPreencherNaoTrocaOQueJaTemExcetoOGenero() {
         val current = TrackTags(title = "acai", artist = "Djavan", album = "", year = "", genre = "Brasil", trackNumber = "7")
         val merged = mergedTags(current, official, fillOnly = true)
         assertEquals("acai", merged.title)
         assertEquals("Luz", merged.album)
         assertEquals("1982", merged.year)
-        assertEquals("Brasil", merged.genre)
+        assertEquals("MPB", merged.genre) // exceção: o gênero oficial é preferido
         assertEquals("7", merged.trackNumber)
         assertEquals("", merged.trackTotal) // o total só entra com o número vazio
     }
@@ -121,6 +121,12 @@ class AutoCardsLogicTest {
         assertEquals("4/9", values.first { it.first == CardField.Track }.second)
         assertEquals("1", values.first { it.first == CardField.Disc }.second)
         assertEquals("", values.first { it.first == CardField.Genre }.second)
+    }
+
+    @Test
+    fun soPreencherSemGeneroOficialMantemOGeneroDoArquivo() {
+        val merged = mergedTags(TrackTags(genre = "Brasil"), TrackTags(genre = ""), fillOnly = true)
+        assertEquals("Brasil", merged.genre)
     }
 
     @Test
