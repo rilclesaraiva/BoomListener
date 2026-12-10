@@ -140,6 +140,9 @@ internal class AutoCardsViewModel(
 
     private val finder = TagFinder(deezer, lastfm, musicBrainz)
 
+    /** Álbum local → álbuns do Deezer já escolhidos para outras músicas dele (desempate da busca). */
+    private val albumAffinity = mutableMapOf<String, MutableSet<Long>>()
+
     private val _state = MutableStateFlow(AutoCardsState(total = songs.size))
     val state: StateFlow<AutoCardsState> = _state.asStateFlow()
 
@@ -251,9 +254,6 @@ internal class AutoCardsViewModel(
             _state.update { it.copy(preparing = false) }
         }
     }
-
-    /** Álbum local → álbuns do Deezer já escolhidos para outras músicas dele (desempate da busca). */
-    private val albumAffinity = mutableMapOf<String, MutableSet<Long>>()
 
     private fun albumKey(album: String?): String = album?.let(::comparableTitle).orEmpty()
 

@@ -60,7 +60,7 @@ private class GenreMusicBrainz(private val genre: String) : MusicBrainzRepositor
 
 class TagFinderTest {
     private fun finder(search: TrackSearchResult, tags: TrackTagsResult? = null, genre: String = "") =
-        TagFinder(SearchDeezer(search, tags), Genres(emptyList()), GenreMusicBrainz(genre))
+        TagFinder(SearchDeezer(search, tags), Genres(emptyList()), if (genre.isEmpty()) null else GenreMusicBrainz(genre))
 
     @Test
     fun resultadoClaroComFolgaViraClear() = runTest {
