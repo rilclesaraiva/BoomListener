@@ -55,7 +55,8 @@ import com.boomlistener.data.wellbeing.SongRank
 import com.boomlistener.data.wellbeing.Sprint
 import com.boomlistener.data.wellbeing.StatsPeriod
 import com.boomlistener.data.wellbeing.StatsReport
-import com.boomlistener.data.wellbeing.wrappedDaysLeft
+import com.boomlistener.data.wellbeing.wrappedAvailable
+import com.boomlistener.core.common.DiagnosticLog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -81,6 +82,7 @@ internal fun StatsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val report by viewModel.report.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
+    val testing by DiagnosticLog.enabled.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     // Textos lidos aqui: o corpo do LazyColumn não é um contexto composable.
     val topArtistsTitle = stringResource(R.string.feature_profile_stats_top_artists)
@@ -122,12 +124,15 @@ internal fun StatsScreen(
                 }
             } else {
                 item(key = "summary") { SummaryCard(current) }
-                item(key = "wrapped") {
-                    WrappedEntry(
-                        daysLeft = wrappedDaysLeft(current.dataSince, state?.today ?: LocalDate.now()),
-                        // O Wrapped é sempre o ano corrente, não importa o período escolhido aqui.
-                        onOpen = { onOpenWrapped(com.boomlistener.data.wellbeing.StatsPeriod.ThisYear.name) },
-                    )
+                // Só em dezembro (ou sempre, com o Diagnóstico ligado: atalho de teste das builds, sai na release).
+                val today = state?.today ?: LocalDate.now()
+                if (wrappedAvailable(today, current.dataSince, testing)) {
+                    item(key = "wrapped") {
+                        WrappedEntry(
+                            // O Wrapped é sempre o ano corrente, não importa o período escolhido aqui.
+                            onOpen = { onOpenWrapped(com.boomlistener.data.wellbeing.StatsPeriod.ThisYear.name) },
+                        )
+                    }
                 }
                 if (current.bestDay != null || current.longestStreak > 1 || current.mostArtistsDay != null) {
                     item(key = "highlights") { HighlightsCard(current) }
@@ -176,26 +181,20 @@ internal fun StatsScreen(
     }
 }
 
-/** Atalho do Wrapped: abre com 30 dias de escuta; antes disso mostra quantos dias faltam. */
+/** Atalho do Wrapped (só aparece em dezembro, ou sempre com o Diagnóstico ligado). */
 @Composable
-private fun WrappedEntry(daysLeft: Int, onOpen: () -> Unit) {
-    val open = daysLeft == 0
+private fun WrappedEntry(onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onOpen,
-        enabled = open,
-        color = if (open) colors.tertiaryContainer else colors.surfaceContainerHigh,
-        contentColor = if (open) colors.onTertiaryContainer else colors.onSurfaceVariant,
+        color = colors.tertiaryContainer,
+        contentColor = colors.onTertiaryContainer,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(stringResource(R.string.feature_profile_wrapped_title), style = MaterialTheme.typography.titleLarge)
-            Text(
-                if (open) stringResource(R.string.feature_profile_wrapped_sub)
-                else pluralStringResource(R.plurals.feature_profile_wrapped_wait, daysLeft, daysLeft),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Text(stringResource(R.string.feature_profile_wrapped_sub), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

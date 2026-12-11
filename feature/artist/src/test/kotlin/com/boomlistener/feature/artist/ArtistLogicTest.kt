@@ -96,6 +96,14 @@ class ArtistLogicTest {
         )
         assertEquals(setOf(20L), ownedPopularIds(top, tracksOfArtist(library, "Djavan")))
     }
+
+    @Test
+    fun popularQueTenhoTocaACopiaLocal() {
+        val mine = tracksOfArtist(library, "Djavan")
+        val index = localIndexOfPopular(PopularTrack(20, "Açaí", null, null, 0, null), mine)
+        assertTrue(index >= 0)
+        assertEquals(-1, localIndexOfPopular(PopularTrack(21, "Flor de Lis", null, null, 0, null), mine))
+    }
 }
 
 private class FakeDeezer(

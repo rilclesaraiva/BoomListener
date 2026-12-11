@@ -59,6 +59,12 @@ internal fun ownedPopularIds(top: List<PopularTrack>, localTracks: List<Track>):
     return top.filter { comparableTitle(it.title) in titles }.map { it.id }.toSet()
 }
 
+/** Posição, na lista local do artista, da versão que você tem desta música popular (ou -1). */
+internal fun localIndexOfPopular(track: PopularTrack, localTracks: List<Track>): Int {
+    val title = comparableTitle(track.title)
+    return localTracks.indexOfFirst { comparableTitle(it.title) == title }
+}
+
 /**
  * Para cada música do álbum, a sua versão local (mesmo título, ignorando
  * versões e acentos), ou null se você não tem. Mesma ordem do álbum.

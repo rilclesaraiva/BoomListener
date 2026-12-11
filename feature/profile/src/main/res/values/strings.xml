@@ -104,10 +104,6 @@
     <string name="feature_profile_stats_empty_message">Listen to some music and your statistics will show up here.</string>
     <string name="feature_profile_wrapped_title">Wrapped</string>
     <string name="feature_profile_wrapped_sub">Your listening, in cards</string>
-    <plurals name="feature_profile_wrapped_wait">
-        <item quantity="one">Unlocks in %1$d day</item>
-        <item quantity="other">Unlocks in %1$d days</item>
-    </plurals>
     <string name="feature_profile_wrapped_close">Close</string>
     <string name="feature_profile_wrapped_intro">What did you listen to most? Let’s see…</string>
     <string name="feature_profile_wrapped_artists">The artists you listened to most were…</string>

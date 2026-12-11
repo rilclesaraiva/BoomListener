@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.boomlistener.core.model.ArtistProfile
 import com.boomlistener.core.model.Track
+import com.boomlistener.core.model.PopularTrack
 import com.boomlistener.core.player.PlaybackController
 import com.boomlistener.data.deezer.DeezerRepository
 import com.boomlistener.data.deezer.ProfileResult
@@ -135,6 +136,14 @@ internal class ArtistViewModel(
     fun play(index: Int = 0) {
         val tracks = localTracks.value
         if (tracks.isNotEmpty()) player.play(tracks, index.coerceIn(tracks.indices))
+    }
+
+    /** Toca a sua cópia da música popular, seguida das outras do artista. Falso se você não a tem. */
+    fun playPopular(track: PopularTrack): Boolean {
+        val index = localIndexOfPopular(track, localTracks.value)
+        if (index < 0) return false
+        play(index)
+        return true
     }
 
     fun shuffle() {

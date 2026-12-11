@@ -442,7 +442,10 @@ private fun PopularRow(
     val menuOpen = remember { mutableStateOf(false) }
     ListItem(
         // Segurar abre o mesmo menu dos três pontinhos.
-        modifier = Modifier.clickableWithMenu(menuOpen) { track.link?.let(context::openUrl) },
+        // Tem a música no aparelho: toca ela. Só abre o Deezer quando não tem (o menu tem "ouvir fora").
+        modifier = Modifier.clickableWithMenu(menuOpen) {
+            if (!viewModel.playPopular(track)) track.link?.let(context::openUrl)
+        },
         leadingContent = { BoomArtwork(image = cover, fallbackText = track.title) },
         headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {

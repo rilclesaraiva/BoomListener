@@ -26,6 +26,14 @@ interface WrappedAlertsRepository {
 }
 
 /**
+ * O Wrapped aparece nas Estatísticas? Só em dezembro (e com 30 dias de escuta no ano),
+ * como nos outros apps; em janeiro ele some. [testing] (Diagnóstico ligado, só nas builds
+ * de teste) deixa o cartão sempre visível para a gente poder melhorá-lo fora de época.
+ */
+fun wrappedAvailable(today: LocalDate, dataSince: LocalDate?, testing: Boolean = false): Boolean =
+    testing || (today.month == Month.DECEMBER && wrappedDaysLeft(dataSince, today) == 0)
+
+/**
  * Chegou a hora da notificação? Em dezembro, com a opção ligada, com 30 dias de
  * escuta e sem aviso já enviado neste ano. (Fora de dezembro nunca avisa: um
  * celular que ficou desligado não manda o Wrapped de um ano que já passou.)

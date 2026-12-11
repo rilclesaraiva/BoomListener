@@ -104,10 +104,6 @@
     <string name="feature_profile_stats_empty_message">Ouça algumas músicas e suas estatísticas aparecem aqui.</string>
     <string name="feature_profile_wrapped_title">Wrapped</string>
     <string name="feature_profile_wrapped_sub">Sua escuta em cartões</string>
-    <plurals name="feature_profile_wrapped_wait">
-        <item quantity="one">Libera em %1$d dia</item>
-        <item quantity="other">Libera em %1$d dias</item>
-    </plurals>
     <string name="feature_profile_wrapped_close">Fechar</string>
     <string name="feature_profile_wrapped_intro">O que você mais ouviu? Vamos conferir…</string>
     <string name="feature_profile_wrapped_artists">Os artistas que você mais ouviu foram…</string>
