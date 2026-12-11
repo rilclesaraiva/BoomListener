@@ -12,4 +12,7 @@
     <string name="feature_discover_albums">Álbumes</string>
     <string name="feature_discover_songs">Canciones</string>
     <string name="feature_discover_go_to_artist">Ir al artista</string>
+    <string name="feature_discover_for_you_artists">Artistas para ti</string>
+    <string name="feature_discover_because">Porque escuchas %1$s</string>
+    <string name="feature_discover_for_you_songs">Populares que aún no tienes</string>
 </resources>

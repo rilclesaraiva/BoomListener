@@ -4,7 +4,9 @@
 package com.boomlistener.feature.discover
 
 import android.graphics.Bitmap
+import com.boomlistener.core.model.ArtistProfile
 import com.boomlistener.core.model.ExternalArtist
+import com.boomlistener.core.model.PopularTrack
 import com.boomlistener.core.model.ReleaseType
 import com.boomlistener.core.model.SearchAlbum
 import com.boomlistener.core.model.SearchTrack
@@ -31,9 +33,10 @@ private class FakeDeezer(
     private val tracks: List<SearchTrack>? = emptyList(),
 ) : DeezerRepository {
     val queries = mutableListOf<String>()
-    override suspend fun artistProfile(artistName: String) = ProfileResult.NotFound
     override suspend fun album(albumId: Long) = AlbumResult.Failed
     override suspend fun image(url: String, sizePx: Int): Bitmap? = null
+    var profiles: Map<String, ProfileResult> = emptyMap()
+    override suspend fun artistProfile(artistName: String) = profiles[artistName] ?: ProfileResult.NotFound
     override suspend fun searchArtists(query: String): List<ExternalArtist>? = artists.also { queries += query }
     override suspend fun searchAlbums(query: String): List<SearchAlbum>? = albums
     override suspend fun searchTracks(query: String): List<SearchTrack>? = tracks
@@ -107,5 +110,35 @@ class DiscoverViewModelTest {
     fun compartilharMandaOLinkDeBuscaDoYoutubeMusic() {
         val url = DiscoverViewModel(FakeDeezer()).shareUrl("Açaí", "Djavan")
         assertTrue(url.startsWith("https://music.youtube.com/search?q="))
+    }
+
+    @Test
+    fun paraVoceRecomendaParecidosQueVoceNaoTem() = runTest {
+        val seed = ExternalArtist(10, "Djavan", null, 0, null)
+        val fake = FakeDeezer()
+        fake.profiles = mapOf(
+            "Djavan" to ProfileResult.Found(
+                ArtistProfile(
+                    artist = seed,
+                    topTracks = listOf(PopularTrack(1, "Oceano", null, null, 0, null)),
+                    releases = emptyList(),
+                    related = listOf(ExternalArtist(11, "Seu Jorge", null, 0, null), ExternalArtist(12, "Gilberto Gil", null, 0, null)),
+                ),
+            ),
+        )
+        val taste = Taste(listOf(SeedArtist("Djavan", 1.0)), known = setOf("gilberto gil"), tracks = emptyList())
+        val vm = DiscoverViewModel(fake, taste = { taste }, debounceMs = 0)
+        backgroundScope.launch { vm.forYou.collect {} }
+        advanceUntilIdle()
+        val state = vm.forYou.value as ForYouState.Ready
+        assertEquals(listOf("Seu Jorge"), state.artists.map { it.artist.name })
+        assertEquals(listOf("Oceano"), state.songs.map { it.title })
+    }
+
+    @Test
+    fun paraVoceSemEscutaFicaVazio() = runTest {
+        val vm = DiscoverViewModel(FakeDeezer(), debounceMs = 0)
+        advanceUntilIdle()
+        assertEquals(ForYouState.Empty, vm.forYou.value)
     }
 }

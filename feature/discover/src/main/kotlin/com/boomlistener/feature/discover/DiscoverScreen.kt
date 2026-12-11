@@ -65,6 +65,7 @@ internal fun DiscoverScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val forYou by viewModel.forYou.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val context = LocalContext.current.applicationContext
 
@@ -85,12 +86,16 @@ internal fun DiscoverScreen(
                 )
             }
             when (val current = state) {
-                DiscoverState.Idle -> item(key = "idle") {
-                    BoomPlaceholder(
-                        title = stringResource(R.string.feature_discover_idle_title),
-                        message = stringResource(R.string.feature_discover_idle_message),
-                        modifier = Modifier.fillMaxWidth().height(320.dp),
-                    )
+                DiscoverState.Idle -> when (val mine = forYou) {
+                    ForYouState.Loading -> item(key = "foryou-loading") { BoomLoading(Modifier.fillMaxWidth().height(200.dp)) }
+                    ForYouState.Empty -> item(key = "idle") {
+                        BoomPlaceholder(
+                            title = stringResource(R.string.feature_discover_idle_title),
+                            message = stringResource(R.string.feature_discover_idle_message),
+                            modifier = Modifier.fillMaxWidth().height(320.dp),
+                        )
+                    }
+                    is ForYouState.Ready -> forYouItems(mine, viewModel, context, onOpenArtist)
                 }
                 DiscoverState.Loading -> item(key = "loading") { BoomLoading(Modifier.fillMaxWidth().height(200.dp)) }
                 DiscoverState.Failed -> item(key = "failed") {
@@ -109,6 +114,30 @@ internal fun DiscoverScreen(
                 }
                 is DiscoverState.Found -> found(current.results, viewModel, context, onOpenArtist, onOpenAlbum)
             }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.forYouItems(
+    mine: ForYouState.Ready,
+    viewModel: DiscoverViewModel,
+    context: Context,
+    onOpenArtist: (String) -> Unit,
+) {
+    if (mine.artists.isNotEmpty()) {
+        item(key = "h-foryou-artists") { SectionTitle(stringResource(R.string.feature_discover_for_you_artists)) }
+        items(mine.artists, key = { "foryou-artist-${it.artist.id}" }) { suggestion ->
+            ArtistRow(
+                artist = suggestion.artist,
+                viewModel = viewModel,
+                supporting = stringResource(R.string.feature_discover_because, suggestion.becauseOf),
+            ) { onOpenArtist(suggestion.artist.name) }
+        }
+    }
+    if (mine.songs.isNotEmpty()) {
+        item(key = "h-foryou-songs") { SectionTitle(stringResource(R.string.feature_discover_for_you_songs)) }
+        items(mine.songs, key = { "foryou-track-${it.id}" }) { track ->
+            TrackRow(track, viewModel, context, onOpenArtist = { onOpenArtist(track.artistName) })
         }
     }
 }
@@ -151,12 +180,13 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun ArtistRow(artist: ExternalArtist, viewModel: DiscoverViewModel, onClick: () -> Unit) {
+private fun ArtistRow(artist: ExternalArtist, viewModel: DiscoverViewModel, supporting: String? = null, onClick: () -> Unit) {
     val cover = rememberRemoteImage(viewModel, artist.pictureUrl)
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { BoomArtwork(image = cover, fallbackText = artist.name) },
         headlineContent = { Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = supporting?.let { text -> { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     )
 }
 

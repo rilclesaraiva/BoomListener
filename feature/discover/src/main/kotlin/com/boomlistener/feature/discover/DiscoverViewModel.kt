@@ -11,8 +11,14 @@ import com.boomlistener.core.model.ExternalArtist
 import com.boomlistener.core.model.SearchAlbum
 import com.boomlistener.core.model.SearchTrack
 import com.boomlistener.data.deezer.DeezerRepository
+import com.boomlistener.data.deezer.ProfileResult
+import com.boomlistener.data.deezer.relatedWithoutSelf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +47,13 @@ internal sealed interface DiscoverState {
     data class Found(val results: DiscoverResults) : DiscoverState
 }
 
+internal sealed interface ForYouState {
+    data object Loading : ForYouState
+    /** Sem o que recomendar: ainda sem escuta, sem internet ou nada novo. */
+    data object Empty : ForYouState
+    data class Ready(val artists: List<ArtistSuggestion>, val songs: List<SearchTrack>) : ForYouState
+}
+
 /** Menos que isto não vira busca (uma letra só devolve o mundo todo). */
 internal const val MIN_QUERY = 2
 
@@ -51,8 +64,37 @@ internal const val MIN_QUERY = 2
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DiscoverViewModel(
     private val deezer: DeezerRepository,
+    private val taste: suspend () -> Taste = { Taste(emptyList(), emptySet(), emptyList()) },
     private val debounceMs: Long = 400,
 ) : ViewModel() {
+    private val _forYou = MutableStateFlow<ForYouState>(ForYouState.Loading)
+
+    /** "Para você": artistas parecidos com os que você ouve e populares que ainda não tem. */
+    val forYou: StateFlow<ForYouState> = _forYou
+
+    init {
+        viewModelScope.launch { _forYou.value = loadForYou() }
+    }
+
+    private suspend fun loadForYou(): ForYouState {
+        val mine = taste()
+        if (mine.seeds.isEmpty()) return ForYouState.Empty
+        val gate = Semaphore(3)
+        // Um pedido por artista-base (com cache); os que falham ficam de fora.
+        val profiles = coroutineScope {
+            mine.seeds.map { seed ->
+                async { seed to gate.withPermit { (deezer.artistProfile(seed.name) as? ProfileResult.Found)?.profile } }
+            }.awaitAll()
+        }.mapNotNull { (seed, profile) -> profile?.let { seed to it } }
+        val artists = recommendArtists(
+            profiles.map { (seed, profile) -> seed to relatedWithoutSelf(profile.related, profile.artist) },
+            mine.known,
+        )
+        // As populares que faltam: só dos artistas-base de maior peso (os 3 primeiros), até 8 no total.
+        val songs = profiles.take(3).flatMap { (seed, profile) -> missingPopular(seed.name, profile.topTracks, mine.tracks) }.take(8)
+        return if (artists.isEmpty() && songs.isEmpty()) ForYouState.Empty else ForYouState.Ready(artists, songs)
+    }
+
     val query = MutableStateFlow("")
 
     val state: StateFlow<DiscoverState> = query

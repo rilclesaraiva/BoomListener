@@ -11,6 +11,15 @@ import androidx.navigation.compose.composable
 import com.boomlistener.core.common.navigateOnce
 import com.boomlistener.core.designsystem.component.BoomNavScreen
 import com.boomlistener.data.deezer.DeezerData
+import com.boomlistener.data.library.LibraryData
+import com.boomlistener.data.releases.ReleasesData
+import com.boomlistener.data.wellbeing.DailyStatsData
+import com.boomlistener.data.wellbeing.StatsPeriod
+import com.boomlistener.data.wellbeing.computeStatsReport
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 const val DISCOVER_ROUTE = "discover"
 
@@ -24,7 +33,7 @@ fun NavGraphBuilder.discoverScreen(
 ) {
     composable(DISCOVER_ROUTE) {
         val context = LocalContext.current.applicationContext
-        val viewModel = viewModel { DiscoverViewModel(DeezerData.repository(context)) }
+        val viewModel = viewModel { DiscoverViewModel(DeezerData.repository(context), taste = { loadTaste(context) }) }
         BoomNavScreen(this) {
             DiscoverScreen(
                 viewModel = viewModel,
@@ -34,4 +43,23 @@ fun NavGraphBuilder.discoverScreen(
             )
         }
     }
+}
+
+/** Lê o gosto da pessoa nos dados do aparelho (escuta, músicas e artistas seguidos). */
+private suspend fun loadTaste(context: android.content.Context): Taste = withContext(Dispatchers.Default) {
+    val tracks = LibraryData.repository(context).getTracks()
+    val followed = ReleasesData.follows(context).followed.first().map { it.name }
+    val summary = DailyStatsData.repository(context).summary.first()
+    val durations = tracks.associate { it.uri to it.durationMs }
+    val durationOf = { uri: String -> durations[uri] ?: 0L }
+    val today = LocalDate.now()
+    Taste(
+        seeds = seedsOf(
+            allTime = computeStatsReport(summary, StatsPeriod.AllTime, today, durationOf).artists,
+            recent = computeStatsReport(summary, StatsPeriod.Last4Weeks, today, durationOf).artists,
+            followed = followed,
+        ),
+        known = knownArtists(tracks, followed),
+        tracks = tracks,
+    )
 }

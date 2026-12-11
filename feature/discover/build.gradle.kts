@@ -11,6 +11,9 @@ android {
 
 dependencies {
     implementation(project(":data:deezer"))
+    implementation(project(":data:library"))
+    implementation(project(":data:releases"))
+    implementation(project(":data:wellbeing"))
 
     testImplementation(libs.kotlinx.coroutines.test)
 }
