@@ -25,6 +25,8 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- **Empty space at the end of the artist page:** the Songs page no longer inherits the height of the longer Discography page; the block now follows the page you are on (and blends between the two while you drag).
+- **Bottom bar showed two markers:** only the sliding one is drawn now.
 - **Artist page under the status bar:** scrolling past the photo no longer lets the content run behind the clock; a solid strip fades in under the status bar.
 - **Back gesture with the full-screen player inside an album:** it now closes the player to the mini player first instead of leaving the album with the player still open.
 - Fixing the last song of a Tag scan list (for example "No album artist") could close the app instead of returning to the overview.

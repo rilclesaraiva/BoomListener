@@ -6,6 +6,13 @@ package com.boomlistener.core.designsystem.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -13,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -91,25 +95,40 @@ fun BoomNavigationBar(
             }
             Row(Modifier.fillMaxWidth()) {
                 items.forEachIndexed { index, item ->
-                    NavigationBarItem(
-                        selected = index == selected,
-                        onClick = { onSelect(index) },
-                        icon = {
+                    val isSelected = index == selected
+                    // Item feito à mão (sem o NavigationBarItem do M3, que desenha o próprio indicador):
+                    // a única marcação é a pílula que desliza.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
+                            .padding(top = 12.dp, bottom = 16.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(64.dp, 32.dp)
+                                .onGloballyPositioned { slot ->
+                                    val parent = box?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                                    if (!slot.isAttached) return@onGloballyPositioned
+                                    val center = parent.localPositionOf(slot, Offset(slot.size.width / 2f, slot.size.height / 2f))
+                                    if (centers[index] != center) centers[index] = center
+                                },
+                        ) {
                             Icon(
                                 item.icon,
                                 contentDescription = null,
-                                modifier = Modifier.onGloballyPositioned { icon ->
-                                    val parent = box?.takeIf { it.isAttached } ?: return@onGloballyPositioned
-                                    if (!icon.isAttached) return@onGloballyPositioned
-                                    val center = parent.localPositionOf(icon, Offset(icon.size.width / 2f, icon.size.height / 2f))
-                                    if (centers[index] != center) centers[index] = center
-                                },
+                                tint = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        },
-                        label = { Text(item.label) },
-                        // O marcador é o de cima; o do M3 fica invisível.
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent),
-                    )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            item.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

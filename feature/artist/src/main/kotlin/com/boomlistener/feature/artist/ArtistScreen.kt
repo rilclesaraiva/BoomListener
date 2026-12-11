@@ -68,6 +68,9 @@ import com.boomlistener.core.common.shareLink
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.key
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.WindowInsets
@@ -166,8 +169,34 @@ internal fun ArtistScreen(
                 )
             }
             item(key = "pages") {
-                HorizontalPager(state = pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
-                    Column(Modifier.fillMaxWidth()) {
+                // A altura do bloco acompanha a página mostrada (e passa de uma para a outra junto com o
+                // arrasto): sem isso a página curta ficava com o vazio da mais comprida embaixo.
+                val heights = remember { mutableStateMapOf<Int, Int>() }
+                val density = LocalDensity.current
+                val position = pager.currentPage + pager.currentPageOffsetFraction
+                val low = kotlin.math.floor(position).toInt().coerceIn(0, 1)
+                val high = (low + 1).coerceAtMost(1)
+                val hLow = heights[low]
+                val hHigh = heights[high]
+                val sized = if (hLow != null && hHigh != null) {
+                    val t = (position - low).coerceIn(0f, 1f)
+                    Modifier.height(with(density) { (hLow + (hHigh - hLow) * t).toDp() })
+                } else {
+                    Modifier
+                }
+                HorizontalPager(
+                    state = pager,
+                    modifier = sized,
+                    beyondViewportPageCount = 1,
+                    verticalAlignment = Alignment.Top,
+                ) { page ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            // Mede a altura natural da página, mesmo dentro de um bloco mais baixo.
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
+                            .onSizeChanged { heights[page] = it.height },
+                    ) {
                         when (page) {
                             0 -> SongsTab(state, ready, viewModel, context, onOpenArtist, fromMusicBrainz)
                             else -> DiscographyTab(state, ready, viewModel, context) { release ->
