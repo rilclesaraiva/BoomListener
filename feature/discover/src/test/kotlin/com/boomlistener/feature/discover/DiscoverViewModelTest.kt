@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -58,6 +59,7 @@ class DiscoverViewModelTest {
         val fake = FakeDeezer(listOf(artist))
         val vm = started(fake)
         vm.setQuery("D")
+        advanceUntilIdle()
         assertEquals(DiscoverState.Idle, vm.state.value)
         assertTrue(fake.queries.isEmpty())
     }
@@ -66,6 +68,7 @@ class DiscoverViewModelTest {
     fun achaArtistasAlbunsEMusicas() = runTest {
         val vm = started(FakeDeezer(listOf(artist), listOf(album), listOf(track)))
         vm.setQuery("  Djavan ")
+        advanceUntilIdle()
         val state = vm.state.value
         assertTrue(state is DiscoverState.Found)
         state as DiscoverState.Found
@@ -78,6 +81,7 @@ class DiscoverViewModelTest {
     fun semResultadoEmNenhumaLista() = runTest {
         val vm = started(FakeDeezer())
         vm.setQuery("xyzxyz")
+        advanceUntilIdle()
         assertEquals(DiscoverState.NoResults, vm.state.value)
     }
 
@@ -85,6 +89,7 @@ class DiscoverViewModelTest {
     fun falhouEmTudoViraFalha() = runTest {
         val vm = started(FakeDeezer(null, null, null))
         vm.setQuery("Djavan")
+        advanceUntilIdle()
         assertEquals(DiscoverState.Failed, vm.state.value)
     }
 
@@ -92,6 +97,7 @@ class DiscoverViewModelTest {
     fun umaListaFalharNaoDerrubaAsOutras() = runTest {
         val vm = started(FakeDeezer(artists = null, albums = listOf(album), tracks = null))
         vm.setQuery("Luz")
+        advanceUntilIdle()
         val state = vm.state.value as DiscoverState.Found
         assertTrue(state.results.artists.isEmpty())
         assertEquals(listOf(album), state.results.albums)
