@@ -4,7 +4,6 @@
 package com.boomlistener.feature.nowplaying
 
 import androidx.activity.compose.PredictiveBackHandler
-import com.boomlistener.core.common.DiagnosticLog
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -61,20 +60,15 @@ fun PlayerSheet(
 
     // "Voltar" do sistema com o painel aberto: o painel acompanha o dedo
     // (voltar preditivo) e fecha ao soltar; se o gesto for cancelado, reabre.
-    // Registro temporário "voltar" (sai antes da release): o player aberto sabe que está aberto?
-    LaunchedEffect(state.isExpanded) { DiagnosticLog.log("voltar", "player: aberto=${state.isExpanded}") }
     // O handler só existe com o painel aberto: assim ele é sempre o registro mais novo e ganha de
     // qualquer outro (o log de 10/12/2026 mostrou o primeiro "voltar" indo para a navegação, no álbum,
     // com o player aberto: o registro do player era mais antigo que o da navegação).
     if (state.isExpanded) {
         PredictiveBackHandler(enabled = true) { backEvents ->
-            DiagnosticLog.log("voltar", "player: o voltar do sistema chegou ao player")
             try {
                 backEvents.collect { event -> state.snapTo(1f - event.progress * 0.35f) }
-                DiagnosticLog.log("voltar", "player: desce para o mini")
                 state.collapse()
             } catch (cancelled: CancellationException) {
-                DiagnosticLog.log("voltar", "player: gesto cancelado, reabre")
                 state.expand()
                 throw cancelled
             }
