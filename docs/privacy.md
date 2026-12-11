@@ -4,7 +4,7 @@ title: Privacy Policy
 
 # Privacy Policy — BoomListener
 
-_Last updated: December 13, 2026_
+_Last updated: December 11, 2026_
 
 BoomListener ("the app") is a free, open-source music player for Android that plays the music files stored on your phone. This policy explains what the app does with information, based on what its [source code](https://github.com/rilclesaraiva/BoomListener) actually does.
 
