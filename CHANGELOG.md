@@ -26,7 +26,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 - **Empty space at the end of the artist page:** the Songs page no longer inherits the height of the longer Discography page; the block now follows the page you are on (and blends between the two while you drag).
-- **Bottom bar showed two markers:** only the sliding one is drawn now.
+- **Bottom bar showed two markers:** only the sliding one is drawn now, with no big rectangle behind the tapped tab.
 - **Artist page under the status bar:** scrolling past the photo no longer lets the content run behind the clock; a solid strip fades in under the status bar.
 - **Back gesture with the full-screen player inside an album:** it now closes the player to the mini player first instead of leaving the album with the player still open.
 - Fixing the last song of a Tag scan list (for example "No album artist") could close the app instead of returning to the overview.

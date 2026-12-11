@@ -5,6 +5,7 @@ package com.boomlistener.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -102,7 +103,14 @@ fun BoomNavigationBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .weight(1f)
-                            .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
+                            // Sem o ripple retangular padrão (ficava uma caixa grande atrás do item): o feedback é a pílula.
+                            .selectable(
+                                selected = isSelected,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            )
                             .padding(top = 12.dp, bottom = 16.dp),
                     ) {
                         Box(
