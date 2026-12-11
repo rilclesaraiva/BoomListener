@@ -38,11 +38,13 @@ internal fun paletteFromCover(cover: Bitmap): WidgetPalette? {
     return WidgetPalette(background, text, withAlpha(text, 0.5f))
 }
 
-/** Desenha um ícone do app (os mesmos `BoomIcons`) numa imagem quadrada da cor pedida. */
-internal fun ImageVector.toBitmap(sizePx: Int, color: Int): Bitmap {
+/** Desenha um ícone do app (os mesmos `BoomIcons`) numa imagem quadrada da cor pedida (preenchendo [fill] dela). */
+internal fun ImageVector.toBitmap(sizePx: Int, color: Int, fill: Float = 1f): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.scale(sizePx / viewportWidth, sizePx / viewportHeight)
+    // [fill] < 1 desenha o ícone menor, centralizado na mesma imagem (o espaço de toque não muda).
+    canvas.translate(sizePx * (1f - fill) / 2f, sizePx * (1f - fill) / 2f)
+    canvas.scale(sizePx * fill / viewportWidth, sizePx * fill / viewportHeight)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         this.color = color

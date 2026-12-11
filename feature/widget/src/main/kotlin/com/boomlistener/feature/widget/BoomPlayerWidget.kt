@@ -72,6 +72,9 @@ private val CornerRadius = 24.dp
 private val CardHeight = 76.dp
 private val IconSize = 44.dp
 
+/** Coração e aleatório são desenhados menores (as formas deles enchem mais a caixa que as setas e o play). */
+private const val SmallFill = 0.72f
+
 @Composable
 private fun WidgetContent(model: WidgetModel) {
     val context = LocalContext.current
@@ -138,13 +141,13 @@ private fun placeholder(sizePx: Int, palette: WidgetPalette, density: Float): an
 private fun ColumnScope.Controls(model: WidgetModel, palette: WidgetPalette, density: Float) {
     val context = LocalContext.current
     val iconPx = (IconSize.value * density).toInt()
-    fun icon(vector: ImageVector) = ImageProvider(vector.toBitmap(iconPx, palette.primaryText))
+    fun icon(vector: ImageVector, fill: Float = 1f) = ImageProvider(vector.toBitmap(iconPx, palette.primaryText, fill))
     // Cinco espaços iguais, nos mesmos lugares do YT Music: coração onde ele tem "não gosto", aleatório onde
     // tem "gosto" (aceso quando ligado, apagado quando desligado) e os três do meio iguais aos dele.
     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         Slot {
             IconButton(
-                icon(if (model.favorite) BoomIcons.Favorite else BoomIcons.FavoriteBorder),
+                icon(if (model.favorite) BoomIcons.Favorite else BoomIcons.FavoriteBorder, SmallFill),
                 context.getString(R.string.feature_widget_cd_favorite),
                 actionRunCallback<FavoriteAction>(),
             )
@@ -160,7 +163,7 @@ private fun ColumnScope.Controls(model: WidgetModel, palette: WidgetPalette, den
         Slot { IconButton(icon(BoomIcons.SkipNext), context.getString(R.string.feature_widget_cd_next), actionRunCallback<NextAction>()) }
         Slot {
             IconButton(
-                ImageProvider(BoomIcons.Shuffle.toBitmap(iconPx, if (model.shuffle) palette.primaryText else palette.dimIcon)),
+                ImageProvider(BoomIcons.Shuffle.toBitmap(iconPx, if (model.shuffle) palette.primaryText else palette.dimIcon, SmallFill)),
                 context.getString(R.string.feature_widget_cd_shuffle),
                 actionRunCallback<ShuffleAction>(),
             )
