@@ -58,11 +58,11 @@ internal class DiscoverViewModel(
     val state: StateFlow<DiscoverState> = query
         .map { it.trim() }
         .distinctUntilChanged()
-        .flatMapLatest { text ->
+        .flatMapLatest<String, DiscoverState> { text ->
             if (text.length < MIN_QUERY) {
-                flowOf(DiscoverState.Idle)
+                flowOf<DiscoverState>(DiscoverState.Idle)
             } else {
-                flow {
+                flow<DiscoverState> {
                     emit(DiscoverState.Loading)
                     // Espera a pessoa parar de digitar (o flatMapLatest cancela a espera anterior).
                     delay(debounceMs)
