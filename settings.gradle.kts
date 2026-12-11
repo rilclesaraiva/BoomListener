@@ -37,6 +37,7 @@ include(":data:updates")
 include(":data:lyrics")
 include(":data:profile")
 include(":data:musicbrainz")
+include(":data:listenbrainz")
 
 include(":feature:library")
 include(":feature:nowplaying")

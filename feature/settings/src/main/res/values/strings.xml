@@ -192,4 +192,14 @@
     <string name="feature_settings_library_manage_media">Delete without the system prompt</string>
     <string name="feature_settings_library_manage_media_on">On: deleting songs no longer shows the Android confirmation</string>
     <string name="feature_settings_library_manage_media_off">Off: Android asks every time. Tap to allow “Media management apps”</string>
+    <string name="feature_settings_lb_section">ListenBrainz</string>
+    <string name="feature_settings_lb_hint">Optional. Sends each song you listen to for 30 seconds or more (artist, title, album and time) to your ListenBrainz account, a free and open service. Off until you paste your token.</string>
+    <string name="feature_settings_lb_token">User token</string>
+    <string name="feature_settings_lb_connect">Connect</string>
+    <string name="feature_settings_lb_get_token">Open ListenBrainz to copy your token</string>
+    <string name="feature_settings_lb_connected">Connected as %1$s</string>
+    <string name="feature_settings_lb_connected_unknown">Connected</string>
+    <string name="feature_settings_lb_disconnect">Disconnect</string>
+    <string name="feature_settings_lb_invalid">ListenBrainz did not accept this token</string>
+    <string name="feature_settings_lb_no_connection">Could not reach ListenBrainz. Check your connection and offline mode.</string>
 </resources>

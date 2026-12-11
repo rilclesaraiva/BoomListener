@@ -38,6 +38,17 @@ import com.boomlistener.core.designsystem.component.BoomScreenScaffold
 import com.boomlistener.core.designsystem.component.BoomSettingsItem
 import com.boomlistener.core.designsystem.component.BoomSettingsPanel
 import com.boomlistener.core.designsystem.component.BoomSettingsSection
+import com.boomlistener.data.listenbrainz.ConnectResult
+import com.boomlistener.data.listenbrainz.ListenBrainzData
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import android.content.Intent
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -72,6 +83,7 @@ internal fun ShareSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifi
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
+            item(key = "listenbrainz") { ListenBrainzSection() }
             item(key = "package") {
                 BoomSettingsSection(title = stringResource(R.string.feature_settings_share_by_package)) {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
@@ -142,6 +154,93 @@ internal fun ShareSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifi
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+/** Ligar o envio opcional ao ListenBrainz: cola o token da conta (desligado até a pessoa fazer isso). */
+@Composable
+private fun ListenBrainzSection() {
+    val context = LocalContext.current.applicationContext
+    val repository = remember { ListenBrainzData.repository(context) }
+    val account by repository.account.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var token by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Int?>(null) }
+
+    BoomSettingsSection(title = stringResource(R.string.feature_settings_lb_section)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(R.string.feature_settings_lb_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                val connected = account
+                if (connected != null) {
+                    Text(
+                        if (connected.userName.isNotBlank()) {
+                            stringResource(R.string.feature_settings_lb_connected, connected.userName)
+                        } else {
+                            stringResource(R.string.feature_settings_lb_connected_unknown)
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { repository.disconnect() }) {
+                        Text(stringResource(R.string.feature_settings_lb_disconnect))
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = token,
+                        onValueChange = {
+                            token = it.trim()
+                            error = null
+                        },
+                        singleLine = true,
+                        isError = error != null,
+                        label = { Text(stringResource(R.string.feature_settings_lb_token)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    error?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(
+                            enabled = token.isNotBlank() && !busy,
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    when (repository.connect(token)) {
+                                        is ConnectResult.Connected -> {
+                                            token = ""
+                                            error = null
+                                        }
+                                        ConnectResult.InvalidToken -> error = R.string.feature_settings_lb_invalid
+                                        ConnectResult.NoConnection -> error = R.string.feature_settings_lb_no_connection
+                                    }
+                                    busy = false
+                                }
+                            },
+                        ) { Text(stringResource(R.string.feature_settings_lb_connect)) }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            onClick = {
+                                // Só abre a página de ajustes da conta no navegador (o token é copiado de lá).
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://listenbrainz.org/settings/"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                runCatching { context.startActivity(intent) }
+                            },
+                        ) { Text(stringResource(R.string.feature_settings_lb_get_token)) }
+                    }
+                }
+            }
         }
     }
 }

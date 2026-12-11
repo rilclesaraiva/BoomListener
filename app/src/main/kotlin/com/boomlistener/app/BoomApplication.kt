@@ -8,6 +8,7 @@ import com.boomlistener.core.common.OfflineMode
 import android.app.Application
 import com.boomlistener.core.player.PlaybackHooks
 import com.boomlistener.data.library.LibraryData
+import com.boomlistener.data.listenbrainz.ListenBrainzData
 import com.boomlistener.data.wellbeing.DailyStatsData
 import com.boomlistener.data.wellbeing.HistoryData
 import com.boomlistener.data.wellbeing.HistoryEntry
@@ -42,6 +43,7 @@ class BoomApplication : Application() {
         val stats = StatsData.repository(this)
         val history = HistoryData.repository(this)
         val daily = DailyStatsData.repository(this)
+        val listenBrainz = ListenBrainzData.repository(this)
         // Abre o perfil já no início: na primeira vez depois da versão com
         // amigos, traz nome, foto, capa e cor e apaga o que era do social.
         ProfileData.repository(this)
@@ -54,6 +56,8 @@ class BoomApplication : Application() {
             appScope.launch {
                 history.record(HistoryEntry(play.uri, play.title, play.artist, play.album, play.timestampMs))
                 daily.recordListen(play.uri, play.title, play.artist, play.album, splitGenres(play.genre), play.timestampMs)
+                // Opcional: só envia se a pessoa ligou o ListenBrainz em Ajustes → Compartilhamento.
+                listenBrainz.scrobble(play.artist, play.title, play.album, play.timestampMs)
             }
         }
         // Resumo diário: o tempo realmente ouvido (músicas pulada ou ouvida até o fim).

@@ -82,6 +82,7 @@ dependencies {
     implementation(project(":core:player"))
     implementation(project(":data:library"))
     implementation(project(":data:wellbeing"))
+    implementation(project(":data:listenbrainz"))
     implementation(project(":data:profile"))
 
     implementation(project(":feature:library"))

@@ -34,6 +34,7 @@ The app uses these services only for information. It never plays or streams musi
 | LRCLIB (lrclib.net) | Song lyrics | Lyrics database |
 | Deezer API | Artist information | |
 | MusicBrainz (MetaBrainz Foundation) | Song and artist data | CC0 |
+| ListenBrainz (MetaBrainz Foundation) | Optional sending of your listening history, with your own token | Open source service |
 | Cover Art Archive (MetaBrainz Foundation and Internet Archive) | Album covers | |
 
 All trademarks belong to their owners. The app is not affiliated with or endorsed by any of these services.
