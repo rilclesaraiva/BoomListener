@@ -45,24 +45,30 @@ internal class HttpListenBrainzRepository(context: Context) : ListenBrainzReposi
         return ListenBrainzAccount(user)
     }
 
+    override suspend fun verify(token: String): ConnectResult = withContext(Dispatchers.IO) { validate(token.trim()) }
+
     override suspend fun connect(token: String): ConnectResult = withContext(Dispatchers.IO) {
         val clean = token.trim()
-        if (clean.isEmpty()) return@withContext ConnectResult.InvalidToken
-        try {
+        val result = validate(clean)
+        if (result is ConnectResult.Connected) {
+            mutex.withLock {
+                tokenFile.writeText(clean)
+                userFile.writeText(result.userName)
+                state.value = ListenBrainzAccount(result.userName)
+            }
+        }
+        result
+    }
+
+    private fun validate(clean: String): ConnectResult {
+        if (clean.isEmpty()) return ConnectResult.InvalidToken
+        return try {
             val (code, body) = request("GET", "$API_URL/validate-token", clean, null)
             val json = runCatching { JSONObject(body) }.getOrNull()
-            if (code == 200 && json?.optBoolean("valid") == true) {
-                val user = json.optString("user_name")
-                mutex.withLock {
-                    tokenFile.writeText(clean)
-                    userFile.writeText(user)
-                    state.value = ListenBrainzAccount(user)
-                }
-                ConnectResult.Connected(user)
-            } else if (code == 200 || code == 401) {
-                ConnectResult.InvalidToken
-            } else {
-                ConnectResult.NoConnection
+            when {
+                code == 200 && json?.optBoolean("valid") == true -> ConnectResult.Connected(json.optString("user_name"))
+                code == 200 || code == 401 -> ConnectResult.InvalidToken
+                else -> ConnectResult.NoConnection
             }
         } catch (_: IOException) {
             ConnectResult.NoConnection

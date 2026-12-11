@@ -198,10 +198,13 @@
     <string name="feature_settings_lb_hint">Opcional. Envia cada música que você ouve por 30 segundos ou mais (artista, título, álbum e hora) para a sua conta do ListenBrainz, um serviço gratuito e aberto. Fica desligado até você colar o seu token.</string>
     <string name="feature_settings_lb_token">Token de usuário</string>
     <string name="feature_settings_lb_connect">Conectar</string>
-    <string name="feature_settings_lb_get_token">Abrir o ListenBrainz para copiar o token</string>
+    <string name="feature_settings_lb_get_token">Pegar token</string>
     <string name="feature_settings_lb_connected">Conectado como %1$s</string>
     <string name="feature_settings_lb_connected_unknown">Conectado</string>
     <string name="feature_settings_lb_disconnect">Desconectar</string>
     <string name="feature_settings_lb_invalid">O ListenBrainz não aceitou este token</string>
     <string name="feature_settings_lb_no_connection">Não foi possível falar com o ListenBrainz. Confira a conexão e o modo offline.</string>
+    <string name="feature_settings_lb_verify">Verificar</string>
+    <string name="feature_settings_lb_valid">Token válido para %1$s</string>
+    <string name="feature_settings_lb_valid_unknown">Token válido</string>
 </resources>

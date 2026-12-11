@@ -23,7 +23,10 @@ interface ListenBrainzRepository {
     /** null = desligado. */
     val account: StateFlow<ListenBrainzAccount?>
 
-    /** Confere o [token] no ListenBrainz e, se valer, liga o envio. */
+    /** Só confere o [token] no ListenBrainz, sem guardar nada (o "Verificar" da tela). */
+    suspend fun verify(token: String): ConnectResult
+
+    /** Confere o [token] no ListenBrainz e, se valer, guarda e liga o envio. */
     suspend fun connect(token: String): ConnectResult
 
     /** Desliga e apaga o token e a fila de envios pendentes. */

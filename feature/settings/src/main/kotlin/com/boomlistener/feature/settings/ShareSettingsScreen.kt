@@ -158,7 +158,7 @@ internal fun ShareSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** Ligar o envio opcional ao ListenBrainz: cola o token da conta (desligado até a pessoa fazer isso). */
+/** Ligar o envio opcional ao ListenBrainz: cola o token, verifica e só então conecta (desligado até a pessoa fazer isso). */
 @Composable
 private fun ListenBrainzSection() {
     val context = LocalContext.current.applicationContext
@@ -168,6 +168,9 @@ private fun ListenBrainzSection() {
     var token by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+
+    // Nome da conta quando o token passou na verificação (null = ainda não verificado, ou o texto mudou depois).
+    var verifiedUser by remember { mutableStateOf<String?>(null) }
 
     BoomSettingsSection(title = stringResource(R.string.feature_settings_lb_section)) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
@@ -198,6 +201,7 @@ private fun ListenBrainzSection() {
                         onValueChange = {
                             token = it.trim()
                             error = null
+                            verifiedUser = null
                         },
                         singleLine = true,
                         isError = error != null,
@@ -210,10 +214,56 @@ private fun ListenBrainzSection() {
                         Spacer(Modifier.height(4.dp))
                         Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
+                    verifiedUser?.let { user ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (user.isNotBlank()) {
+                                stringResource(R.string.feature_settings_lb_valid, user)
+                            } else {
+                                stringResource(R.string.feature_settings_lb_valid_unknown)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalButton(
+                    TextButton(
+                        onClick = {
+                            // Só abre a página de ajustes da conta no navegador (o token é copiado de lá).
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://listenbrainz.org/settings/"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(intent) }
+                        },
+                    ) { Text(stringResource(R.string.feature_settings_lb_get_token)) }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.weight(1f))
+                        OutlinedButton(
                             enabled = token.isNotBlank() && !busy,
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    when (val result = repository.verify(token)) {
+                                        is ConnectResult.Connected -> {
+                                            error = null
+                                            verifiedUser = result.userName
+                                        }
+                                        ConnectResult.InvalidToken -> {
+                                            verifiedUser = null
+                                            error = R.string.feature_settings_lb_invalid
+                                        }
+                                        ConnectResult.NoConnection -> {
+                                            verifiedUser = null
+                                            error = R.string.feature_settings_lb_no_connection
+                                        }
+                                    }
+                                    busy = false
+                                }
+                            },
+                        ) { Text(stringResource(R.string.feature_settings_lb_verify)) }
+                        Spacer(Modifier.width(8.dp))
+                        FilledTonalButton(
+                            // Só conecta o que já passou na verificação.
+                            enabled = verifiedUser != null && !busy,
                             onClick = {
                                 busy = true
                                 scope.launch {
@@ -221,23 +271,18 @@ private fun ListenBrainzSection() {
                                         is ConnectResult.Connected -> {
                                             token = ""
                                             error = null
+                                            verifiedUser = null
                                         }
-                                        ConnectResult.InvalidToken -> error = R.string.feature_settings_lb_invalid
+                                        ConnectResult.InvalidToken -> {
+                                            verifiedUser = null
+                                            error = R.string.feature_settings_lb_invalid
+                                        }
                                         ConnectResult.NoConnection -> error = R.string.feature_settings_lb_no_connection
                                     }
                                     busy = false
                                 }
                             },
                         ) { Text(stringResource(R.string.feature_settings_lb_connect)) }
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = {
-                                // Só abre a página de ajustes da conta no navegador (o token é copiado de lá).
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://listenbrainz.org/settings/"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                runCatching { context.startActivity(intent) }
-                            },
-                        ) { Text(stringResource(R.string.feature_settings_lb_get_token)) }
                     }
                 }
             }
