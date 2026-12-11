@@ -68,6 +68,9 @@ interface MusicBrainzRepository {
      * homônimos, fica o que tem mais álbuns em comum com [localAlbums].
      */
     suspend fun artistProfile(artistName: String, localAlbums: List<String>): MbArtistResult
+
+    /** O MBID do artista pelo nome (o mais provável da busca), ou null se não achou. Sem discografia. */
+    suspend fun findArtistId(artistName: String): String? = null
 }
 
 /** Ponto de acesso provisório enquanto o app não tem Hilt. */

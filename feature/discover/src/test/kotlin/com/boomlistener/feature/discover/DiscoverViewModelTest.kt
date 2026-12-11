@@ -136,6 +136,47 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun semParecidosNoDeezerUsaOsDoListenBrainzTrazidosPeloNome() = runTest {
+        val seed = ExternalArtist(10, "Portishead", null, 0, null)
+        val fake = FakeDeezer(artists = listOf(ExternalArtist(30, "Björk", null, 0, null), ExternalArtist(31, "Bjork Tribute", null, 0, null)))
+        fake.profiles = mapOf(
+            "Portishead" to ProfileResult.Found(ArtistProfile(artist = seed, topTracks = emptyList(), releases = emptyList(), related = emptyList())),
+        )
+        val taste = Taste(listOf(SeedArtist("Portishead", 1.0)), known = setOf("massive attack"), tracks = emptyList())
+        val vm = DiscoverViewModel(
+            fake,
+            taste = { taste },
+            // Acento e caixa diferentes do nome do Deezer: casa pelo nome normalizado.
+            similarNames = { listOf("Massive Attack", "BJÖRK") },
+            debounceMs = 0,
+        )
+        backgroundScope.launch { vm.forYou.collect {} }
+        advanceUntilIdle()
+        val state = vm.forYou.value as ForYouState.Ready
+        // "Massive Attack" o Deezer nem devolve na busca (e já é conhecido); fica só a Björk, com o id do Deezer.
+        assertEquals(listOf("Björk"), state.artists.map { it.artist.name })
+        assertEquals(30L, state.artists.first().artist.id)
+    }
+
+    @Test
+    fun deezerComParecidosNaoChamaOListenBrainz() = runTest {
+        val seed = ExternalArtist(10, "Djavan", null, 0, null)
+        val fake = FakeDeezer()
+        fake.profiles = mapOf(
+            "Djavan" to ProfileResult.Found(
+                ArtistProfile(seed, emptyList(), emptyList(), listOf(ExternalArtist(11, "Seu Jorge", null, 0, null))),
+            ),
+        )
+        var asked = 0
+        val taste = Taste(listOf(SeedArtist("Djavan", 1.0)), known = emptySet(), tracks = emptyList())
+        val vm = DiscoverViewModel(fake, taste = { taste }, similarNames = { asked++; emptyList() }, debounceMs = 0)
+        backgroundScope.launch { vm.forYou.collect {} }
+        advanceUntilIdle()
+        assertEquals(0, asked)
+        assertEquals(listOf("Seu Jorge"), (vm.forYou.value as ForYouState.Ready).artists.map { it.artist.name })
+    }
+
+    @Test
     fun paraVoceSemEscutaFicaVazio() = runTest {
         val vm = DiscoverViewModel(FakeDeezer(), debounceMs = 0)
         advanceUntilIdle()

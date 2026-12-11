@@ -19,6 +19,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val API_URL = "https://api.listenbrainz.org/1"
+private const val SIMILAR_URL = "https://labs.api.listenbrainz.org/similar-artists/json"
+
+// O único conjunto de dados que o Labs mantém no ar para "artistas parecidos".
+private const val SIMILAR_ALGORITHM = "session_based_days_9000_session_300_contribution_5_threshold_15_limit_50_skip_30"
 private const val USER_AGENT = "BoomListener ( https://github.com/rilclesaraiva/BoomListener )"
 
 internal class HttpListenBrainzRepository(context: Context) : ListenBrainzRepository {
@@ -81,6 +85,20 @@ internal class HttpListenBrainzRepository(context: Context) : ListenBrainzReposi
         }
     }
 
+    private val similarCache = java.util.concurrent.ConcurrentHashMap<String, List<SimilarArtist>>()
+
+    override suspend fun similarArtists(artistMbid: String): List<SimilarArtist> = withContext(Dispatchers.IO) {
+        similarCache[artistMbid]?.let { return@withContext it }
+        try {
+            val url = "$SIMILAR_URL?artist_mbids=${java.net.URLEncoder.encode(artistMbid, "UTF-8")}&algorithm=$SIMILAR_ALGORITHM"
+            val (code, body) = request("GET", url, null, null)
+            if (code != 200) return@withContext emptyList()
+            parseSimilarArtists(body).also { similarCache[artistMbid] = it }
+        } catch (_: IOException) {
+            emptyList()
+        }
+    }
+
     private fun loadPending(): List<Listen> =
         runCatching { readPending(pendingFile.readText()) }.getOrDefault(emptyList())
 
@@ -121,13 +139,13 @@ internal class HttpListenBrainzRepository(context: Context) : ListenBrainzReposi
     }
 
     @Throws(IOException::class)
-    private fun request(method: String, url: String, token: String, body: String?): Pair<Int, String> {
+    private fun request(method: String, url: String, token: String?, body: String?): Pair<Int, String> {
         OfflineMode.requireOnline()
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 10_000
             readTimeout = 15_000
-            setRequestProperty("Authorization", "Token $token")
+            if (token != null) setRequestProperty("Authorization", "Token $token")
             setRequestProperty("User-Agent", USER_AGENT)
             if (body != null) {
                 doOutput = true

@@ -72,3 +72,24 @@ internal fun readPending(json: String): List<Listen> {
         Listen(artist, title, if (o.isNull("l")) null else o.optString("l").ifEmpty { null }, o.optLong("ts"))
     }
 }
+
+/** Um artista parecido (do ListenBrainz Labs). [score] maior = mais parecido. */
+data class SimilarArtist(val mbid: String, val name: String, val score: Int)
+
+/**
+ * A resposta de `labs.api.listenbrainz.org/similar-artists/json` é uma lista de
+ * `{artist_mbid, name, comment, type, gender, score, reference_mbid}`. Sai do mais para o menos parecido;
+ * sem nome ou sem MBID, ignora; resposta que não é lista (erro) vira lista vazia.
+ */
+internal fun parseSimilarArtists(json: String, limit: Int = 30): List<SimilarArtist> {
+    val array = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+    return (0 until array.length())
+        .mapNotNull { i ->
+            val o = array.optJSONObject(i) ?: return@mapNotNull null
+            val name = o.optString("name").trim()
+            val mbid = o.optString("artist_mbid")
+            if (name.isEmpty() || mbid.isEmpty()) null else SimilarArtist(mbid, name, o.optInt("score"))
+        }
+        .sortedByDescending { it.score }
+        .take(limit)
+}

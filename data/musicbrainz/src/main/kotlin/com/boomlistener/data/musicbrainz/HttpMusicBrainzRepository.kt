@@ -132,6 +132,27 @@ internal class HttpMusicBrainzRepository(context: Context) : MusicBrainzReposito
             }
         }
 
+    // Nome -> MBID já achado (null = não achou): cada nome custa 1 consulta, e o limite é 1 por segundo.
+    private val artistIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    override suspend fun findArtistId(artistName: String): String? = withContext(Dispatchers.IO) {
+        val name = primaryName(artistName)
+        if (name.isBlank()) return@withContext null
+        artistIds[name]?.let { return@withContext it }
+        runCatching {
+            val search = getJson("$API_URL/artist?query=${encode("artist:" + luceneQuote(name))}&limit=10&fmt=json")
+            val hits = search.optJSONArray("artists").objects().map { artist ->
+                MbArtistHit(
+                    id = artist.optString("id"),
+                    name = artist.optString("name"),
+                    score = artist.optInt("score"),
+                    aliases = artist.optJSONArray("aliases").objects().mapNotNull { it.str("name") },
+                )
+            }
+            matchingArtists(name, hits).firstOrNull()?.id
+        }.getOrNull()?.also { artistIds[name] = it }
+    }
+
     /** Discografia (álbuns, EPs, singles e coletâneas), do mais novo para o mais antigo. */
     private suspend fun releasesOf(artistId: String): List<Release> {
         val json = getJson("$API_URL/release-group?artist=$artistId&limit=100&fmt=json")

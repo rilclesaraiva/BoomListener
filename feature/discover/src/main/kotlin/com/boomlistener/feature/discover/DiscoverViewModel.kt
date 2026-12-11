@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.boomlistener.core.common.ExternalLinks
+import com.boomlistener.core.common.normalizedForSearch
 import com.boomlistener.core.model.ExternalArtist
 import com.boomlistener.core.model.SearchAlbum
 import com.boomlistener.core.model.SearchTrack
@@ -57,6 +58,9 @@ internal sealed interface ForYouState {
 /** Menos que isto não vira busca (uma letra só devolve o mundo todo). */
 internal const val MIN_QUERY = 2
 
+/** Do ListenBrainz entram só os primeiros (cada nome vira uma busca no Deezer). */
+private const val FALLBACK_NAMES = 8
+
 /**
  * Busca do Descobrir: artistas, álbuns e músicas do Deezer, só como informação.
  * Nada daqui toca música de fora; as saídas são abrir a página no app, o YouTube Music, o Deezer ou compartilhar.
@@ -65,6 +69,8 @@ internal const val MIN_QUERY = 2
 internal class DiscoverViewModel(
     private val deezer: DeezerRepository,
     private val taste: suspend () -> Taste = { Taste(emptyList(), emptySet(), emptyList()) },
+    /** Nomes de artistas parecidos com o dado (ListenBrainz), para quando o Deezer não tem nenhum. */
+    private val similarNames: suspend (String) -> List<String> = { emptyList() },
     private val debounceMs: Long = 400,
 ) : ViewModel() {
     private val _forYou = MutableStateFlow<ForYouState>(ForYouState.Loading)
@@ -81,18 +87,34 @@ internal class DiscoverViewModel(
         if (mine.seeds.isEmpty()) return ForYouState.Empty
         val gate = Semaphore(3)
         // Um pedido por artista-base (com cache); os que falham ficam de fora.
-        val profiles = coroutineScope {
+        val lookups = coroutineScope {
             mine.seeds.map { seed ->
                 async { seed to gate.withPermit { (deezer.artistProfile(seed.name) as? ProfileResult.Found)?.profile } }
             }.awaitAll()
-        }.mapNotNull { (seed, profile) -> profile?.let { seed to it } }
-        val artists = recommendArtists(
-            profiles.map { (seed, profile) -> seed to relatedWithoutSelf(profile.related, profile.artist) },
-            mine.known,
-        )
+        }
+        // Reserva: artista-base sem "parecidos" no Deezer (ou que o Deezer nem achou) ganha os do ListenBrainz,
+        // trazidos de volta ao Deezer pelo nome (o app abre as páginas de artista pelo Deezer).
+        val related = coroutineScope {
+            lookups.map { (seed, profile) ->
+                async {
+                    val fromDeezer = profile?.let { relatedWithoutSelf(it.related, it.artist) }.orEmpty()
+                    seed to fromDeezer.ifEmpty { gate.withPermit { fallbackRelated(seed.name) } }
+                }
+            }.awaitAll()
+        }
+        val artists = recommendArtists(related, mine.known)
+        val profiles = lookups.mapNotNull { (seed, profile) -> profile?.let { seed to it } }
         // As populares que faltam: só dos artistas-base de maior peso (os 3 primeiros), até 8 no total.
         val songs = profiles.take(3).flatMap { (seed, profile) -> missingPopular(seed.name, profile.topTracks, mine.tracks) }.take(8)
         return if (artists.isEmpty() && songs.isEmpty()) ForYouState.Empty else ForYouState.Ready(artists, songs)
+    }
+
+    private suspend fun fallbackRelated(seedName: String): List<ExternalArtist> {
+        val names = runCatching { similarNames(seedName) }.getOrDefault(emptyList()).take(FALLBACK_NAMES)
+        return names.mapNotNull { name ->
+            val key = name.normalizedForSearch()
+            deezer.searchArtists(name)?.firstOrNull { it.name.normalizedForSearch() == key }
+        }
     }
 
     val query = MutableStateFlow("")

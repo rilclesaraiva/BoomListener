@@ -31,6 +31,12 @@ interface ListenBrainzRepository {
 
     /** Envia (ou guarda para depois, sem internet). Sem conta ligada, não faz nada. */
     suspend fun scrobble(artist: String?, title: String, album: String?, timestampMs: Long)
+
+    /**
+     * Artistas parecidos com o artista de MBID [artistMbid] (ListenBrainz Labs). Não precisa de conta nem
+     * de token. Vazio se não há dado, sem internet ou no modo offline.
+     */
+    suspend fun similarArtists(artistMbid: String): List<SimilarArtist>
 }
 
 object ListenBrainzData {

@@ -12,6 +12,8 @@ import com.boomlistener.core.common.navigateOnce
 import com.boomlistener.core.designsystem.component.BoomNavScreen
 import com.boomlistener.data.deezer.DeezerData
 import com.boomlistener.data.library.LibraryData
+import com.boomlistener.data.listenbrainz.ListenBrainzData
+import com.boomlistener.data.musicbrainz.MusicBrainzData
 import com.boomlistener.data.releases.ReleasesData
 import com.boomlistener.data.wellbeing.DailyStatsData
 import com.boomlistener.data.wellbeing.StatsPeriod
@@ -33,7 +35,7 @@ fun NavGraphBuilder.discoverScreen(
 ) {
     composable(DISCOVER_ROUTE) {
         val context = LocalContext.current.applicationContext
-        val viewModel = viewModel { DiscoverViewModel(DeezerData.repository(context), taste = { loadTaste(context) }) }
+        val viewModel = viewModel { DiscoverViewModel(DeezerData.repository(context), taste = { loadTaste(context) }, similarNames = { similarNamesOf(context, it) }) }
         BoomNavScreen(this) {
             DiscoverScreen(
                 viewModel = viewModel,
@@ -62,4 +64,10 @@ private suspend fun loadTaste(context: android.content.Context): Taste = withCon
         known = knownArtists(tracks, followed),
         tracks = tracks,
     )
+}
+
+/** Artistas parecidos pelo ListenBrainz: acha o MBID no MusicBrainz e pede os parecidos (nomes, do mais para o menos). */
+private suspend fun similarNamesOf(context: android.content.Context, artistName: String): List<String> {
+    val mbid = MusicBrainzData.repository(context).findArtistId(artistName) ?: return emptyList()
+    return ListenBrainzData.repository(context).similarArtists(mbid).map { it.name }
 }

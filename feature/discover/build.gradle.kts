@@ -12,6 +12,8 @@ android {
 dependencies {
     implementation(project(":data:deezer"))
     implementation(project(":data:library"))
+    implementation(project(":data:listenbrainz"))
+    implementation(project(":data:musicbrainz"))
     implementation(project(":data:releases"))
     implementation(project(":data:wellbeing"))
 
