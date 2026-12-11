@@ -31,11 +31,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -45,6 +41,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import com.boomlistener.core.designsystem.component.BoomNavItem
+import com.boomlistener.core.designsystem.component.BoomNavigationBar
 import com.boomlistener.core.designsystem.component.LocalBottomOverlay
 import com.boomlistener.core.designsystem.component.clearSearchFocusOnTapOutside
 import androidx.compose.ui.res.stringResource
@@ -457,20 +455,14 @@ fun BoomListenerApp() {
                     ) {
                     // Abrindo o player, a barra de abas desce junto, empurrada
                     // pelo cartão que cresce a partir do mini player.
-                    NavigationBar(
-                        Modifier
+                    BoomNavigationBar(
+                        items = TopLevelDestination.entries.map { BoomNavItem(it.icon, stringResource(it.label)) },
+                        selected = TopLevelDestination.entries.indexOf(selectedTab),
+                        onSelect = { openTab(TopLevelDestination.entries[it]) },
+                        modifier = Modifier
                             .onSizeChanged { navBarMeasured = with(density) { it.height.toDp() } }
                             .graphicsLayer { translationY = maxOf(playerSheet.fraction, selectionFraction) * size.height },
-                    ) {
-                        TopLevelDestination.entries.forEach { destination ->
-                            NavigationBarItem(
-                                selected = destination == selectedTab,
-                                onClick = { openTab(destination) },
-                                icon = { Icon(destination.icon, contentDescription = null) },
-                                label = { Text(stringResource(destination.label)) },
-                            )
-                        }
-                    }
+                    )
                     }
             },
         ) { innerPadding ->

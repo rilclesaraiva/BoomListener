@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledIconButton
@@ -39,11 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +67,15 @@ import com.boomlistener.core.common.openUrl
 import com.boomlistener.core.common.shareLink
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.ui.graphics.graphicsLayer
+import com.boomlistener.core.designsystem.theme.boomEffectsSpec
+import com.boomlistener.core.designsystem.theme.boomSpatialSpec
 import com.boomlistener.core.designsystem.component.BoomArtwork
 import com.boomlistener.core.designsystem.component.BoomMenuHeader
 import com.boomlistener.core.designsystem.component.BoomMoreMenu
@@ -79,7 +86,6 @@ import com.boomlistener.core.designsystem.component.LocalBottomOverlay
 import com.boomlistener.core.designsystem.component.BoomListArtworkSize
 import com.boomlistener.core.designsystem.component.BoomLoading
 import com.boomlistener.core.designsystem.component.BoomTabs
-import com.boomlistener.core.designsystem.component.swipeBetweenTabs
 import com.boomlistener.core.model.ArtistProfile
 import com.boomlistener.core.model.ExternalArtist
 import com.boomlistener.core.model.PopularTrack
@@ -122,14 +128,16 @@ internal fun ArtistScreen(
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Duas páginas (Músicas e Discografia) que seguem o dedo; só a área abaixo das abas desliza.
+    val pager = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
+    val spring = boomSpatialSpec<Float>()
     val ready = (state.profile as? ProfileState.Ready)?.profile
     val fromMusicBrainz = (state.profile as? ProfileState.Ready)?.fromMusicBrainz == true
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.swipeBetweenTabs(tab, count = 2) { tab = it },
             contentPadding = PaddingValues(bottom = 24.dp + LocalBottomOverlay.current)) {
             item(key = "header") { Header(state, ready, viewModel) }
             item(key = "stats") { Stats(state, ready?.takeUnless { fromMusicBrainz }) }
@@ -151,19 +159,38 @@ internal fun ArtistScreen(
                         stringResource(R.string.feature_artist_tab_songs),
                         stringResource(R.string.feature_artist_tab_discography),
                     ),
-                    selected = tab,
-                    onSelect = { tab = it },
+                    selected = pager.currentPage,
+                    position = { pager.currentPage + pager.currentPageOffsetFraction },
+                    onSelect = { page -> scope.launch { pager.animateScrollToPage(page, animationSpec = spring) } },
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            when (tab) {
-                0 -> songsTab(state, ready, viewModel, context, onOpenArtist, fromMusicBrainz)
-                else -> discographyTab(state, ready, viewModel, context) { release ->
-                    // Do MusicBrainz não dá para abrir aqui: abre a página dele.
-                    if (fromMusicBrainz) release.link?.let(context::openUrl) else onOpenAlbum(release.id)
+            item(key = "pages") {
+                HorizontalPager(state = pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                    Column(Modifier.fillMaxWidth()) {
+                        when (page) {
+                            0 -> SongsTab(state, ready, viewModel, context, onOpenArtist, fromMusicBrainz)
+                            else -> DiscographyTab(state, ready, viewModel, context) { release ->
+                                // Do MusicBrainz não dá para abrir aqui: abre a página dele.
+                                if (fromMusicBrainz) release.link?.let(context::openUrl) else onOpenAlbum(release.id)
+                            }
+                        }
+                    }
                 }
             }
         }
+
+        // Com a foto fora da tela, o conteúdo passava por baixo do relógio: uma faixa sólida da cor da
+        // página aparece sob a barra de status (a foto do topo continua indo até o alto).
+        val pastHeader by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+        val stripAlpha by animateFloatAsState(if (pastHeader) 1f else 0f, boomEffectsSpec(), label = "statusStrip")
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .graphicsLayer { alpha = stripAlpha }
+                .background(MaterialTheme.colorScheme.surface),
+        )
 
         // Sem barra de cima: só o voltar, parado no canto.
         BoomFloatingBackButton(onClick = onBack)
@@ -304,20 +331,20 @@ private fun Actions(
     }
 }
 
-private fun LazyListScope.profileStatus(state: ArtistUiState, viewModel: ArtistViewModel) {
+@Composable
+private fun ProfileStatus(state: ArtistUiState, viewModel: ArtistViewModel) {
     when (state.profile) {
-        ProfileState.Loading -> item { BoomLoading(Modifier.height(160.dp)) }
-        ProfileState.NotFound -> item { Message(stringResource(R.string.feature_artist_not_found)) }
-        ProfileState.Failed -> item {
-            Message(stringResource(R.string.feature_artist_failed)) {
-                TextButton(onClick = viewModel::loadProfile) { Text(stringResource(R.string.feature_artist_retry)) }
-            }
+        ProfileState.Loading -> BoomLoading(Modifier.height(160.dp))
+        ProfileState.NotFound -> Message(stringResource(R.string.feature_artist_not_found))
+        ProfileState.Failed -> Message(stringResource(R.string.feature_artist_failed)) {
+            TextButton(onClick = viewModel::loadProfile) { Text(stringResource(R.string.feature_artist_retry)) }
         }
         is ProfileState.Ready -> Unit
     }
 }
 
-private fun LazyListScope.songsTab(
+@Composable
+private fun SongsTab(
     state: ArtistUiState,
     profile: ArtistProfile?,
     viewModel: ArtistViewModel,
@@ -329,22 +356,22 @@ private fun LazyListScope.songsTab(
     // (artista não achado, sem internet), a aba não fica vazia: mostra as músicas do aparelho.
     val popular = profile?.topTracks.orEmpty()
     if (profile != null && popular.isNotEmpty()) {
-        item { SectionTitle(stringResource(R.string.feature_artist_popular)) }
-        items(popular, key = { "top-${it.id}" }) { track ->
-            PopularRow(track, state.name, owned = track.id in state.ownedPopular, viewModel, context)
+        SectionTitle(stringResource(R.string.feature_artist_popular))
+        popular.forEach { track ->
+            key("top-${track.id}") { PopularRow(track, state.name, owned = track.id in state.ownedPopular, viewModel, context) }
         }
     } else {
         if (state.localTracks.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.feature_artist_on_device)) }
-            itemsIndexed(state.localTracks, key = { _, track -> "local-${track.id}" }) { index, track ->
-                LocalTrackRow(track, viewModel, onClick = { viewModel.play(index) })
+            SectionTitle(stringResource(R.string.feature_artist_on_device))
+            state.localTracks.forEachIndexed { index, track ->
+                key("local-${track.id}") { LocalTrackRow(track, viewModel, onClick = { viewModel.play(index) }) }
             }
         }
-        if (profile == null) profileStatus(state, viewModel)
+        if (profile == null) ProfileStatus(state, viewModel)
     }
     if (profile != null) {
         if (profile.related.isNotEmpty()) {
-            item {
+            Column {
                 SectionTitle(stringResource(R.string.feature_artist_related))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
@@ -356,7 +383,7 @@ private fun LazyListScope.songsTab(
                 }
             }
         }
-        item {
+        run {
             Text(
                 text = stringResource(if (fromMusicBrainz) R.string.feature_artist_source_musicbrainz else R.string.feature_artist_source),
                 style = MaterialTheme.typography.labelSmall,
@@ -367,7 +394,8 @@ private fun LazyListScope.songsTab(
     }
 }
 
-private fun LazyListScope.discographyTab(
+@Composable
+private fun DiscographyTab(
     state: ArtistUiState,
     profile: ArtistProfile?,
     viewModel: ArtistViewModel,
@@ -375,7 +403,7 @@ private fun LazyListScope.discographyTab(
     onOpenRelease: (Release) -> Unit,
 ) {
     if (profile == null) {
-        profileStatus(state, viewModel)
+        ProfileStatus(state, viewModel)
         return
     }
     val groups = listOf(
@@ -387,9 +415,11 @@ private fun LazyListScope.discographyTab(
     groups.forEach { (type, titleRes) ->
         val releases = profile.releases.filter { it.type == type }
         if (releases.isNotEmpty()) {
-            item { SectionTitle(stringResource(titleRes)) }
-            items(releases, key = { "release-${it.id}" }) { release ->
-                ReleaseRow(release, state.name, owned = release.id in state.ownedReleases, viewModel, context, onOpen = { onOpenRelease(release) })
+            SectionTitle(stringResource(titleRes))
+            releases.forEach { release ->
+                key("release-${release.id}") {
+                    ReleaseRow(release, state.name, owned = release.id in state.ownedReleases, viewModel, context, onOpen = { onOpenRelease(release) })
+                }
             }
         }
     }

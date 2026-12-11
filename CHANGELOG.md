@@ -7,6 +7,8 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ## [Unreleased]
 
 ### Changed
+- **Artist page tabs follow your finger:** Songs and Discography are now real pages, so dragging shows part of the other one; the tab indicator moves along with the drag and settles with a spring.
+- **Bottom bar marker slides:** the pill behind the icon now glides (spring) from one tab to the next instead of disappearing and reappearing.
 - **Wrapped only shows up in December**, like in other apps: the Statistics card appears from December 1 (with at least 30 days of listening that year) and disappears on January 1; the previous year's Wrapped is not kept.
 - **"Popular on Deezer" plays your copy:** tapping a song you already have plays it from your device; it only opens Deezer when you don't have it. The menu still has "Listen on YouTube Music" and "Open in Deezer".
 - **The tag fixer is much faster:** several songs are now looked up at the same time (up to 3) and more cards are kept ready ahead; genres need fewer MusicBrainz requests (the votes of an album are fetched once and reused for its other songs, and the song's own votes are only asked when the album has none).
@@ -23,6 +25,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- **Artist page under the status bar:** scrolling past the photo no longer lets the content run behind the clock; a solid strip fades in under the status bar.
 - **Back gesture with the full-screen player inside an album:** it now closes the player to the mini player first instead of leaving the album with the player still open.
 - Fixing the last song of a Tag scan list (for example "No album artist") could close the app instead of returning to the overview.
 
