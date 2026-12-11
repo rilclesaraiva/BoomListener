@@ -48,6 +48,7 @@ fun NavGraphBuilder.libraryScreen(
     onOpenArtist: (artistName: String) -> Unit,
     onEditTags: (Track) -> Unit,
     onEditTagsMany: (List<String>) -> Unit,
+    onOpenDiscover: () -> Unit,
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -67,6 +68,7 @@ fun NavGraphBuilder.libraryScreen(
                 },
                 onEditTags = onEditTags,
                 onEditTagsMany = onEditTagsMany,
+                onOpenDiscover = onOpenDiscover,
                 onOpenReleases = onOpenReleases,
                 onOpenSettings = onOpenSettings,
             )
@@ -97,6 +99,7 @@ fun NavGraphBuilder.libraryScreen(
                 onOpenAlbum = { navController.openCollection("album", it) },
                 onOpenPlaylist = { navController.openCollection("playlist", it.toString()) },
                 onOpenFavorites = { navController.navigateToFavorites() },
+                onOpenDiscover = onOpenDiscover,
                 onOpenReleases = onOpenReleases,
                 onOpenSettings = onOpenSettings,
             )

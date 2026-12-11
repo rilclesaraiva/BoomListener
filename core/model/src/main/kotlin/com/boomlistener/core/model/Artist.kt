@@ -36,6 +36,26 @@ data class PopularTrack(
     val link: String?,
 )
 
+/** Uma música achada na busca do Descobrir (só informação: o app não toca nada de fora). */
+data class SearchTrack(
+    val id: Long,
+    val title: String,
+    val artistName: String,
+    val albumTitle: String?,
+    val coverUrl: String?,
+    val link: String?,
+)
+
+/** Um álbum achado na busca do Descobrir. */
+data class SearchAlbum(
+    val id: Long,
+    val title: String,
+    val artistName: String,
+    val type: ReleaseType,
+    val coverUrl: String?,
+    val link: String?,
+)
+
 /** Tudo o que o perfil do artista mostra vindo de fora. */
 data class ArtistProfile(
     val artist: ExternalArtist,

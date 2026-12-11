@@ -74,6 +74,8 @@ import com.boomlistener.core.designsystem.component.LocalTabBarInset
 import com.boomlistener.feature.tageditor.TagEditQueue
 import com.boomlistener.core.designsystem.component.fractionBlur
 import com.boomlistener.feature.releases.ReleaseAlerts
+import com.boomlistener.feature.discover.discoverScreen
+import com.boomlistener.feature.discover.navigateToDiscover
 import com.boomlistener.feature.releases.navigateToReleases
 import com.boomlistener.feature.releases.releasesScreen
 import com.boomlistener.feature.settings.SETTINGS_ROUTE
@@ -348,12 +350,14 @@ fun BoomListenerApp() {
             val back: () -> Unit = { navController.popBackStackOnce() }
             val openHistory: () -> Unit = { navController.navigateToHistory() }
             val openReleases: () -> Unit = { navController.navigateToReleases() }
+            val openDiscover: () -> Unit = { navController.navigateToDiscover() }
             val openSettings: () -> Unit = { navController.navigateToSettings() }
             libraryScreen(
                 navController = navController,
                 onOpenArtist = openSongArtist,
                 onEditTags = { track -> navController.navigateToTagEditor(track.uri) },
                 onEditTagsMany = navController::navigateToTagEditorQueue,
+                onOpenDiscover = openDiscover,
                 onOpenReleases = openReleases,
                 onOpenSettings = openSettings,
             )
@@ -388,6 +392,11 @@ fun BoomListenerApp() {
                 onOpenNext = navController::navigateToTagEditor,
                 onEditTracks = navController::navigateToTagEditorQueue,
                 onOpenAutoCards = navController::navigateToAutoCards,
+            )
+            discoverScreen(
+                onBack = back,
+                onOpenAlbum = navController::navigateToAlbum,
+                onOpenArtist = openSongArtist,
             )
             releasesScreen(
                 onBack = back,

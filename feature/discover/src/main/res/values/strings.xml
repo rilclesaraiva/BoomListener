@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_discover_title">Discover</string>
+    <string name="feature_discover_search_hint">Artists, albums and songs</string>
+    <string name="feature_discover_idle_title">Find new music</string>
+    <string name="feature_discover_idle_message">Search any artist, album or song. Tap a result to see its page, open it in YouTube Music or Deezer, or share it.</string>
+    <string name="feature_discover_failed_title">Couldn’t search</string>
+    <string name="feature_discover_failed_message">Check your connection and try again.</string>
+    <string name="feature_discover_none_title">Nothing found</string>
+    <string name="feature_discover_none_message">Try another spelling or fewer words.</string>
+    <string name="feature_discover_artists">Artists</string>
+    <string name="feature_discover_albums">Albums</string>
+    <string name="feature_discover_songs">Songs</string>
+    <string name="feature_discover_go_to_artist">Go to artist</string>
+</resources>

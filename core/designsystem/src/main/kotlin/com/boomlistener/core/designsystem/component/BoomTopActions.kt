@@ -15,7 +15,10 @@ import com.boomlistener.core.designsystem.R
  * fica dentro do seu perfil (aba Perfil).
  */
 @Composable
-fun BoomTopActions(onOpenReleases: () -> Unit, onOpenSettings: () -> Unit) {
+fun BoomTopActions(onOpenDiscover: () -> Unit, onOpenReleases: () -> Unit, onOpenSettings: () -> Unit) {
+    IconButton(onClick = onOpenDiscover) {
+        Icon(BoomIcons.Discover, contentDescription = stringResource(R.string.core_designsystem_discover))
+    }
     IconButton(onClick = onOpenReleases) {
         Icon(BoomIcons.Releases, contentDescription = stringResource(R.string.core_designsystem_releases))
     }

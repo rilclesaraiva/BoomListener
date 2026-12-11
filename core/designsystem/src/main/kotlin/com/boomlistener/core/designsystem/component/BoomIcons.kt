@@ -44,6 +44,11 @@ object BoomIcons {
     val Library: ImageVector = Icons.Filled.Home
     val Releases: ImageVector = Icons.Filled.Notifications
     val Settings: ImageVector = Icons.Filled.Settings
+    /** Bússola do Descobrir (de propósito não é uma lupa: lupa é buscar na biblioteca). */
+    val Discover: ImageVector = materialIcon(
+        "Discover",
+        "M12,10.9c-0.61,0 -1.1,0.49 -1.1,1.1s0.49,1.1 1.1,1.1c0.61,0 1.1,-0.49 1.1,-1.1s-0.49,-1.1 -1.1,-1.1zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM14.19,14.19L6,18l3.81,-8.19L18,6l-3.81,8.19z",
+    )
     val Search: ImageVector = Icons.Filled.Search
     val Back: ImageVector = Icons.AutoMirrored.Filled.ArrowBack
     val Close: ImageVector = Icons.Filled.Close

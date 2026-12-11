@@ -124,6 +124,7 @@ internal fun LibraryScreen(
     onSeeAll: (CollectionKind) -> Unit,
     onEditTags: (Track) -> Unit,
     onEditTagsMany: (List<String>) -> Unit,
+    onOpenDiscover: () -> Unit,
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -169,7 +170,7 @@ internal fun LibraryScreen(
 
     val title = stringResource(R.string.feature_library_title)
     val topActions: @Composable RowScope.() -> Unit = {
-        BoomTopActions(onOpenReleases = onOpenReleases, onOpenSettings = onOpenSettings)
+        BoomTopActions(onOpenDiscover = onOpenDiscover, onOpenReleases = onOpenReleases, onOpenSettings = onOpenSettings)
     }
     // Sem barra presa na tela: o título é o topo da página e sobe junto ao rolar.
     BoomScreenScaffold(

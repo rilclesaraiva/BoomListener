@@ -13,6 +13,8 @@ import com.boomlistener.core.model.ArtistProfile
 import com.boomlistener.core.model.ExternalArtist
 import com.boomlistener.core.model.PopularTrack
 import com.boomlistener.core.model.Release
+import com.boomlistener.core.model.SearchAlbum
+import com.boomlistener.core.model.SearchTrack
 import com.boomlistener.core.model.ReleaseType
 import com.boomlistener.core.model.TagSuggestion
 import com.boomlistener.core.model.TrackTags
@@ -90,6 +92,28 @@ internal class HttpDeezerRepository(context: Context) : DeezerRepository {
                 .map { it.toArtist() }
                 .filter { it.id > 0 && it.name.isNotBlank() }
             found
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun searchTracks(query: String): List<SearchTrack>? =
+        searchObjects("track", query)?.map { it.toSearchTrack() }?.filter { it.id > 0 && it.title.isNotBlank() }
+
+    override suspend fun searchAlbums(query: String): List<SearchAlbum>? =
+        searchObjects("album", query)?.map { it.toSearchAlbum() }?.filter { it.id > 0 && it.title.isNotBlank() }
+
+    /** `/search/<kind>`: a lista crua da resposta (com cache), ou null em erro de rede. */
+    private suspend fun searchObjects(kind: String, query: String): List<JSONObject>? = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.isEmpty()) return@withContext emptyList()
+        try {
+            val url = "$API/search/$kind?q=${URLEncoder.encode(clean, "UTF-8")}&limit=25"
+            val hasResults = { json: JSONObject -> (json.optJSONArray("data")?.length() ?: 0) > 0 }
+            val json = cachedJson(url, hasResults) ?: searchGate.withPermit { getJson(url, hasResults) }
+            json.optJSONArray("data").objects()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -370,6 +394,29 @@ private fun JSONObject.toRelease() = Release(
     },
     releaseDate = str("release_date"),
     coverUrl = str("cover_big") ?: str("cover_xl") ?: str("cover_medium"),
+    link = str("link"),
+)
+
+private fun JSONObject.toSearchTrack() = SearchTrack(
+    id = optLong("id"),
+    title = optString("title"),
+    artistName = optJSONObject("artist")?.str("name").orEmpty(),
+    albumTitle = optJSONObject("album")?.str("title"),
+    coverUrl = optJSONObject("album")?.let { it.str("cover_medium") ?: it.str("cover_big") },
+    link = str("link"),
+)
+
+private fun JSONObject.toSearchAlbum() = SearchAlbum(
+    id = optLong("id"),
+    title = optString("title"),
+    artistName = optJSONObject("artist")?.str("name").orEmpty(),
+    type = when (optString("record_type").lowercase()) {
+        "single" -> ReleaseType.Single
+        "ep" -> ReleaseType.EP
+        "compile", "compilation" -> ReleaseType.Compilation
+        else -> ReleaseType.Album
+    },
+    coverUrl = str("cover_medium") ?: str("cover_big") ?: str("cover_xl"),
     link = str("link"),
 )
 

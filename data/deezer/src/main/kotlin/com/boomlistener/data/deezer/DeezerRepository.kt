@@ -63,6 +63,12 @@ interface DeezerRepository {
      */
     suspend fun searchArtists(query: String): List<ExternalArtist>? = null
 
+    /** Busca de músicas do Descobrir. null = sem internet ou o Deezer falhou. */
+    suspend fun searchTracks(query: String): List<com.boomlistener.core.model.SearchTrack>? = null
+
+    /** Busca de álbuns do Descobrir. null = sem internet ou o Deezer falhou. */
+    suspend fun searchAlbums(query: String): List<com.boomlistener.core.model.SearchAlbum>? = null
+
     /** Um álbum do Deezer com a lista de músicas. */
     suspend fun album(albumId: Long): AlbumResult
 
