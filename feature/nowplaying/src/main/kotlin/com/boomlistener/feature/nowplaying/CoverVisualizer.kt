@@ -50,6 +50,8 @@ internal fun CoverVisualizer(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val rampLow = MaterialTheme.colorScheme.tertiary
+    val rampMid = MaterialTheme.colorScheme.secondary
     val scrim = MaterialTheme.colorScheme.scrim
     // Capa de cor parecida com a do visualizador (embaixo, onde ele fica): escurece mais.
     val scrimAlpha by produceState(VISUALIZER_SCRIM_MIN, cover, accent) {
@@ -124,6 +126,26 @@ internal fun CoverVisualizer(
                             endY = bottom,
                         ),
                         topLeft = Offset(left, bottom - barHeight),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(barWidth / 2),
+                    )
+                }
+            }
+            VisualizerStyle.Mirror -> {
+                // 2 × 24 barras finas: graves no centro, agudos nas pontas; a cor
+                // vai de tertiary (fraco) a secondary e primary (forte).
+                val side = 16.dp.toPx()
+                val gap = 2.dp.toPx()
+                val count = shownBands.size * 2
+                val barWidth = ((w - 2 * side) - gap * (count - 1)) / count
+                val bottom = h - 12.dp.toPx()
+                val maxHeight = h * 0.38f
+                for (i in 0 until count) {
+                    val level = shownBands[mirrorBandIndex(i, shownBands.size)]
+                    val barHeight = (maxHeight * level).coerceAtLeast(barWidth)
+                    drawRoundRect(
+                        color = mirrorBarColor(level, rampLow, rampMid, accent),
+                        topLeft = Offset(side + i * (barWidth + gap), bottom - barHeight),
                         size = Size(barWidth, barHeight),
                         cornerRadius = CornerRadius(barWidth / 2),
                     )
