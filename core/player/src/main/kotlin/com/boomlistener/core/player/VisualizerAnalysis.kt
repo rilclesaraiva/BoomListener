@@ -17,8 +17,7 @@ import kotlin.math.sqrt
  */
 
 /** Tipo do visualizador (Ajustes → Aparência). */
-/** [Mirror]: espectro espelhado, graves no centro e agudos nas bordas, cor pela força. */
-enum class VisualizerStyle { Bars, Wave, Mirror }
+enum class VisualizerStyle { Bars, Wave }
 
 /** Amostras analisadas de cada vez (≈ 23 ms a 44,1 kHz). */
 internal const val VISUALIZER_WINDOW = 1024

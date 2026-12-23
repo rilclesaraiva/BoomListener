@@ -42,7 +42,6 @@ internal fun AppearanceScreen(
     val visualizerStyles = listOf(
         Triple(VisualizerStyle.Bars, R.string.feature_settings_visualizer_bars, R.string.feature_settings_visualizer_bars_summary),
         Triple(VisualizerStyle.Wave, R.string.feature_settings_visualizer_wave, R.string.feature_settings_visualizer_wave_summary),
-        Triple(VisualizerStyle.Mirror, R.string.feature_settings_visualizer_mirror, R.string.feature_settings_visualizer_mirror_summary),
     )
 
     val themes = listOf(
@@ -146,7 +145,7 @@ internal fun AppearanceScreen(
                     visualizerStyles.forEach { (style, title, summary) ->
                         BoomSettingsItem(
                             // Desenho pequeno de como ele fica: barrinhas ou a onda em mola.
-                            icon = if (style == VisualizerStyle.Wave) BoomIcons.Waveform else BoomIcons.GraphicEq,
+                            icon = if (style == VisualizerStyle.Bars) BoomIcons.GraphicEq else BoomIcons.Waveform,
                             accent = BoomAccent.Purple,
                             title = stringResource(title),
                             subtitle = stringResource(summary),

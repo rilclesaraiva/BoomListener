@@ -6,10 +6,8 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
-### Added
-- **Mirrored visualizer (test):** a third visualizer type, in Settings → Appearance → Visualizer. Every moment of the sound is a bar that is born in the center and travels to the edges, pushed out by the newer ones, mirrored left and right; each bar changes color with its strength, from weak to strong, using the theme colors. Like the others, it only listens to the player's own output.
-
 ### Changed
+- **Visualizer bars adapt to the music:** loud, heavily compressed songs no longer turn the bars into a wall of equal height; the strength is now measured against what the song has been doing (the loudest and weakest bands of the moment), and quiet songs grow instead of staying low. Each bar also changes color with its strength, from weak to strong, using the theme colors.
 - **Artist page tabs follow your finger:** Songs and Discography are now real pages, so dragging shows part of the other one; the tab indicator moves along with the drag and settles with a spring.
 - **Bottom bar marker slides:** the pill behind the icon now glides (spring) from one tab to the next instead of disappearing and reappearing.
 - **Wrapped only shows up in December**, like in other apps: the Statistics card appears from December 1 (with at least 30 days of listening that year) and disappears on January 1; the previous year's Wrapped is not kept.

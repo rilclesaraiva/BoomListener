@@ -64,9 +64,9 @@ internal fun CoverVisualizer(
     val wave = remember { FloatArray(VISUALIZER_WAVE_POINTS) }
     val shownBands = remember { FloatArray(VISUALIZER_BANDS) }
     val shownWave = remember { FloatArray(VISUALIZER_WAVE_POINTS) }
-    // Espelhado: histórico da força do som; [0] é o centro (o mais novo).
-    val mirror = remember { FloatArray(MIRROR_HALF) }
-    val gain = remember { MirrorGain() }
+    // Barras: o ganho automático mede contra o que a música vem fazendo (sem paredão).
+    val gain = remember { BarsGain() }
+    val levels = remember { FloatArray(VISUALIZER_BANDS) }
     var frame by remember { mutableLongStateOf(0L) }
 
     // Só analisa o som enquanto o visualizador está na tela (com o app aberto).
@@ -76,33 +76,20 @@ internal fun CoverVisualizer(
     }
     LaunchedEffect(playing) {
         var settled = false
-        var lastNanos = 0L
-        var pending = 0L
         // Pausado, desce até zerar e para de redesenhar (sem gastar bateria).
         while (!settled) {
             withFrameNanos { now ->
                 val fresh = playing && AudioVisualizer.read(bands, wave)
                 var energy = 0f
+                if (fresh) gain.apply(bands, levels)
                 for (i in shownBands.indices) {
-                    shownBands[i] = smoothVisualizer(shownBands[i], if (fresh) bands[i] else 0f)
+                    shownBands[i] = smoothVisualizer(shownBands[i], if (fresh) levels[i] else 0f)
                     energy += shownBands[i]
                 }
                 for (i in shownWave.indices) {
                     shownWave[i] = smoothVisualizer(shownWave[i], if (fresh) wave[i] else 0f, rise = 0.5f, fall = 0.3f)
                     energy += kotlin.math.abs(shownWave[i])
                 }
-                // Espelhado: a cada ~16 ms nasce uma barra no centro e as outras andam para fora.
-                if (lastNanos != 0L) pending += now - lastNanos
-                lastNanos = now
-                var steps = 0
-                while (pending >= MIRROR_STEP_NS && steps < 4) {
-                    val target = if (fresh) gain.apply(mirrorMix(bands)) else 0f
-                    pushMirror(mirror, smoothVisualizer(mirror[0], target, rise = 0.7f, fall = 0.3f))
-                    pending -= MIRROR_STEP_NS
-                    steps++
-                }
-                if (steps == 4) pending = 0L
-                for (v in mirror) energy += v
                 frame = now
                 settled = !playing && energy < 0.01f
             }
@@ -135,35 +122,16 @@ internal fun CoverVisualizer(
                 for (i in 0 until count) {
                     val barHeight = (maxHeight * shownBands[i]).coerceAtLeast(barWidth)
                     val left = side + i * (barWidth + gap)
+                    // A cor vai de tertiary (fraco) a secondary e primary (forte).
+                    val color = barLevelColor(shownBands[i], rampLow, rampMid, accent)
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            0f to accent,
-                            1f to accent.copy(alpha = 0.15f),
+                            0f to color,
+                            1f to color.copy(alpha = 0.15f),
                             startY = bottom - barHeight,
                             endY = bottom,
                         ),
                         topLeft = Offset(left, bottom - barHeight),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(barWidth / 2),
-                    )
-                }
-            }
-            VisualizerStyle.Mirror -> {
-                // Cada barra é um instante: nasce no centro e anda até a borda,
-                // empurrada pelas mais novas; a cor vai de tertiary (fraco) a
-                // secondary e primary (forte).
-                val side = 16.dp.toPx()
-                val gap = 2.dp.toPx()
-                val count = mirror.size * 2
-                val barWidth = ((w - 2 * side) - gap * (count - 1)) / count
-                val bottom = h - 12.dp.toPx()
-                val maxHeight = h * 0.38f
-                for (i in 0 until count) {
-                    val level = mirror[mirrorDistance(i, mirror.size)]
-                    val barHeight = (maxHeight * level).coerceAtLeast(barWidth)
-                    drawRoundRect(
-                        color = mirrorBarColor(level, rampLow, rampMid, accent),
-                        topLeft = Offset(side + i * (barWidth + gap), bottom - barHeight),
                         size = Size(barWidth, barHeight),
                         cornerRadius = CornerRadius(barWidth / 2),
                     )
