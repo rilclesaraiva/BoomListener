@@ -50,9 +50,9 @@ internal class BarsGain {
         const val FLOOR_RISE = 0.0005f
 
         /** Quanto do piso é descontado (o resto fica, para não zerar a faixa mais fraca). */
-        const val FLOOR_SHARE = 0.7f
+        const val FLOOR_SHARE = 0.9f
 
         /** Variação mínima medida: som quase parado não vira barra cheia. */
-        const val MIN_RANGE = 0.25f
+        const val MIN_RANGE = 0.15f
     }
 }
