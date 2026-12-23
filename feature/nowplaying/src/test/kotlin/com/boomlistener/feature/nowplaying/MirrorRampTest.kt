@@ -5,6 +5,7 @@ package com.boomlistener.feature.nowplaying
 
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MirrorRampTest {
@@ -32,20 +33,55 @@ class MirrorRampTest {
     }
 
     @Test
-    fun gravesNoCentroEAgudosNasPontas() {
-        val bands = 24
-        // Ponta esquerda = faixa mais aguda; as duas barras do meio = faixa mais grave.
-        assertEquals(bands - 1, mirrorBandIndex(0, bands))
-        assertEquals(0, mirrorBandIndex(bands - 1, bands))
-        assertEquals(0, mirrorBandIndex(bands, bands))
-        assertEquals(bands - 1, mirrorBandIndex(2 * bands - 1, bands))
+    fun maisNovoNoCentroEMaisAntigoNasPontas() {
+        val half = 24
+        assertEquals(half - 1, mirrorDistance(0, half))
+        assertEquals(0, mirrorDistance(half - 1, half))
+        assertEquals(0, mirrorDistance(half, half))
+        assertEquals(half - 1, mirrorDistance(2 * half - 1, half))
     }
 
     @Test
     fun oEspelhoEhSimetrico() {
-        val bands = 24
-        for (i in 0 until bands) {
-            assertEquals(mirrorBandIndex(i, bands), mirrorBandIndex(2 * bands - 1 - i, bands))
+        val half = 24
+        for (i in 0 until half) {
+            assertEquals(mirrorDistance(i, half), mirrorDistance(2 * half - 1 - i, half))
         }
+    }
+
+    @Test
+    fun empurrarAndaParaForaEDescartaOMaisAntigo() {
+        val history = floatArrayOf(0.1f, 0.2f, 0.3f, 0.4f)
+        pushMirror(history, 0.9f)
+        assertEquals(listOf(0.9f, 0.1f, 0.2f, 0.3f), history.toList())
+    }
+
+    @Test
+    fun umSomChegaAoBordaDepoisDeHalfPassos() {
+        val half = 5
+        val history = FloatArray(half)
+        pushMirror(history, 1f)
+        repeat(half - 1) { pushMirror(history, 0f) }
+        assertEquals(1f, history[half - 1], 0f)
+        pushMirror(history, 0f)
+        assertEquals(0f, history.max(), 0f)
+    }
+
+    @Test
+    fun forcaDoSom() {
+        assertEquals(0f, mirrorLevel(FloatArray(24)), 0f)
+        assertEquals(1f, mirrorLevel(FloatArray(24) { 1f }), 0f)
+        assertEquals(0f, mirrorLevel(FloatArray(0)), 0f)
+        val soft = mirrorLevel(FloatArray(24) { 0.4f })
+        val loud = mirrorLevel(FloatArray(24) { 0.7f })
+        assertTrue(soft in 0f..1f && loud in 0f..1f && loud > soft)
+    }
+
+    @Test
+    fun gravesPesamMaisQueAgudos() {
+        val bass = FloatArray(24) { if (it < 8) 0.9f else 0.1f }
+        val treble = FloatArray(24) { if (it < 8) 0.1f else 0.9f }
+        // Forte só nas 8 faixas graves conta mais do que forte só nas 16 agudas.
+        assertTrue(mirrorLevel(bass) > mirrorLevel(treble))
     }
 }

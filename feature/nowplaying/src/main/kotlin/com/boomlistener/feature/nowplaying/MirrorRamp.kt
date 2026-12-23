@@ -16,10 +16,38 @@ internal fun mirrorBarColor(level: Float, low: Color, mid: Color, high: Color): 
     return if (v < 0.5f) lerp(low, mid, v * 2f) else lerp(mid, high, (v - 0.5f) * 2f)
 }
 
+/** Barras de cada lado do centro. */
+internal const val MIRROR_HALF = 24
+
+/** Intervalo entre uma barra nova no centro e a seguinte (ns): ≈ 60 por segundo. */
+internal const val MIRROR_STEP_NS = 16_000_000L
+
 /**
- * Posição de cada barra do espelho: as [bands] faixas (graves a agudos) viram
- * `2 * bands` barras, com os graves no centro e os agudos nas pontas.
- * Devolve, para a barra [index] (0 = ponta esquerda), o índice da faixa.
+ * Força do som neste instante (0 a 1), de uma vez só: metade vem dos graves
+ * (as 8 primeiras faixas, onde bate o bumbo) e metade da média de todas, com
+ * o piso e o teto esticados para a barra mexer de verdade com a música.
  */
-internal fun mirrorBandIndex(index: Int, bands: Int): Int =
-    if (index < bands) bands - 1 - index else index - bands
+internal fun mirrorLevel(bands: FloatArray): Float {
+    if (bands.isEmpty()) return 0f
+    val bass = bands.take(8).average().toFloat()
+    val all = bands.average().toFloat()
+    val mix = 0.5f * bass + 0.5f * all
+    return ((mix - 0.15f) / 0.6f).coerceIn(0f, 1f)
+}
+
+/**
+ * Empurra [value] para o centro do histórico: o que estava no centro vai um
+ * passo para fora, e o mais antigo sai pela borda. `history[0]` é o centro.
+ */
+internal fun pushMirror(history: FloatArray, value: Float) {
+    for (k in history.size - 1 downTo 1) history[k] = history[k - 1]
+    if (history.isNotEmpty()) history[0] = value
+}
+
+/**
+ * Para a barra [index] (0 = ponta esquerda, `2 * half - 1` = ponta direita),
+ * a distância ao centro, que é o índice dela no histórico: as duas do meio são
+ * a mais nova (0) e as pontas, a mais antiga. Os dois lados ficam iguais.
+ */
+internal fun mirrorDistance(index: Int, half: Int): Int =
+    if (index < half) half - 1 - index else index - half
