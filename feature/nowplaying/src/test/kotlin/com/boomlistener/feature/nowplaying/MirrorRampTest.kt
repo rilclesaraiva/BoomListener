@@ -68,20 +68,51 @@ class MirrorRampTest {
     }
 
     @Test
-    fun forcaDoSom() {
-        assertEquals(0f, mirrorLevel(FloatArray(24)), 0f)
-        assertEquals(1f, mirrorLevel(FloatArray(24) { 1f }), 0f)
-        assertEquals(0f, mirrorLevel(FloatArray(0)), 0f)
-        val soft = mirrorLevel(FloatArray(24) { 0.4f })
-        val loud = mirrorLevel(FloatArray(24) { 0.7f })
-        assertTrue(soft in 0f..1f && loud in 0f..1f && loud > soft)
+    fun forcaBrutaDoSom() {
+        assertEquals(0f, mirrorMix(FloatArray(24)), 0f)
+        assertEquals(1f, mirrorMix(FloatArray(24) { 1f }), 0f)
+        assertEquals(0f, mirrorMix(FloatArray(0)), 0f)
+        assertTrue(mirrorMix(FloatArray(24) { 0.7f }) > mirrorMix(FloatArray(24) { 0.4f }))
     }
 
     @Test
     fun gravesPesamMaisQueAgudos() {
         val bass = FloatArray(24) { if (it < 8) 0.9f else 0.1f }
         val treble = FloatArray(24) { if (it < 8) 0.1f else 0.9f }
-        // Forte só nas 8 faixas graves conta mais do que forte só nas 16 agudas.
-        assertTrue(mirrorLevel(bass) > mirrorLevel(treble))
+        assertTrue(mirrorMix(bass) > mirrorMix(treble))
+    }
+
+    @Test
+    fun musicaAltaNaoViraParedao() {
+        // Som sempre perto do teto (0,70 a 0,80): sem ganho viraria tudo cheio.
+        val gain = MirrorGain()
+        var loud = 0f
+        var quiet = 0f
+        repeat(600) { step ->
+            val hit = step % 2 == 0
+            val level = gain.apply(if (hit) 0.8f else 0.7f)
+            if (step >= 500) if (hit) loud = level else quiet = level
+        }
+        assertTrue("batida alta: $loud", loud > 0.8f)
+        assertTrue("entre batidas baixa: $quiet", quiet < 0.3f)
+    }
+
+    @Test
+    fun silencioFicaEmZero() {
+        val gain = MirrorGain()
+        repeat(100) { assertEquals(0f, gain.apply(0f), 0f) }
+    }
+
+    @Test
+    fun musicaBaixaTambemMexe() {
+        val gain = MirrorGain()
+        var loud = 0f
+        var quiet = 0f
+        repeat(600) { step ->
+            val hit = step % 2 == 0
+            val level = gain.apply(if (hit) 0.35f else 0.25f)
+            if (step >= 500) if (hit) loud = level else quiet = level
+        }
+        assertTrue(loud - quiet > 0.5f)
     }
 }

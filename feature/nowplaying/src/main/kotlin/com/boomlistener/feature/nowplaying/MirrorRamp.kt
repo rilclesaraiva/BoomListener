@@ -23,16 +23,41 @@ internal const val MIRROR_HALF = 24
 internal const val MIRROR_STEP_NS = 16_000_000L
 
 /**
- * Força do som neste instante (0 a 1), de uma vez só: metade vem dos graves
- * (as 8 primeiras faixas, onde bate o bumbo) e metade da média de todas, com
- * o piso e o teto esticados para a barra mexer de verdade com a música.
+ * Força bruta do som neste instante (0 a 1): metade vem dos graves (as 8
+ * primeiras faixas, onde bate o bumbo) e metade da média de todas.
  */
-internal fun mirrorLevel(bands: FloatArray): Float {
+internal fun mirrorMix(bands: FloatArray): Float {
     if (bands.isEmpty()) return 0f
-    val bass = bands.take(8).average().toFloat()
-    val all = bands.average().toFloat()
-    val mix = 0.5f * bass + 0.5f * all
-    return ((mix - 0.15f) / 0.6f).coerceIn(0f, 1f)
+    return (0.5f * bands.take(8).average().toFloat() + 0.5f * bands.average().toFloat()).coerceIn(0f, 1f)
+}
+
+/**
+ * Ganho automático: música masterizada alto vive perto do teto e viraria uma
+ * "paredona" de barras iguais. Em vez de medir contra o máximo possível, mede
+ * contra o que a própria música vem fazendo (o teto desce devagar e o piso
+ * sobe), então a batida aparece como subida em cima do volume de sempre.
+ */
+internal class MirrorGain {
+    private var ceiling = 0f
+    private var floor = 0f
+
+    fun apply(mix: Float): Float {
+        ceiling = maxOf(mix, ceiling - CEILING_FALL)
+        floor = minOf(mix, floor + FLOOR_RISE)
+        val range = maxOf(ceiling - floor, MIN_RANGE)
+        return ((mix - floor) / range).coerceIn(0f, 1f)
+    }
+
+    private companion object {
+        /** Por passo (≈ 16 ms): o teto desce ~0,06 por segundo. */
+        const val CEILING_FALL = 0.001f
+
+        /** Por passo: o piso sobe ~0,18 por segundo até alcançar o som. */
+        const val FLOOR_RISE = 0.003f
+
+        /** Variação mínima medida: som quase parado não vira barra cheia. */
+        const val MIN_RANGE = 0.12f
+    }
 }
 
 /**

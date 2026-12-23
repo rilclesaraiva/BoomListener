@@ -66,6 +66,7 @@ internal fun CoverVisualizer(
     val shownWave = remember { FloatArray(VISUALIZER_WAVE_POINTS) }
     // Espelhado: histórico da força do som; [0] é o centro (o mais novo).
     val mirror = remember { FloatArray(MIRROR_HALF) }
+    val gain = remember { MirrorGain() }
     var frame by remember { mutableLongStateOf(0L) }
 
     // Só analisa o som enquanto o visualizador está na tela (com o app aberto).
@@ -95,7 +96,7 @@ internal fun CoverVisualizer(
                 lastNanos = now
                 var steps = 0
                 while (pending >= MIRROR_STEP_NS && steps < 4) {
-                    val target = if (fresh) mirrorLevel(bands) else 0f
+                    val target = if (fresh) gain.apply(mirrorMix(bands)) else 0f
                     pushMirror(mirror, smoothVisualizer(mirror[0], target, rise = 0.7f, fall = 0.3f))
                     pending -= MIRROR_STEP_NS
                     steps++
