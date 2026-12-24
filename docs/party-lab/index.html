@@ -36,13 +36,15 @@
   <div id="intro" class="card">
     <h2>Como testar</h2>
     <ol>
-      <li><b>Anfitrião:</b> toque em "Criar sala", escolha uma música do aparelho e toque em "Convidar alguém". Mande o link ao amigo (mensageiro).</li>
-      <li><b>Convidado:</b> abra o link, copie a resposta que aparece e mande de volta.</li>
-      <li><b>Anfitrião:</b> cole a resposta no campo e toque "Conectar", <b>o mais rápido possível</b>: o convidado já começou a tentar e pode desistir cedo. Combinem por mensagem: o convidado avisa "mandei" e fica com a página aberta.</li>
-      <li>Quando conectar (ou falhar), <b>os dois</b> tocam em "Copiar relatório" e me mandam os dois textos. Use o Chrome nos dois aparelhos.</li>
+      <li><b>Anfitrião:</b> toque em "Criar sala" e escolha uma música do aparelho. Aparece um <b>código</b> (XXX-XXX) e um link: mande ao amigo.</li>
+      <li><b>Convidado:</b> abra o link, ou abra esta página e digite o código. <b>Não há nada para colar:</b> os dois se encontram sozinhos.</li>
+      <li>Quando conectar (ou falhar), <b>os dois</b> tocam em "Copiar relatório" e mandam os textos. No anfitrião, rode também o "Teste do canal de dados".</li>
     </ol>
-    <p><small>Teste de verdade: cada um em uma rede diferente (Wi-Fi de casas diferentes, 4G/5G, operadoras diferentes). O link carrega o convite inteiro; nada é enviado a um servidor do projeto. Para descobrir o próprio endereço público, a página consulta servidores STUN públicos do Google e da Cloudflare, que veem seu IP.</small></p>
+    <p><small>Teste de verdade: cada um em uma rede diferente (Wi-Fi de casas diferentes, 4G/5G, operadoras diferentes). Só o aperto de mão passa por brokers MQTT públicos (EMQX, HiveMQ, Mosquitto), cifrado com uma chave tirada do código; a música vai direto de um celular ao outro. Para descobrir o endereço público, a página consulta servidores STUN do Google e da Cloudflare, que veem seu IP.</small></p>
     <div class="row"><button class="pri" id="btnHost">Criar sala (anfitrião)</button></div>
+    <p>Já tem um código?</p>
+    <div class="row"><input id="codeIn" placeholder="XXX-XXX" maxlength="9" autocapitalize="characters" style="font:inherit;padding:10px 14px;border-radius:999px;border:1px solid #4a4350;background:var(--bg);color:var(--txt);width:9em"><button class="pri" id="btnJoin">Entrar na sala</button></div>
+    <p><small id="codeErr" class="bad"></small></p>
   </div>
 
   <section id="host" hidden>
@@ -53,8 +55,15 @@
       <audio id="hostAudio" controls></audio>
       <p><small id="hostAudioInfo"></small></p>
     </div>
+    <div class="card">
+      <h2>Sua sala</h2>
+      <p style="font-size:34px;letter-spacing:4px;color:var(--txt);margin:4px 0" id="roomCode"></p>
+      <textarea readonly id="roomLink" style="min-height:52px"></textarea>
+      <div class="row"><button class="pri" id="btnCopyRoom">Copiar link</button><button id="btnShareRoom">Compartilhar…</button></div>
+      <p><small id="roomNet"></small> · quem entrar aparece abaixo, sem colar nada.</p>
+    </div>
     <div id="slots"></div>
-    <div class="row"><button class="pri" id="btnInvite">Convidar alguém</button></div>
+    <div class="row"><button id="btnInvite">Convite manual (reserva, sem ponto de encontro)</button></div>
   </section>
 
   <section id="guest" hidden>
@@ -81,6 +90,7 @@
   </section>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 'use strict';
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -148,12 +158,61 @@ function candidateSummary(sdp) {
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 
 /* ---------- uma ligação (anfitrião→convidado ou o lado do convidado) ---------- */
+
+/* ---------- ponto de encontro automático: código da sala + brokers MQTT públicos ----------
+   Só o aperto de mão passa por lá, cifrado com uma chave tirada do código; a música nunca. */
+const BROKERS = (new URLSearchParams(location.search).get('broker') || 'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt,wss://test.mosquitto.org:8081').split(',');
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function newRoomCode() { const b = crypto.getRandomValues(new Uint8Array(6)); return [...b].map(x => CODE_ALPHABET[x & 31]).join(''); }
+function normCode(t) {
+  const c = String(t).toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return c.length === 6 && [...c].every(ch => CODE_ALPHABET.includes(ch)) ? c : null;
+}
+const showCode = c => c.slice(0, 3) + '-' + c.slice(3);
+const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+class Rendezvous {
+  constructor(code, role) { this.code = code; this.role = role; this.seen = new Set(); this.up = new Set(); this.handlers = []; this.clients = []; }
+  async open() {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(this.code), 'PBKDF2', false, ['deriveKey']);
+    this.key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('boomlistener-party-v1'), iterations: 100000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    this.topic = 'boomlistener/party/v1/' + hex(await crypto.subtle.digest('SHA-256', enc.encode('room:' + this.code))).slice(0, 32);
+    for (const url of BROKERS) {
+      const c = mqtt.connect(url, { clean: true, connectTimeout: 8000, reconnectPeriod: 4000, clientId: 'bl-' + Math.random().toString(16).slice(2, 10) });
+      c.on('connect', () => { this.up.add(url); c.subscribe(this.topic, { qos: 0 }); this.changed && this.changed(); });
+      c.on('close', () => { this.up.delete(url); this.changed && this.changed(); });
+      c.on('error', () => {});
+      c.on('message', (_t, payload) => this.receive(payload));
+      this.clients.push(c);
+    }
+  }
+  on(fn) { this.handlers.push(fn); }
+  async receive(payload) {
+    try {
+      const raw = Uint8Array.from(atob(new TextDecoder().decode(payload).replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
+      const msg = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, this.key, raw.slice(12))));
+      if (msg.from === this.role || this.seen.has(msg.i)) return; // eco de mim mesmo ou cópia vinda de outro broker
+      this.seen.add(msg.i);
+      this.handlers.forEach(fn => fn(msg));
+    } catch (e) { /* não é desta sala ou está corrompido */ }
+  }
+  async send(msg) {
+    msg.from = this.role; msg.i = Math.random().toString(36).slice(2);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, new TextEncoder().encode(JSON.stringify(msg))));
+    const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+    const text = btoa(String.fromCharCode(...all)).replace(/\+/g, '-').replace(/\//g, '_');
+    this.clients.forEach(c => { if (c.connected) c.publish(this.topic, text, { qos: 0 }); });
+  }
+  close() { this.clients.forEach(c => c.end(true)); }
+}
+
 class Link {
   constructor(label, pc) {
     this.label = label; this.pc = pc;
     this.t0 = null; this.connectedAt = null; this.failed = false;
     this.rtts = []; this.path = null; this.localSum = null;
-    this.audio = { kbps: null, lost: 0, jitter: null }; this.lastBytes = null; this.lastAt = null;
+    this.audio = { kbps: null, lost: 0, jitter: null, active: [] }; this.lastBytes = null; this.lastAt = null;
     this.onUpdate = () => {};
     this.chan = {}; // resultados do teste de canal, por modo
     this.born = Date.now(); this.hist = []; this.remoteSum = null; // linha do tempo dos estados, para achar onde a conexão trava
@@ -267,9 +326,12 @@ class Link {
       rep.forEach(r => {
         if (r.type === 'inbound-rtp' && r.kind === 'audio') {
           const now = Date.now();
-          if (this.lastBytes != null) this.audio.kbps = Math.round((r.bytesReceived - this.lastBytes) * 8 / (now - this.lastAt));
+          const k = this.lastBytes != null && now > this.lastAt ? Math.round((r.bytesReceived - this.lastBytes) * 8 / (now - this.lastAt)) : null;
           this.lastBytes = r.bytesReceived; this.lastAt = now;
-          this.audio.lost = r.packetsLost; this.audio.jitter = r.jitter != null ? Math.round(r.jitter * 1000) : null;
+          if (k != null && k >= 8) { // só conta quando há música chegando: depois do fim, o log não se suja
+            this.audio.kbps = k; this.audio.active.push(k); if (this.audio.active.length > 600) this.audio.active.shift();
+            this.audio.lost = r.packetsLost; this.audio.jitter = r.jitter != null ? Math.round(r.jitter * 1000) : null;
+          }
         }
       });
     } catch (e) { /* ignora */ }
@@ -291,7 +353,8 @@ class Link {
       L.push(`Resultado: CONECTOU${direct ? ' (direto)' : ' (via relay)'}${this.echo ? '' : ' em ' + ((this.connectedAt - this.t0) / 1000).toFixed(1) + ' s'}`);
       L.push(`Caminho: ${this.pathText() || '?'} · IPv6: ${this.path && this.path.v6 ? 'sim' : 'não'} · rede deste lado: ${(this.path && this.path.net) || '?'} (${net})`);
       if (this.rtts.length) L.push(`Latência: mediana ${median(this.rtts)} ms (mín ${Math.min(...this.rtts)}, máx ${Math.max(...this.rtts)}, ${this.rtts.length} medidas)`);
-      if (this.audio.kbps != null) L.push(`Áudio recebido: ~${this.audio.kbps} kbps · pacotes perdidos ${this.audio.lost} · jitter ${this.audio.jitter} ms`);
+      if (this.audio.active.length) L.push(`Áudio recebido (só enquanto tocou): média ~${Math.round(this.audio.active.reduce((a, b) => a + b, 0) / this.audio.active.length)} kbps em ${this.audio.active.length} s · pacotes perdidos ${this.audio.lost} · jitter ${this.audio.jitter} ms`);
+      if (this.how) L.push(`Convite: ${this.how}`);
     } else {
       if (this.echo) L.push('Resultado: NÃO CONECTOU deste lado (só vale como falha se o anfitrião já tinha colado a resposta; veja o relatório dele)');
       else L.push(`Resultado: FALHOU${this.failed ? ' (sem conexão em ' + CONNECT_TIMEOUT_MS / 1000 + ' s)' : ' (ainda não conectou)'}`);
@@ -317,8 +380,18 @@ async function shareText(text) { if (navigator.share) { try { await navigator.sh
 let hostTrack = null, hostStream = null, slotN = 0;
 const hostLinks = [];
 
-$('btnHost').onclick = () => { $('intro').hidden = true; $('host').hidden = false; newInvite(); };
-$('btnInvite').onclick = () => newInvite();
+let room = null; const guestsSeen = new Set();
+$('btnHost').onclick = async () => {
+  $('intro').hidden = true; $('host').hidden = false;
+  const code = newRoomCode(); room = new Rendezvous(code, 'host');
+  const url = location.origin + location.pathname + '#r=' + code;
+  $('roomCode').textContent = showCode(code); $('roomLink').value = url;
+  $('btnCopyRoom').onclick = e => copyText(url, e.target); $('btnShareRoom').onclick = () => shareText('Entre na minha sala: ' + url + '\nCódigo: ' + showCode(code));
+  room.changed = () => { $('roomNet').textContent = room.up.size ? 'Ponto de encontro: ' + room.up.size + ' de ' + BROKERS.length + ' conectados' : 'Conectando ao ponto de encontro…'; };
+  room.on(m => { if (m.t === 'join' && !guestsSeen.has(m.g) && guestsSeen.size < 5) { guestsSeen.add(m.g); newInvite(m.g); } });
+  await room.open(); room.changed();
+};
+$('btnInvite').onclick = () => newInvite(null);
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const a = $('hostAudio'); a.src = URL.createObjectURL(f);
@@ -338,10 +411,11 @@ async function adoptTrack() {
   for (const l of hostLinks) if (l.sender) await l.sender.replaceTrack(hostTrack).catch(() => {});
 }
 
-async function newInvite() {
+async function newInvite(auto) {
   const n = ++slotN, label = 'convidado ' + n;
   const pc = new RTCPeerConnection({ iceServers: ICE });
   const link = new Link(label, pc); hostLinks.push(link);
+  link.how = auto ? 'automático (código da sala)' : 'manual (link e resposta coladas)';
   link.attachChannel(pc.createDataChannel('lab'), false);
   const tr = pc.addTransceiver('audio', { direction: 'sendonly' });
   link.sender = tr.sender;
@@ -394,7 +468,18 @@ async function newInvite() {
   await pc.setLocalDescription(offer);
   await gathered(pc);
   link.localSum = candidateSummary(pc.localDescription.sdp);
-  const code = await pack({ sdp: pc.localDescription.sdp });
+  const sdp = pc.localDescription.sdp;
+  if (auto) {
+    q('[data-st]').textContent = 'oferta enviada, aguardando o convidado';
+    const sendOffer = () => { if (!link.connectedAt && pc.signalingState === 'have-local-offer') room.send({ t: 'offer', g: auto, sdp }); };
+    sendOffer(); link.offerTimer = setInterval(() => { if (link.connectedAt || link.failed) clearInterval(link.offerTimer); else sendOffer(); }, 3000);
+    room.on(async m => {
+      if (m.t !== 'answer' || m.g !== auto || pc.signalingState !== 'have-local-offer') return;
+      try { link.remoteSum = candidateSummary(m.sdp); await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); link.startClock(); render(); } catch (e) { /* ignora */ }
+    });
+    return;
+  }
+  const code = await pack({ sdp });
   const url = location.origin + location.pathname + '#o=' + code;
   q('[data-link]').value = url; q('[data-step1]').hidden = false;
   q('[data-st]').textContent = 'aguardando resposta';
@@ -412,10 +497,12 @@ async function newInvite() {
 }
 
 /* ---------- convidado ---------- */
-async function startGuest(hash) {
+async function startGuest(src) {
   $('intro').hidden = true; $('guest').hidden = false;
+  const auto = typeof src === 'object';
   const pc = new RTCPeerConnection({ iceServers: ICE });
   const link = new Link('convidado', pc);
+  link.how = auto ? 'automático (código da sala)' : 'manual (link e resposta coladas)';
   pc.ondatachannel = e => { if (e.channel.label.startsWith('stream-')) link.attachStream(e.channel); else link.attachChannel(e.channel, true); };
   pc.ontrack = e => {
     $('guestAudio').srcObject = e.streams[0] || new MediaStream([e.track]);
@@ -425,29 +512,50 @@ async function startGuest(hash) {
     const st = link.status();
     $('guestStatus').innerHTML = `Estado: <span class="${st.cls}">${st.text}</span>`;
     if (link.t0) { $('guestReportCard').hidden = false; $('guestReport').textContent = link.report('convidado'); }
-    if (link.connectedAt) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '?'} kbps · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
+    if (link.connectedAt) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '–'} kbps (último com música) · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
   };
   $('btnListen').onclick = () => $('guestAudio').play().catch(() => {});
   $('btnCopyGuestReport').onclick = e => copyText(link.report('convidado'), e.target);
   try {
-    const off = await unpack(hash);
-    link.remoteSum = candidateSummary(off.sdp);
-    await pc.setRemoteDescription({ type: 'offer', sdp: off.sdp });
+    let offSdp;
+    if (auto) {
+      const me = Math.random().toString(36).slice(2, 10), rv = new Rendezvous(src.code, 'guest');
+      rv.changed = () => { $('guestStatus').textContent = rv.up.size ? 'Procurando a sala ' + showCode(src.code) + '… (' + rv.up.size + ' broker(s) conectados)' : 'Conectando ao ponto de encontro…'; };
+      await rv.open();
+      offSdp = await new Promise((res, rej) => {
+        const join = () => rv.send({ t: 'join', g: me });
+        rv.on(m => { if (m.t === 'offer' && m.g === me) { clearInterval(iv); clearTimeout(to); res(m.sdp); } });
+        const iv = setInterval(join, 3000); setTimeout(join, 1500);
+        const to = setTimeout(() => { clearInterval(iv); rej(new Error('sala não encontrada')); }, 60000);
+      });
+      link.rv = rv; link.me = me;
+    } else offSdp = (await unpack(src)).sdp;
+    link.remoteSum = candidateSummary(offSdp);
+    await pc.setRemoteDescription({ type: 'offer', sdp: offSdp });
     const ans = await pc.createAnswer();
     ans.sdp = tuneOpus(ans.sdp);
     await pc.setLocalDescription(ans);
     await gathered(pc);
     link.localSum = candidateSummary(pc.localDescription.sdp);
-    const code = await pack({ sdp: pc.localDescription.sdp });
-    $('guestAnswer').value = code; $('guestAnswerBox').hidden = false;
-    $('guestStatus').textContent = 'Resposta pronta. Mande ao anfitrião e fique com esta página aberta.';
-    $('btnCopyAnswer').onclick = e => copyText(code, e.target);
-    $('btnShareAnswer').onclick = () => shareText(code);
+    if (auto) {
+      const sendAns = () => link.rv.send({ t: 'answer', g: link.me, sdp: pc.localDescription.sdp });
+      sendAns(); const iv = setInterval(() => { if (link.connectedAt || link.failed) { clearInterval(iv); link.rv.close(); } else sendAns(); }, 3000);
+      $('guestStatus').textContent = 'Sala encontrada. Conectando ao anfitrião…';
+    } else {
+      const code = await pack({ sdp: pc.localDescription.sdp });
+      $('guestAnswer').value = code; $('guestAnswerBox').hidden = false;
+      $('guestStatus').textContent = 'Resposta pronta. Mande ao anfitrião e fique com esta página aberta.';
+      $('btnCopyAnswer').onclick = e => copyText(code, e.target);
+      $('btnShareAnswer').onclick = () => shareText(code);
+    }
     link.onUpdate();
-  } catch (e) { $('guestStatus').innerHTML = '<span class="bad">Convite inválido ou incompleto.</span> Peça um novo link ao anfitrião.'; }
+  } catch (e) { $('guestStatus').innerHTML = auto ? '<span class="bad">Não achei a sala (' + e.message + ').</span> Confira o código e se o anfitrião está com a página aberta.' : '<span class="bad">Convite inválido ou incompleto.</span> Peça um novo link ao anfitrião.'; }
 }
 
-if (/[#&]o=/.test(location.hash)) startGuest(location.hash);
+$('btnJoin').onclick = () => { const c = normCode($('codeIn').value); if (!c) { $('codeErr').textContent = 'Código inválido: são 6 letras ou números.'; return; } startGuest({ code: c }); };
+const rm = location.hash.match(/[#&]r=([0-9A-Za-z-]+)/);
+if (rm && normCode(rm[1])) startGuest({ code: normCode(rm[1]) });
+else if (/[#&]o=/.test(location.hash)) startGuest(location.hash);
 </script>
 </body>
 </html>
