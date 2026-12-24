@@ -156,6 +156,9 @@ class Link {
     this.audio = { kbps: null, lost: 0, jitter: null }; this.lastBytes = null; this.lastAt = null;
     this.onUpdate = () => {};
     this.chan = {}; // resultados do teste de canal, por modo
+    this.born = Date.now(); this.hist = []; this.remoteSum = null; // linha do tempo dos estados, para achar onde a conexão trava
+    const note = () => { const t = ((Date.now() - this.born) / 1000).toFixed(1); this.hist.push(`${t}s sinal=${pc.signalingState} ice=${pc.iceConnectionState} conexão=${pc.connectionState} coleta=${pc.iceGatheringState}`); if (this.hist.length > 40) this.hist.shift(); };
+    ['signalingstatechange', 'iceconnectionstatechange', 'connectionstatechange', 'icegatheringstatechange'].forEach(ev => pc.addEventListener(ev, note));
     pc.addEventListener('connectionstatechange', () => this.state());
     pc.addEventListener('iceconnectionstatechange', () => this.state());
   }
@@ -295,7 +298,9 @@ class Link {
       if (this.localSum) L.push(`Candidatos locais: host ${this.localSum.host}, srflx ${this.localSum.srflx}, relay ${this.localSum.relay}, IPv6 ${this.localSum.v6 ? 'sim' : 'não'}${this.localSum.srflx === 0 ? ' (sem srflx: STUN bloqueado ou sem rede)' : ''}`);
       L.push(`Estado: conexão ${this.pc.connectionState}, ICE ${this.pc.iceConnectionState}`);
     }
+    if (this.remoteSum) L.push(`Candidatos do outro lado: host ${this.remoteSum.host}, srflx ${this.remoteSum.srflx}, relay ${this.remoteSum.relay}, IPv6 ${this.remoteSum.v6 ? 'sim' : 'não'}`);
     L.push(...this.chanLines());
+    if (this.hist.length) L.push('Linha do tempo:', ...this.hist.slice(-14).map(x => '  ' + x));
     L.push(`Aparelho: ${ua}`);
     return L.join('\n');
   }
@@ -398,6 +403,8 @@ async function newInvite() {
   q('[data-go]').onclick = async () => {
     try {
       const ans = await unpack(q('[data-ans]').value);
+      if (pc.signalingState !== 'have-local-offer') { q('[data-st]').textContent = 'esta resposta já foi usada: recarregue e crie outro convite'; q('[data-st]').className = 'tag bad'; return; }
+      link.remoteSum = candidateSummary(ans.sdp);
       await pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
       link.startClock(); render();
     } catch (e) { q('[data-st]').textContent = 'resposta inválida'; q('[data-st]').className = 'tag bad'; }
@@ -424,6 +431,7 @@ async function startGuest(hash) {
   $('btnCopyGuestReport').onclick = e => copyText(link.report('convidado'), e.target);
   try {
     const off = await unpack(hash);
+    link.remoteSum = candidateSummary(off.sdp);
     await pc.setRemoteDescription({ type: 'offer', sdp: off.sdp });
     const ans = await pc.createAnswer();
     ans.sdp = tuneOpus(ans.sdp);
