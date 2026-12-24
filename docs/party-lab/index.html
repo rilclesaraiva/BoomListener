@@ -60,7 +60,7 @@
       <p style="font-size:34px;letter-spacing:4px;color:var(--txt);margin:4px 0" id="roomCode"></p>
       <textarea readonly id="roomLink" style="min-height:52px"></textarea>
       <div class="row"><button class="pri" id="btnCopyRoom">Copiar link</button><button id="btnShareRoom">Compartilhar…</button></div>
-      <p><small id="roomNet"></small> · quem entrar aparece abaixo, sem colar nada.</p>
+      <p><small id="roomNet"></small><br><small>Quem entrar aparece abaixo, sem colar nada.</small></p>
     </div>
     <div id="slots"></div>
     <div class="row"><button id="btnInvite">Convite manual (reserva, sem ponto de encontro)</button></div>
@@ -387,7 +387,7 @@ $('btnHost').onclick = async () => {
   const url = location.origin + location.pathname + '#r=' + code;
   $('roomCode').textContent = showCode(code); $('roomLink').value = url;
   $('btnCopyRoom').onclick = e => copyText(url, e.target); $('btnShareRoom').onclick = () => shareText('Entre na minha sala: ' + url + '\nCódigo: ' + showCode(code));
-  room.changed = () => { $('roomNet').textContent = room.up.size ? 'Ponto de encontro: ' + room.up.size + ' de ' + BROKERS.length + ' conectados' : 'Conectando ao ponto de encontro…'; };
+  room.changed = () => { $('roomNet').textContent = room.up.size ? 'Ponto de encontro pronto (' + room.up.size + ' de ' + BROKERS.length + ' servidores)' + (guestsSeen.size ? '' : ' · aguardando convidados…') : 'Conectando ao ponto de encontro…'; };
   room.on(m => { if (m.t === 'join' && !guestsSeen.has(m.g) && guestsSeen.size < 5) { guestsSeen.add(m.g); newInvite(m.g); } });
   await room.open(); room.changed();
 };
