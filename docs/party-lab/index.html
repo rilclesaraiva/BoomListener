@@ -255,7 +255,7 @@ class Link {
       if (seq === 0xFFFFFFFF) { total = v.getUint32(4); finish(); return; }
       if (t0 === null) t0 = now;
       arr.push([seq, now]); bytes += e.data.byteLength;
-      if (arr.length % 20 === 0) { const t = Math.floor((now - t0) / 1000); this.progress = { host: false, text: `recebendo ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${arr.length} quadros (${Math.round(bytes / 1024)} KB)`, pct: null }; this.onUpdate(); }
+      if (arr.length % 20 === 0) { const t = Math.floor((now - t0) / 1000); this.progress = { host: false, text: `recebendo ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${arr.length} quadros (${Math.round(bytes / 1024)} KB)`, pct: null }; this.onProgress && this.onProgress(); }
     };
     const finish = () => {
       arr.sort((a, b) => a[1] - b[1]);
@@ -298,7 +298,7 @@ class Link {
         maxBuf = Math.max(maxBuf, dc.bufferedAmount);
         if (blocked) blockedMs += now - lastTick; lastTick = now;
         this.progress = { host: true, text: `${fmt(now - start)} / ${fmt(seconds * 1000)} · enviados ${sent}/${totalFrames} · fila ${Math.round(dc.bufferedAmount / 1024)} KB`, pct: Math.min(100, (now - start) / (seconds * 10)) };
-        this.onUpdate();
+        if (now - (this.lastUi || 0) > 250) { this.lastUi = now; this.onProgress && this.onProgress(); }
         if (sent >= totalFrames) { clearInterval(iv); done(); }
       }, 10);
     });
@@ -459,9 +459,10 @@ async function newInvite(auto) {
     const live = q('[data-live]');
     if (link.t0) { live.hidden = false; live.textContent = link.report('anfitrião'); q('[data-rep]').hidden = false; }
     q('[data-chan]').hidden = !link.connectedAt;
-    if (link.progress && link.progress.host) { q('[data-cbar]').hidden = false; q('[data-cbar]').value = link.progress.pct; q('[data-cstatus]').textContent = 'Rodando: ' + link.progress.text; }
+
   };
   link.onUpdate = render;
+  link.onProgress = () => { const g = link.progress; if (g && g.host) { q('[data-cbar]').hidden = false; q('[data-cbar]').value = g.pct; q('[data-cstatus]').textContent = 'Rodando: ' + g.text; } };
   q('[data-copyrep]').onclick = e => copyText(link.report('anfitrião'), e.target);
   q('[data-crun]').onclick = async e => {
     const btn = e.target, st = q('[data-cstatus]'); btn.disabled = true;
@@ -522,9 +523,9 @@ async function startGuest(src) {
     const st = link.status();
     $('guestStatus').innerHTML = `Estado: <span class="${st.cls}">${st.text}</span>`;
     if (link.t0) { $('guestReportCard').hidden = false; $('guestReport').textContent = link.report('convidado'); }
-    if (link.connectedAt && link.progress) { $('guestLive').textContent = 'Teste do canal: ' + link.progress.text; }
-    else if (link.connectedAt) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '–'} kbps (último com música) · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
+    if (link.connectedAt && !link.progress) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '–'} kbps (último com música) · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
   };
+  link.onProgress = () => { if (link.progress) $('guestLive').textContent = 'Teste do canal: ' + link.progress.text; };
   $('btnListen').onclick = () => $('guestAudio').play().catch(() => {});
   $('btnCopyGuestReport').onclick = e => copyText(link.report('convidado'), e.target);
   try {
