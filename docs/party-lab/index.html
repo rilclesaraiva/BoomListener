@@ -38,8 +38,8 @@
     <ol>
       <li><b>Anfitrião:</b> toque em "Criar sala", escolha uma música do aparelho e toque em "Convidar alguém". Mande o link ao amigo (mensageiro).</li>
       <li><b>Convidado:</b> abra o link, copie a resposta que aparece e mande de volta.</li>
-      <li><b>Anfitrião:</b> cole a resposta no campo e toque "Conectar".</li>
-      <li>Quando conectar, os dois tocam em "Copiar relatório" e me mandam o texto.</li>
+      <li><b>Anfitrião:</b> cole a resposta no campo e toque "Conectar", <b>o mais rápido possível</b>: o convidado já começou a tentar e pode desistir cedo. Combinem por mensagem: o convidado avisa "mandei" e fica com a página aberta.</li>
+      <li>Quando conectar (ou falhar), <b>os dois</b> tocam em "Copiar relatório" e me mandam os dois textos. Use o Chrome nos dois aparelhos.</li>
     </ol>
     <p><small>Teste de verdade: cada um em uma rede diferente (Wi-Fi de casas diferentes, 4G/5G, operadoras diferentes). O link carrega o convite inteiro; nada é enviado a um servidor do projeto. Para descobrir o próprio endereço público, a página consulta servidores STUN públicos do Google e da Cloudflare, que veem seu IP.</small></p>
     <div class="row"><button class="pri" id="btnHost">Criar sala (anfitrião)</button></div>
@@ -222,7 +222,8 @@ class Link {
       if (this.rtts.length) L.push(`Latência: mediana ${median(this.rtts)} ms (mín ${Math.min(...this.rtts)}, máx ${Math.max(...this.rtts)}, ${this.rtts.length} medidas)`);
       if (this.audio.kbps != null) L.push(`Áudio recebido: ~${this.audio.kbps} kbps · pacotes perdidos ${this.audio.lost} · jitter ${this.audio.jitter} ms`);
     } else {
-      L.push(`Resultado: FALHOU${this.failed ? ' (sem conexão em ' + CONNECT_TIMEOUT_MS / 1000 + ' s)' : ' (ainda não conectou)'}`);
+      if (this.echo) L.push('Resultado: NÃO CONECTOU deste lado (só vale como falha se o anfitrião já tinha colado a resposta; veja o relatório dele)');
+      else L.push(`Resultado: FALHOU${this.failed ? ' (sem conexão em ' + CONNECT_TIMEOUT_MS / 1000 + ' s)' : ' (ainda não conectou)'}`);
       if (this.localSum) L.push(`Candidatos locais: host ${this.localSum.host}, srflx ${this.localSum.srflx}, relay ${this.localSum.relay}, IPv6 ${this.localSum.v6 ? 'sim' : 'não'}${this.localSum.srflx === 0 ? ' (sem srflx: STUN bloqueado ou sem rede)' : ''}`);
       L.push(`Estado: conexão ${this.pc.connectionState}, ICE ${this.pc.iceConnectionState}`);
     }
