@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<title>Laboratório da party — BoomListener</title>
+<style>
+  :root { --bg:#161318; --surf:#1f1b21; --surf2:#2a252c; --pri:#d3bcc3; --onpri:#3b2a31; --txt:#eadfe3; --mut:#b3a6ac; --ok:#9fd4b5; --bad:#e69a8a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.45 system-ui, Roboto, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  p, li { color: var(--mut); }
+  .card { background: var(--surf); border-radius: 20px; padding: 16px; margin: 14px 0; }
+  button { font: inherit; border: 0; border-radius: 999px; padding: 11px 18px; background: var(--surf2); color: var(--txt); cursor: pointer; }
+  button.pri { background: var(--pri); color: var(--onpri); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  textarea { width: 100%; min-height: 76px; border-radius: 14px; border: 1px solid #4a4350; background: var(--bg); color: var(--txt); padding: 10px; font: 13px/1.3 ui-monospace, Menlo, monospace; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .tag { display:inline-block; padding: 2px 10px; border-radius: 999px; background: var(--surf2); color: var(--txt); font-size: 13px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); border-radius: 12px; padding: 10px; font: 13px/1.35 ui-monospace, Menlo, monospace; color: var(--txt); margin: 8px 0 0; }
+  small { color: var(--mut); }
+  audio { width: 100%; margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Laboratório da party</h1>
+  <p>Teste de conexão direta entre celulares, sem servidor nosso, para a futura party do BoomListener. Experimento: não faz parte do app e não guarda nada.</p>
+
+  <div id="intro" class="card">
+    <h2>Como testar</h2>
+    <ol>
+      <li><b>Anfitrião:</b> toque em "Criar sala", escolha uma música do aparelho e toque em "Convidar alguém". Mande o link ao amigo (mensageiro).</li>
+      <li><b>Convidado:</b> abra o link, copie a resposta que aparece e mande de volta.</li>
+      <li><b>Anfitrião:</b> cole a resposta no campo e toque "Conectar".</li>
+      <li>Quando conectar, os dois tocam em "Copiar relatório" e me mandam o texto.</li>
+    </ol>
+    <p><small>Teste de verdade: cada um em uma rede diferente (Wi-Fi de casas diferentes, 4G/5G, operadoras diferentes). O link carrega o convite inteiro; nada é enviado a um servidor do projeto. Para descobrir o próprio endereço público, a página consulta servidores STUN públicos do Google e da Cloudflare, que veem seu IP.</small></p>
+    <div class="row"><button class="pri" id="btnHost">Criar sala (anfitrião)</button></div>
+  </div>
+
+  <section id="host" hidden>
+    <div class="card">
+      <h2>Sua música</h2>
+      <p>Escolha um arquivo de áudio do aparelho. Ele toca aqui e é transmitido ao vivo para quem conectar, sem enviar o arquivo.</p>
+      <input type="file" id="file" accept="audio/*">
+      <audio id="hostAudio" controls></audio>
+      <p><small id="hostAudioInfo"></small></p>
+    </div>
+    <div id="slots"></div>
+    <div class="row"><button class="pri" id="btnInvite">Convidar alguém</button></div>
+  </section>
+
+  <section id="guest" hidden>
+    <div class="card">
+      <h2>Você foi convidado</h2>
+      <p id="guestStatus">Preparando a resposta…</p>
+      <div id="guestAnswerBox" hidden>
+        <p>Copie esta resposta e mande ao anfitrião:</p>
+        <textarea id="guestAnswer" readonly></textarea>
+        <div class="row"><button class="pri" id="btnCopyAnswer">Copiar resposta</button><button id="btnShareAnswer">Compartilhar…</button></div>
+      </div>
+    </div>
+    <div class="card" id="guestPlay" hidden>
+      <h2>Ouvindo o anfitrião</h2>
+      <audio id="guestAudio" controls playsinline></audio>
+      <div class="row"><button class="pri" id="btnListen">Ouvir</button></div>
+      <pre id="guestLive"></pre>
+    </div>
+    <div class="card" id="guestReportCard" hidden>
+      <h2>Relatório</h2>
+      <pre id="guestReport"></pre>
+      <div class="row"><button class="pri" id="btnCopyGuestReport">Copiar relatório</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const CONNECT_TIMEOUT_MS = 25000;
+const $ = id => document.getElementById(id);
+
+/* ---------- convite compacto: JSON → deflate → base64url ---------- */
+function b64uEnc(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uDec(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const s = atob(str), out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+async function pipe(bytes, stream) {
+  const w = stream.writable.getWriter(); w.write(bytes); w.close();
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+async function pack(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  if ('CompressionStream' in window) return 'z' + b64uEnc(await pipe(bytes, new CompressionStream('deflate-raw')));
+  return 'r' + b64uEnc(bytes);
+}
+async function unpack(text) {
+  const m = String(text).match(/[#&]o=([A-Za-z0-9_-]+)/);
+  const s = (m ? m[1] : String(text)).trim().replace(/\s+/g, '');
+  const raw = b64uDec(s.slice(1));
+  const bytes = s[0] === 'z' ? await pipe(raw, new DecompressionStream('deflate-raw')) : raw;
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/* ---------- utilidades de conexão ---------- */
+// Música, não voz: Opus estéreo, ~128 kbps.
+function tuneOpus(sdp) {
+  const m = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/);
+  if (!m) return sdp;
+  const pt = m[1], extra = 'stereo=1;sprop-stereo=1;maxaveragebitrate=128000;useinbandfec=1;maxplaybackrate=48000';
+  const re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
+  return re.test(sdp) ? sdp.replace(re, (all, p) => 'a=fmtp:' + pt + ' ' + p.replace(/;?(stereo|sprop-stereo|maxaveragebitrate|maxplaybackrate)=[^;]*/g, '') + ';' + extra) : sdp;
+}
+function gathered(pc, ms = 6000) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(done, ms);
+    function done() { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', chk); res(); }
+    function chk() { if (pc.iceGatheringState === 'complete') done(); }
+    pc.addEventListener('icegatheringstatechange', chk);
+  });
+}
+function candidateSummary(sdp) {
+  const c = { host: 0, srflx: 0, relay: 0, v6: false };
+  (sdp.match(/a=candidate:[^\r\n]*/g) || []).forEach(l => {
+    const t = (l.match(/ typ (\w+)/) || [])[1];
+    if (t in c) c[t]++;
+    const addr = l.split(' ')[4] || '';
+    if (addr.includes(':')) c.v6 = true;
+  });
+  return c;
+}
+const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+
+/* ---------- uma ligação (anfitrião→convidado ou o lado do convidado) ---------- */
+class Link {
+  constructor(label, pc) {
+    this.label = label; this.pc = pc;
+    this.t0 = null; this.connectedAt = null; this.failed = false;
+    this.rtts = []; this.path = null; this.localSum = null;
+    this.audio = { kbps: null, lost: 0, jitter: null }; this.lastBytes = null; this.lastAt = null;
+    this.onUpdate = () => {};
+    pc.addEventListener('connectionstatechange', () => this.state());
+    pc.addEventListener('iceconnectionstatechange', () => this.state());
+  }
+  startClock() {
+    if (this.t0) return; this.t0 = Date.now();
+    this.timer = setTimeout(() => { if (!this.connectedAt) { this.failed = true; this.onUpdate(); } }, CONNECT_TIMEOUT_MS);
+  }
+  state() {
+    const s = this.pc.connectionState, i = this.pc.iceConnectionState;
+    if (i === 'checking') this.startClock(); // o relógio começa nas verificações, não na espera do convite
+    if (!this.connectedAt && (s === 'connected' || i === 'connected' || i === 'completed')) {
+      this.connectedAt = Date.now(); clearTimeout(this.timer); this.failed = false;
+      this.poll = setInterval(() => this.stats(), 1000);
+    }
+    if (s === 'failed' || i === 'failed') { if (!this.connectedAt) this.failed = true; }
+    this.onUpdate();
+  }
+  attachChannel(dc, echo) {
+    this.dc = dc; this.echo = echo;
+    dc.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.k === 'ping' && echo) dc.send(JSON.stringify({ k: 'pong', t: m.t }));
+      if (m.k === 'pong') { this.rtts.push(Date.now() - m.t); if (this.rtts.length > 120) this.rtts.shift(); }
+    };
+    if (!echo) dc.onopen = () => { this.pinger = setInterval(() => { if (dc.readyState === 'open') dc.send(JSON.stringify({ k: 'ping', t: Date.now() })); }, 1000); };
+  }
+  async stats() {
+    try {
+      const rep = await this.pc.getStats(), by = {};
+      rep.forEach(r => by[r.id] = r);
+      let pair = null;
+      rep.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = by[r.selectedCandidatePairId]; });
+      if (!pair) rep.forEach(r => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+      if (pair) {
+        const l = by[pair.localCandidateId] || {}, r = by[pair.remoteCandidateId] || {};
+        if (this.echo && pair.currentRoundTripTime != null) { this.rtts.push(Math.round(pair.currentRoundTripTime * 1000)); if (this.rtts.length > 120) this.rtts.shift(); }
+        this.path = { l: l.candidateType, r: r.candidateType, proto: l.protocol, net: l.networkType, v6: String(l.address || l.ip || '').includes(':') };
+      }
+      rep.forEach(r => {
+        if (r.type === 'inbound-rtp' && r.kind === 'audio') {
+          const now = Date.now();
+          if (this.lastBytes != null) this.audio.kbps = Math.round((r.bytesReceived - this.lastBytes) * 8 / (now - this.lastAt));
+          this.lastBytes = r.bytesReceived; this.lastAt = now;
+          this.audio.lost = r.packetsLost; this.audio.jitter = r.jitter != null ? Math.round(r.jitter * 1000) : null;
+        }
+      });
+    } catch (e) { /* ignora */ }
+    this.onUpdate();
+  }
+  status() {
+    if (this.connectedAt) return { cls: 'ok', text: 'conectado' + (this.path ? ' · ' + this.pathText() : '') };
+    if (this.failed) return { cls: 'bad', text: 'falhou (sem conexão direta)' };
+    if (this.t0) return { cls: '', text: 'conectando…' };
+    return { cls: '', text: 'aguardando' };
+  }
+  pathText() { return this.path ? `${this.path.l}↔${this.path.r} (${this.path.proto})` : ''; }
+  report(role) {
+    const ua = navigator.userAgent.replace(/\s+/g, ' ').slice(0, 90);
+    const net = (navigator.connection && navigator.connection.effectiveType) || '?';
+    const L = [`BoomListener party-lab · ${role} · ${this.label}`];
+    if (this.connectedAt) {
+      const direct = this.path && this.path.l !== 'relay' && this.path.r !== 'relay';
+      L.push(`Resultado: CONECTOU${direct ? ' (direto)' : ' (via relay)'}${this.echo ? '' : ' em ' + ((this.connectedAt - this.t0) / 1000).toFixed(1) + ' s'}`);
+      L.push(`Caminho: ${this.pathText() || '?'} · IPv6: ${this.path && this.path.v6 ? 'sim' : 'não'} · rede deste lado: ${(this.path && this.path.net) || '?'} (${net})`);
+      if (this.rtts.length) L.push(`Latência: mediana ${median(this.rtts)} ms (mín ${Math.min(...this.rtts)}, máx ${Math.max(...this.rtts)}, ${this.rtts.length} medidas)`);
+      if (this.audio.kbps != null) L.push(`Áudio recebido: ~${this.audio.kbps} kbps · pacotes perdidos ${this.audio.lost} · jitter ${this.audio.jitter} ms`);
+    } else {
+      L.push(`Resultado: FALHOU${this.failed ? ' (sem conexão em ' + CONNECT_TIMEOUT_MS / 1000 + ' s)' : ' (ainda não conectou)'}`);
+      if (this.localSum) L.push(`Candidatos locais: host ${this.localSum.host}, srflx ${this.localSum.srflx}, relay ${this.localSum.relay}, IPv6 ${this.localSum.v6 ? 'sim' : 'não'}${this.localSum.srflx === 0 ? ' (sem srflx: STUN bloqueado ou sem rede)' : ''}`);
+      L.push(`Estado: conexão ${this.pc.connectionState}, ICE ${this.pc.iceConnectionState}`);
+    }
+    L.push(`Aparelho: ${ua}`);
+    return L.join('\n');
+  }
+}
+
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  if (btn) { const old = btn.textContent; btn.textContent = 'Copiado'; setTimeout(() => btn.textContent = old, 1500); }
+}
+async function shareText(text) { if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} } else copyText(text); }
+
+/* ---------- anfitrião ---------- */
+let hostTrack = null, hostStream = null, slotN = 0;
+const hostLinks = [];
+
+$('btnHost').onclick = () => { $('intro').hidden = true; $('host').hidden = false; newInvite(); };
+$('btnInvite').onclick = () => newInvite();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const a = $('hostAudio'); a.src = URL.createObjectURL(f);
+  try { await a.play(); } catch (err) { /* o usuário toca no play */ }
+  if (!hostStream) {
+    hostStream = a.captureStream ? a.captureStream() : (a.mozCaptureStream ? a.mozCaptureStream() : null);
+    if (!hostStream) { $('hostAudioInfo').textContent = 'Este navegador não consegue transmitir o áudio de um arquivo. Use o Chrome.'; return; }
+    hostStream.addEventListener('addtrack', () => adoptTrack());
+  }
+  adoptTrack();
+  $('hostAudioInfo').textContent = 'Transmitindo: ' + f.name;
+};
+async function adoptTrack() {
+  const t = hostStream && hostStream.getAudioTracks()[0];
+  if (!t || t === hostTrack) return;
+  hostTrack = t;
+  for (const l of hostLinks) if (l.sender) await l.sender.replaceTrack(hostTrack).catch(() => {});
+}
+
+async function newInvite() {
+  const n = ++slotN, label = 'convidado ' + n;
+  const pc = new RTCPeerConnection({ iceServers: ICE });
+  const link = new Link(label, pc); hostLinks.push(link);
+  link.attachChannel(pc.createDataChannel('lab'), false);
+  const tr = pc.addTransceiver('audio', { direction: 'sendonly' });
+  link.sender = tr.sender;
+  if (hostTrack) await tr.sender.replaceTrack(hostTrack).catch(() => {});
+
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<h2>Convite ${n} <span class="tag" data-st>preparando…</span></h2>
+    <div data-step1 hidden>
+      <p>1) Mande este link ao amigo:</p>
+      <textarea readonly data-link></textarea>
+      <div class="row"><button class="pri" data-copy>Copiar link</button><button data-share>Compartilhar…</button></div>
+      <p>2) Cole aqui a resposta que ele devolver:</p>
+      <textarea data-ans placeholder="Cole a resposta"></textarea>
+      <div class="row"><button class="pri" data-go>Conectar</button></div>
+    </div>
+    <pre data-live hidden></pre>
+    <div class="row" data-rep hidden><button class="pri" data-copyrep>Copiar relatório</button></div>`;
+  $('slots').appendChild(card);
+  const q = s => card.querySelector(s);
+  const render = () => {
+    const st = link.status(); const tag = q('[data-st]'); tag.textContent = st.text; tag.className = 'tag ' + st.cls;
+    const live = q('[data-live]');
+    if (link.t0) { live.hidden = false; live.textContent = link.report('anfitrião'); q('[data-rep]').hidden = false; }
+  };
+  link.onUpdate = render;
+  q('[data-copyrep]').onclick = e => copyText(link.report('anfitrião'), e.target);
+
+  const offer = await pc.createOffer();
+  offer.sdp = tuneOpus(offer.sdp);
+  await pc.setLocalDescription(offer);
+  await gathered(pc);
+  link.localSum = candidateSummary(pc.localDescription.sdp);
+  const code = await pack({ sdp: pc.localDescription.sdp });
+  const url = location.origin + location.pathname + '#o=' + code;
+  q('[data-link]').value = url; q('[data-step1]').hidden = false;
+  q('[data-st]').textContent = 'aguardando resposta';
+  q('[data-copy]').onclick = e => copyText(url, e.target);
+  q('[data-share]').onclick = () => shareText(url);
+  q('[data-go]').onclick = async () => {
+    try {
+      const ans = await unpack(q('[data-ans]').value);
+      await pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
+      link.startClock(); render();
+    } catch (e) { q('[data-st]').textContent = 'resposta inválida'; q('[data-st]').className = 'tag bad'; }
+  };
+}
+
+/* ---------- convidado ---------- */
+async function startGuest(hash) {
+  $('intro').hidden = true; $('guest').hidden = false;
+  const pc = new RTCPeerConnection({ iceServers: ICE });
+  const link = new Link('convidado', pc);
+  pc.ondatachannel = e => link.attachChannel(e.channel, true);
+  pc.ontrack = e => {
+    $('guestAudio').srcObject = e.streams[0] || new MediaStream([e.track]);
+    $('guestPlay').hidden = false;
+  };
+  link.onUpdate = () => {
+    const st = link.status();
+    $('guestStatus').innerHTML = `Estado: <span class="${st.cls}">${st.text}</span>`;
+    if (link.t0) { $('guestReportCard').hidden = false; $('guestReport').textContent = link.report('convidado'); }
+    if (link.connectedAt) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '?'} kbps · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
+  };
+  $('btnListen').onclick = () => $('guestAudio').play().catch(() => {});
+  $('btnCopyGuestReport').onclick = e => copyText(link.report('convidado'), e.target);
+  try {
+    const off = await unpack(hash);
+    await pc.setRemoteDescription({ type: 'offer', sdp: off.sdp });
+    const ans = await pc.createAnswer();
+    ans.sdp = tuneOpus(ans.sdp);
+    await pc.setLocalDescription(ans);
+    await gathered(pc);
+    link.localSum = candidateSummary(pc.localDescription.sdp);
+    const code = await pack({ sdp: pc.localDescription.sdp });
+    $('guestAnswer').value = code; $('guestAnswerBox').hidden = false;
+    $('guestStatus').textContent = 'Resposta pronta. Mande ao anfitrião e fique com esta página aberta.';
+    $('btnCopyAnswer').onclick = e => copyText(code, e.target);
+    $('btnShareAnswer').onclick = () => shareText(code);
+    link.onUpdate();
+  } catch (e) { $('guestStatus').innerHTML = '<span class="bad">Convite inválido ou incompleto.</span> Peça um novo link ao anfitrião.'; }
+}
+
+if (/[#&]o=/.test(location.hash)) startGuest(location.hash);
+</script>
+</body>
+</html>
