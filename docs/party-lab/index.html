@@ -255,6 +255,7 @@ class Link {
       if (seq === 0xFFFFFFFF) { total = v.getUint32(4); finish(); return; }
       if (t0 === null) t0 = now;
       arr.push([seq, now]); bytes += e.data.byteLength;
+      if (arr.length % 20 === 0) { const t = Math.floor((now - t0) / 1000); this.progress = { host: false, text: `recebendo ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${arr.length} quadros (${Math.round(bytes / 1024)} KB)`, pct: null }; this.onUpdate(); }
     };
     const finish = () => {
       arr.sort((a, b) => a[1] - b[1]);
@@ -269,6 +270,7 @@ class Link {
         if (at > due) { stall += at - due; stalls++; }
       }
       const dur = arr.length ? (arr[arr.length - 1][1] - t0) / 1000 : 0;
+      this.progress = null;
       this.chan[mode] = { side: 'guest', got, total, lostPct: total ? Math.round((1 - got / total) * 1000) / 10 : null,
         kbps: dur ? Math.round(bytes * 8 / dur / 1000) : null, maxGap: Math.round(maxGap), stalls, stallMs: Math.round(stall), dur: Math.round(dur) };
       this.onUpdate();
@@ -281,9 +283,11 @@ class Link {
     const FRAME_MS = 23, size = Math.max(16, Math.round(kbps * 1000 / 8 * FRAME_MS / 1000));
     const totalFrames = Math.round(seconds * 1000 / FRAME_MS), preload = Math.round(preloadS * 1000 / FRAME_MS);
     let sent = 0, maxBuf = 0, blockedMs = 0; const start = performance.now(); let lastTick = start;
-    await new Promise(done => {
+    const fmt = ms => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    await new Promise((done, fail) => {
       const iv = setInterval(() => {
         const now = performance.now();
+        if (dc.readyState !== 'open') { clearInterval(iv); fail(new Error('a conexão caiu aos ' + fmt(now - start) + ' (enviados ' + sent + ' quadros)')); return; }
         const want = Math.min(totalFrames, preload + Math.floor((now - start) / FRAME_MS));
         let blocked = false;
         while (sent < want) {
@@ -293,12 +297,16 @@ class Link {
         }
         maxBuf = Math.max(maxBuf, dc.bufferedAmount);
         if (blocked) blockedMs += now - lastTick; lastTick = now;
+        this.progress = { host: true, text: `${fmt(now - start)} / ${fmt(seconds * 1000)} · enviados ${sent}/${totalFrames} · fila ${Math.round(dc.bufferedAmount / 1024)} KB`, pct: Math.min(100, (now - start) / (seconds * 10)) };
+        this.onUpdate();
         if (sent >= totalFrames) { clearInterval(iv); done(); }
       }, 10);
     });
-    while (dc.bufferedAmount > 0) await new Promise(r => setTimeout(r, 50));
+    while (dc.bufferedAmount > 0 && dc.readyState === 'open') await new Promise(r => setTimeout(r, 50));
+    if (dc.readyState !== 'open') throw new Error('a conexão caiu no fim do envio');
     const end = new Uint8Array(8), v = new DataView(end.buffer); v.setUint32(0, 0xFFFFFFFF); v.setUint32(4, sent);
     dc.send(end);
+    this.progress = null;
     this.chan[mode] = { side: 'host', sent, kbps, size, maxBufKB: Math.round(maxBuf / 1024), blockedMs: Math.round(blockedMs), seconds, preloadS };
     this.onUpdate();
   }
@@ -441,6 +449,7 @@ async function newInvite(auto) {
         <select data-csec><option value="60">60 s</option><option value="180">3 min</option></select>
         <button class="pri" data-crun>Rodar teste</button>
       </div>
+      <progress data-cbar max="100" value="0" hidden style="width:100%"></progress>
       <p><small data-cstatus></small></p>
     </div>`;
   $('slots').appendChild(card);
@@ -450,6 +459,7 @@ async function newInvite(auto) {
     const live = q('[data-live]');
     if (link.t0) { live.hidden = false; live.textContent = link.report('anfitrião'); q('[data-rep]').hidden = false; }
     q('[data-chan]').hidden = !link.connectedAt;
+    if (link.progress && link.progress.host) { q('[data-cbar]').hidden = false; q('[data-cbar]').value = link.progress.pct; q('[data-cstatus]').textContent = 'Rodando: ' + link.progress.text; }
   };
   link.onUpdate = render;
   q('[data-copyrep]').onclick = e => copyText(link.report('anfitrião'), e.target);
@@ -458,8 +468,8 @@ async function newInvite(auto) {
     try {
       const secs = +q('[data-csec]').value; st.textContent = 'Rodando (' + secs + ' s)… não feche as abas.';
       await link.runStream(q('[data-cmode]').value, +q('[data-ckbps]').value, secs, 5);
-      st.textContent = 'Pronto. Copie o relatório dos dois lados.';
-    } catch (err) { st.textContent = 'Falhou: ' + err.message; }
+      st.textContent = 'Pronto. Copie o relatório dos dois lados.'; q('[data-cbar]').value = 100;
+    } catch (err) { st.textContent = 'Falhou: ' + err.message; q('[data-cbar]').hidden = true; link.progress = null; }
     btn.disabled = false;
   };
 
@@ -512,7 +522,8 @@ async function startGuest(src) {
     const st = link.status();
     $('guestStatus').innerHTML = `Estado: <span class="${st.cls}">${st.text}</span>`;
     if (link.t0) { $('guestReportCard').hidden = false; $('guestReport').textContent = link.report('convidado'); }
-    if (link.connectedAt) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '–'} kbps (último com música) · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
+    if (link.connectedAt && link.progress) { $('guestLive').textContent = 'Teste do canal: ' + link.progress.text; }
+    else if (link.connectedAt) $('guestLive').textContent = `Áudio: ~${link.audio.kbps ?? '–'} kbps (último com música) · perda ${link.audio.lost} · jitter ${link.audio.jitter ?? '?'} ms · latência ${median(link.rtts) ?? '?'} ms`;
   };
   $('btnListen').onclick = () => $('guestAudio').play().catch(() => {});
   $('btnCopyGuestReport').onclick = e => copyText(link.report('convidado'), e.target);
