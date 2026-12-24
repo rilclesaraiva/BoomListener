@@ -35,6 +35,7 @@ data/
   profile/        ← seu perfil, só seu e só no aparelho: nome, descrição, cor, foto e capa (recorte e GIF animado)
   lyrics/         ← letras: LRCLIB + cache no aparelho + leitor de LRC
   updates/        ← "Verificar atualizações" (compara a versão instalada com a última Release do GitHub) e a foto do desenvolvedor em Sobre
+  party/          ← party (ouvir junto, 24/12/2026; **só a lógica pura por enquanto**, ainda sem rede nem tela): código de sala `XXX-XXX` (`RoomCode.kt`, alfabeto de 32 símbolos sem I/L/O/U, 30 bits; só nomeia a sala), convite compacto igual ao do laboratório (`Invite.kt`: JSON → deflate → base64url com "z", limite contra bomba de compressão), relógio comum por ida e volta (`ClockSync.kt`, vale a medida de menor ida e volta), correção de deriva (`Drift.kt`: folga de 40 ms, ±3 % de velocidade, pulo acima de 1,5 s), mensagens da sala em JSON (`PartyMessage.kt`; tipo desconhecido vira `null`) e mistura de catálogos (`CatalogMerge.kt`: título + artista sem acento/"feat." + duração ±3 s; faixa de quem saiu fica sem dono). Próximas etapas: transporte WebRTC, áudio em streaming, ponto de encontro e telas em `feature/party`.
 
 feature/
   library/        ← telas da biblioteca: músicas, gêneros, artistas, playlists, álbuns, favoritos, busca e seleção de várias músicas

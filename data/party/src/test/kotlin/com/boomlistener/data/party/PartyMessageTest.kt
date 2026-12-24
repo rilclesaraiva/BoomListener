@@ -1,0 +1,45 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PartyMessageTest {
+    private fun roundTrip(m: PartyMessage) = assertEquals(m, parsePartyMessage(m.toJson()))
+
+    @Test
+    fun todasAsMensagensIdaEVolta() {
+        roundTrip(PartyMessage.Hello("a1", "Zé"))
+        roundTrip(PartyMessage.Ping("a1", 123))
+        roundTrip(PartyMessage.Pong("a1", 123, 456))
+        roundTrip(PartyMessage.Play("a1", "k9", 61_000, 999_000))
+        roundTrip(PartyMessage.Pause(61_000, 999_000))
+        roundTrip(PartyMessage.Seek(10_000, 999_000))
+    }
+
+    @Test
+    fun catalogoComAcentosEAspas() {
+        roundTrip(
+            PartyMessage.Catalog(
+                listOf(
+                    CatalogEntry("a1", "k1", "Águas de Março", "Elis Regina & Tom Jobim", "Elis & Tom", 175_000),
+                    CatalogEntry("a2", "k2", "\"Quote\" \\ feat. Björk", "Artist", "", 1),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun catalogoVazio() = roundTrip(PartyMessage.Catalog(emptyList()))
+
+    @Test
+    fun tipoDesconhecidoEQuebradoViramNull() {
+        assertNull(parsePartyMessage("""{"t":"futuro","x":1}"""))
+        assertNull(parsePartyMessage("não é json"))
+        assertNull(parsePartyMessage("""{"t":"play","o":"a"}"""))
+        assertNull(parsePartyMessage(""))
+    }
+}
