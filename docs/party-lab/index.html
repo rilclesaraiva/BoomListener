@@ -155,6 +155,7 @@ class Link {
     this.rtts = []; this.path = null; this.localSum = null;
     this.audio = { kbps: null, lost: 0, jitter: null }; this.lastBytes = null; this.lastAt = null;
     this.onUpdate = () => {};
+    this.chan = {}; // resultados do teste de canal, por modo
     pc.addEventListener('connectionstatechange', () => this.state());
     pc.addEventListener('iceconnectionstatechange', () => this.state());
   }
@@ -180,6 +181,73 @@ class Link {
       if (m.k === 'pong') { this.rtts.push(Date.now() - m.t); if (this.rtts.length > 120) this.rtts.shift(); }
     };
     if (!echo) dc.onopen = () => { this.pinger = setInterval(() => { if (dc.readyState === 'open') dc.send(JSON.stringify({ k: 'ping', t: Date.now() })); }, 1000); };
+  }
+
+  /* ---- teste do canal de dados: pacotes do tamanho de quadros AAC, no ritmo de um streaming ---- */
+  attachStream(dc) { // convidado: recebe e mede
+    dc.binaryType = 'arraybuffer';
+    const mode = dc.label.replace('stream-', ''), FRAME_MS = 23, PREBUFFER_MS = 3000;
+    const arr = []; let total = null, bytes = 0, t0 = null;
+    dc.onmessage = e => {
+      const now = performance.now(), v = new DataView(e.data), seq = v.getUint32(0);
+      if (seq === 0xFFFFFFFF) { total = v.getUint32(4); finish(); return; }
+      if (t0 === null) t0 = now;
+      arr.push([seq, now]); bytes += e.data.byteLength;
+    };
+    const finish = () => {
+      arr.sort((a, b) => a[1] - b[1]);
+      const got = new Set(arr.map(a => a[0])).size;
+      let maxGap = 0; for (let i = 1; i < arr.length; i++) maxGap = Math.max(maxGap, arr[i][1] - arr[i - 1][1]);
+      // reprodução simulada: começa com 3 s de pré-carga; cada quadro precisa ter chegado na hora de tocar
+      const bySeq = [...arr].sort((a, b) => a[0] - b[0]);
+      let play0 = null, stall = 0, stalls = 0;
+      for (const [seq, at] of bySeq) {
+        if (play0 === null) { if ((seq + 1) * FRAME_MS >= PREBUFFER_MS) play0 = at; else continue; }
+        const due = play0 + seq * FRAME_MS + stall;
+        if (at > due) { stall += at - due; stalls++; }
+      }
+      const dur = arr.length ? (arr[arr.length - 1][1] - t0) / 1000 : 0;
+      this.chan[mode] = { side: 'guest', got, total, lostPct: total ? Math.round((1 - got / total) * 1000) / 10 : null,
+        kbps: dur ? Math.round(bytes * 8 / dur / 1000) : null, maxGap: Math.round(maxGap), stalls, stallMs: Math.round(stall), dur: Math.round(dur) };
+      this.onUpdate();
+    };
+  }
+  async runStream(mode, kbps, seconds, preloadS) { // anfitrião: manda e mede o lado de envio
+    const dc = this.pc.createDataChannel('stream-' + mode, mode === 'lossy' ? { ordered: false, maxRetransmits: 0 } : {});
+    dc.binaryType = 'arraybuffer';
+    await new Promise((res, rej) => { dc.onopen = res; setTimeout(() => rej(new Error('canal não abriu')), 8000); });
+    const FRAME_MS = 23, size = Math.max(16, Math.round(kbps * 1000 / 8 * FRAME_MS / 1000));
+    const totalFrames = Math.round(seconds * 1000 / FRAME_MS), preload = Math.round(preloadS * 1000 / FRAME_MS);
+    let sent = 0, maxBuf = 0, blockedMs = 0; const start = performance.now(); let lastTick = start;
+    await new Promise(done => {
+      const iv = setInterval(() => {
+        const now = performance.now();
+        const want = Math.min(totalFrames, preload + Math.floor((now - start) / FRAME_MS));
+        let blocked = false;
+        while (sent < want) {
+          if (dc.bufferedAmount > 256 * 1024) { blocked = true; break; }
+          const b = new Uint8Array(size), v = new DataView(b.buffer); v.setUint32(0, sent); v.setUint32(4, now >>> 0);
+          dc.send(b); sent++;
+        }
+        maxBuf = Math.max(maxBuf, dc.bufferedAmount);
+        if (blocked) blockedMs += now - lastTick; lastTick = now;
+        if (sent >= totalFrames) { clearInterval(iv); done(); }
+      }, 10);
+    });
+    while (dc.bufferedAmount > 0) await new Promise(r => setTimeout(r, 50));
+    const end = new Uint8Array(8), v = new DataView(end.buffer); v.setUint32(0, 0xFFFFFFFF); v.setUint32(4, sent);
+    dc.send(end);
+    this.chan[mode] = { side: 'host', sent, kbps, size, maxBufKB: Math.round(maxBuf / 1024), blockedMs: Math.round(blockedMs), seconds, preloadS };
+    this.onUpdate();
+  }
+  chanLines() {
+    const L = [];
+    for (const [mode, c] of Object.entries(this.chan)) {
+      const name = mode === 'lossy' ? 'canal sem garantia (perde)' : 'canal confiável';
+      if (c.side === 'host') L.push(`${name} · envio: ${c.sent} quadros de ${c.size} B a ${c.kbps} kbps por ${c.seconds} s (pré-carga ${c.preloadS} s) · fila máx ${c.maxBufKB} KB · travou ${c.blockedMs} ms`);
+      else L.push(`${name} · recebido: ${c.got}/${c.total} (perda ${c.lostPct}%) · ~${c.kbps} kbps em ${c.dur} s · maior intervalo ${c.maxGap} ms · reprodução simulada (pré-carga 3 s): ${c.stalls} engasgos, ${c.stallMs} ms parado`);
+    }
+    return L;
   }
   async stats() {
     try {
@@ -227,6 +295,7 @@ class Link {
       if (this.localSum) L.push(`Candidatos locais: host ${this.localSum.host}, srflx ${this.localSum.srflx}, relay ${this.localSum.relay}, IPv6 ${this.localSum.v6 ? 'sim' : 'não'}${this.localSum.srflx === 0 ? ' (sem srflx: STUN bloqueado ou sem rede)' : ''}`);
       L.push(`Estado: conexão ${this.pc.connectionState}, ICE ${this.pc.iceConnectionState}`);
     }
+    L.push(...this.chanLines());
     L.push(`Aparelho: ${ua}`);
     return L.join('\n');
   }
@@ -284,16 +353,36 @@ async function newInvite() {
       <div class="row"><button class="pri" data-go>Conectar</button></div>
     </div>
     <pre data-live hidden></pre>
-    <div class="row" data-rep hidden><button class="pri" data-copyrep>Copiar relatório</button></div>`;
+    <div class="row" data-rep hidden><button class="pri" data-copyrep>Copiar relatório</button></div>
+    <div data-chan hidden>
+      <p><b>Teste do canal de dados</b> (a base do streaming AAC: pacotes de quadro de música pelo canal direto, sem áudio WebRTC)</p>
+      <div class="row">
+        <select data-ckbps><option value="128">128 kbps</option><option value="192">192 kbps</option></select>
+        <select data-cmode><option value="reliable">confiável</option><option value="lossy">sem garantia</option></select>
+        <select data-csec><option value="60">60 s</option><option value="180">3 min</option></select>
+        <button class="pri" data-crun>Rodar teste</button>
+      </div>
+      <p><small data-cstatus></small></p>
+    </div>`;
   $('slots').appendChild(card);
   const q = s => card.querySelector(s);
   const render = () => {
     const st = link.status(); const tag = q('[data-st]'); tag.textContent = st.text; tag.className = 'tag ' + st.cls;
     const live = q('[data-live]');
     if (link.t0) { live.hidden = false; live.textContent = link.report('anfitrião'); q('[data-rep]').hidden = false; }
+    q('[data-chan]').hidden = !link.connectedAt;
   };
   link.onUpdate = render;
   q('[data-copyrep]').onclick = e => copyText(link.report('anfitrião'), e.target);
+  q('[data-crun]').onclick = async e => {
+    const btn = e.target, st = q('[data-cstatus]'); btn.disabled = true;
+    try {
+      const secs = +q('[data-csec]').value; st.textContent = 'Rodando (' + secs + ' s)… não feche as abas.';
+      await link.runStream(q('[data-cmode]').value, +q('[data-ckbps]').value, secs, 5);
+      st.textContent = 'Pronto. Copie o relatório dos dois lados.';
+    } catch (err) { st.textContent = 'Falhou: ' + err.message; }
+    btn.disabled = false;
+  };
 
   const offer = await pc.createOffer();
   offer.sdp = tuneOpus(offer.sdp);
@@ -320,7 +409,7 @@ async function startGuest(hash) {
   $('intro').hidden = true; $('guest').hidden = false;
   const pc = new RTCPeerConnection({ iceServers: ICE });
   const link = new Link('convidado', pc);
-  pc.ondatachannel = e => link.attachChannel(e.channel, true);
+  pc.ondatachannel = e => { if (e.channel.label.startsWith('stream-')) link.attachStream(e.channel); else link.attachChannel(e.channel, true); };
   pc.ontrack = e => {
     $('guestAudio').srcObject = e.streams[0] || new MediaStream([e.track]);
     $('guestPlay').hidden = false;
