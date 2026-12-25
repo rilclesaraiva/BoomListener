@@ -74,6 +74,11 @@ class PartyEngine(
     /** Nome de cada pessoa da sala, pelo mesmo id que aparece como dono das músicas. */
     val roster: StateFlow<Map<String, String>> = _roster.asStateFlow()
 
+    private val _guestControl = MutableStateFlow(false)
+
+    /** Todos controlam a sala (interruptor do anfitrião); o convidado fica sabendo pelo anfitrião. */
+    val guestControl: StateFlow<Boolean> = _guestControl.asStateFlow()
+
     @Volatile private var myId: String = HOST_ID
     /** O id desta pessoa na sala ("host" para o anfitrião). */
     val selfId: String get() = myId
@@ -175,6 +180,7 @@ class PartyEngine(
             onRoomCode = room::updateCode,
             onNowPlaying = { _nowPlaying.value = it },
             onRoster = { people -> _roster.value = people.associate { it.id to it.name } },
+            onSettings = { _guestControl.value = it },
             onNeedCover = { key -> scope.launch { coverProvider(key)?.let { guest?.sendCover(key, it) } } },
             onCover = ::onCoverReceived,
         )
@@ -235,7 +241,7 @@ class PartyEngine(
         guest?.close(); guest = null
         audio?.release(); audio = null
         _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
-        _localPaused.value = false
+        _localPaused.value = false; _guestControl.value = false
         com.boomlistener.core.common.RoomArtwork.clear()
     }
 
@@ -263,6 +269,13 @@ class PartyEngine(
         val code = room.resetCode() ?: return null
         host?.announceCode(code)
         return code
+    }
+
+    /** Anfitrião: todos controlam a sala (pausar, pular, barra e fila) ou só pela regra de sempre. */
+    fun setGuestControl(on: Boolean) {
+        val h = host ?: return
+        h.setGuestControl(on)
+        _guestControl.value = on
     }
 
     // ---- ouvir ----
@@ -293,7 +306,7 @@ class PartyEngine(
     }
 
     /** Neste aparelho, pausar mexe na sala toda? */
-    fun pausesForEveryone(): Boolean = host != null || controlDecision(ControlAction.PAUSE, _roster.value.size) == ControlDecision.Do
+    fun pausesForEveryone(): Boolean = host != null || controlDecision(ControlAction.PAUSE, _roster.value.size, _guestControl.value) == ControlDecision.Do
 
     /** Pausa para todos (convidado pede ao anfitrião; ver [controlDecision]). */
     fun pause() { host?.pause(audio?.positionMs() ?: 0L) ?: guest?.control(ControlAction.PAUSE) }

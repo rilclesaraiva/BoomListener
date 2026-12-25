@@ -40,6 +40,7 @@ internal class PartyViewModel(
     val catalog: StateFlow<List<CatalogEntry>> = engine.catalog
     val queue: StateFlow<List<QueueItem>> = engine.queue
     val roster: StateFlow<Map<String, String>> = engine.roster
+    val guestControl: StateFlow<Boolean> = engine.guestControl
 
     /** O id desta pessoa na sala, para a lista dizer "você" nas músicas dela. */
     val selfId: String get() = engine.selfId
@@ -91,6 +92,8 @@ internal class PartyViewModel(
     fun deny(id: String) = engine.deny(id)
 
     fun setAutoAccept(on: Boolean) = engine.setAutoAccept(on)
+
+    fun setGuestControl(on: Boolean) = engine.setGuestControl(on)
 
     fun kick(id: String) = engine.kick(id)
 

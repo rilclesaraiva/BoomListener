@@ -20,10 +20,11 @@ sealed interface ControlDecision {
  * Quem manda na sala (decisão de 25/12/2026): com **2 pessoas** qualquer uma
  * pausa, retoma, pula e mexe na barra; com **3 ou mais**, pular precisa de
  * maioria e pausar, retomar e mexer na barra ficam só com o anfitrião.
- * [people] conta o anfitrião e quem está conectado.
+ * [people] conta o anfitrião e quem está conectado. Com [guestControl] (interruptor do anfitrião, como o
+ * "deixar os outros mudarem o que toca" da Jam do Spotify) todos fazem tudo, seja qual for o tamanho da sala.
  */
-fun controlDecision(action: ControlAction, people: Int): ControlDecision = when {
-    people <= 2 -> ControlDecision.Do
+fun controlDecision(action: ControlAction, people: Int, guestControl: Boolean = false): ControlDecision = when {
+    guestControl || people <= 2 -> ControlDecision.Do
     action == ControlAction.SKIP -> ControlDecision.Vote
     else -> ControlDecision.Reject
 }

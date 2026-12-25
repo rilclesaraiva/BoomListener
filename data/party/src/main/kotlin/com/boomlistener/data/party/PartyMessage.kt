@@ -54,6 +54,9 @@ sealed interface PartyMessage {
     /** Um convidado pede ao anfitrião para mudar a ordem da fila: a música na posição [from] da fila (sem contar a que toca) vai para [to]. */
     data class MoveQueued(val from: Int, val to: Int) : PartyMessage
 
+    /** O anfitrião avisa o que a sala deixa: [guestControl] = todos controlam (pausar, pular, barra e fila). */
+    data class Settings(val guestControl: Boolean) : PartyMessage
+
     /** Um convidado pede ao anfitrião para remover da fila a música na posição [index] (sem contar a que toca). */
     data class RemoveQueued(val index: Int) : PartyMessage
 
@@ -96,6 +99,7 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Cover -> JSONObject().put("t", "cover").put("o", ownerId).put("k", trackKey)
         .put("d", java.util.Base64.getEncoder().encodeToString(data))
     is PartyMessage.MoveQueued -> JSONObject().put("t", "mv").put("f", from).put("o", to)
+    is PartyMessage.Settings -> JSONObject().put("t", "cfg").put("g", guestControl)
     is PartyMessage.RemoveQueued -> JSONObject().put("t", "rm").put("i", index)
     is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
     PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
@@ -139,6 +143,7 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "needcover" -> PartyMessage.NeedCover(o.getString("k"))
         "cover" -> PartyMessage.Cover(o.optString("o", ""), o.getString("k"), java.util.Base64.getDecoder().decode(o.getString("d")))
         "mv" -> PartyMessage.MoveQueued(o.getInt("f"), o.getInt("o"))
+        "cfg" -> PartyMessage.Settings(o.optBoolean("g", false))
         "rm" -> PartyMessage.RemoveQueued(o.getInt("i"))
         "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
         "srcstop" -> PartyMessage.SourceStop

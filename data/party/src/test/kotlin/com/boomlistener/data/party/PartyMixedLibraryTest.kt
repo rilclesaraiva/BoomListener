@@ -272,6 +272,21 @@ class PartyMixedLibraryTest {
         assertEquals(listOf("h3"), lastQueue(two))
     }
 
+    @Test
+    fun interruptorDoAnfitriaoLiberaPularMoverERemoverComTresPessoas() {
+        val r = room()
+        r.host.request("host", "h2"); r.host.request("ana", "a2"); r.host.request("bia", "b1")
+        r.host.setGuestControl(true)
+        assertTrue(PartyMessage.Settings(true) in r.to(null)) // todos ficam sabendo
+        fromGuest(r.host, "ana", PartyMessage.MoveQueued(0, 1))
+        assertEquals(listOf("b1", "a2"), lastQueue(r))
+        fromGuest(r.host, "ana", PartyMessage.RemoveQueued(0))
+        assertEquals(listOf("a2"), lastQueue(r))
+        r.host.setGuestControl(false)
+        fromGuest(r.host, "ana", PartyMessage.RemoveQueued(0))
+        assertEquals(listOf("a2"), lastQueue(r)) // de volta à regra: 3 pessoas, só o anfitrião
+    }
+
     // ---- capas ----
 
     @Test

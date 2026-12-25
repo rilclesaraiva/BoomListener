@@ -34,6 +34,8 @@
     <string name="feature_party_requests">Requests to join</string>
     <string name="feature_party_accept">Accept</string>
     <string name="feature_party_decline">Decline</string>
+    <string name="feature_party_guest_control">Let everyone control the room</string>
+    <string name="feature_party_guest_control_summary">Everyone can pause, skip, seek and change the queue. Off: with 3 or more people, skipping is a vote and the rest is yours.</string>
     <string name="feature_party_auto_accept">Accept entries automatically</string>
     <string name="feature_party_auto_accept_summary">Anyone with the code joins. Turn off to approve each person.</string>
     <string name="feature_party_reset_code">Reset code</string>

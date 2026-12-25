@@ -225,6 +225,12 @@ private fun HostingContent(room: RoomState.Hosting, viewModel: PartyViewModel) {
         supportingContent = { Text(stringResource(R.string.feature_party_auto_accept_summary)) },
         trailingContent = { Switch(checked = room.autoAccept, onCheckedChange = viewModel::setAutoAccept) },
     )
+    val everyone by viewModel.guestControl.collectAsStateWithLifecycle()
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.feature_party_guest_control)) },
+        supportingContent = { Text(stringResource(R.string.feature_party_guest_control_summary)) },
+        trailingContent = { Switch(checked = everyone, onCheckedChange = viewModel::setGuestControl) },
+    )
     OutlinedButton(onClick = viewModel::leave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
 }
 

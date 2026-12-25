@@ -34,6 +34,8 @@
     <string name="feature_party_requests">Pedidos para entrar</string>
     <string name="feature_party_accept">Aceitar</string>
     <string name="feature_party_decline">Recusar</string>
+    <string name="feature_party_guest_control">Deixar todos controlarem a sala</string>
+    <string name="feature_party_guest_control_summary">Todos podem pausar, pular, mexer na barra e na fila. Desligado: com 3 pessoas ou mais, pular é votação e o resto é só seu.</string>
     <string name="feature_party_auto_accept">Aceitar entradas sozinho</string>
     <string name="feature_party_auto_accept_summary">Quem tem o código entra. Desligue para aprovar cada pessoa.</string>
     <string name="feature_party_reset_code">Redefinir código</string>

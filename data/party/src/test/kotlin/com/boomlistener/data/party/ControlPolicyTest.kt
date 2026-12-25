@@ -23,6 +23,13 @@ class ControlPolicyTest {
     }
 
     @Test
+    fun comOInterruptorDoAnfitriaoTodosFazemTudoEmQualquerTamanho() {
+        listOf(2, 3, 5).forEach { n ->
+            ControlAction.entries.forEach { assertEquals(ControlDecision.Do, controlDecision(it, n, guestControl = true)) }
+        }
+    }
+
+    @Test
     fun maioriaEMaisDaMetade() {
         assertEquals(2, skipVotesNeeded(3))
         assertEquals(3, skipVotesNeeded(4))

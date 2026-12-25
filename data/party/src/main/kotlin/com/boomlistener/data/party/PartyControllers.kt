@@ -94,6 +94,9 @@ class PartyHostController(
     private var roster: List<RosterEntry> = emptyList()
     private val skipVotes = SkipVotes()
 
+    /** Interruptor do anfitrião: todos controlam a sala (ver [controlDecision]). */
+    @Volatile private var guestControl = false
+
     /** Capas da faixa que toca e das da fila (pequenas): [coverId] → bytes. Só essas ficam guardadas. */
     private val covers = mutableMapOf<String, ByteArray>()
     private val coverAsked = mutableSetOf<String>()
@@ -215,6 +218,15 @@ class PartyHostController(
         }
     }
 
+    /** Liga ou desliga o controle de todos e avisa a sala. */
+    fun setGuestControl(on: Boolean) {
+        synchronized(lock) {
+            if (on == guestControl) return
+            guestControl = on
+            transport.broadcast(PartyMessage.Settings(on).toJson().toByteArray())
+        }
+    }
+
     /** Avisa quem está na sala do código novo (depois de [HostSession.rekey]). */
     fun announceCode(code: String) {
         transport.broadcast(PartyMessage.RoomCode(code).toJson().toByteArray())
@@ -230,6 +242,7 @@ class PartyHostController(
                 transport.sendTo(guest, PartyMessage.Cover(who, key, data).toJson().toByteArray())
             }
             if (roster.isNotEmpty()) transport.sendTo(guest, PartyMessage.Roster(roster).toJson().toByteArray())
+            if (guestControl) transport.sendTo(guest, PartyMessage.Settings(true).toJson().toByteArray())
             if (trackKey == null) return
             // um convidado novo precisa do fluxo desde a posição de agora; os outros refazem a pré-carga
             val pos = expectedPositionMs(anchorPos, anchorAt, now(), playing)
@@ -269,10 +282,10 @@ class PartyHostController(
             is PartyMessage.Request -> request(message.ownerId, message.trackKey)
             is PartyMessage.Cover -> storeCover(guest, message.trackKey, message.data) // o dono vem da conexão, nunca do que ele escreve
             is PartyMessage.MoveQueued -> synchronized(lock) {
-                if (guest in present && controlDecision(ControlAction.MOVE, present.size) == ControlDecision.Do) moveQueued(message.from, message.to)
+                if (guest in present && controlDecision(ControlAction.MOVE, present.size, guestControl) == ControlDecision.Do) moveQueued(message.from, message.to)
             }
             is PartyMessage.RemoveQueued -> synchronized(lock) {
-                if (guest in present && controlDecision(ControlAction.REMOVE, present.size) == ControlDecision.Do) removeQueued(message.index)
+                if (guest in present && controlDecision(ControlAction.REMOVE, present.size, guestControl) == ControlDecision.Do) removeQueued(message.index)
             }
             is PartyMessage.Control -> onControl(guest, message)
             is PartyMessage.Ready -> synchronized(lock) {
@@ -286,7 +299,7 @@ class PartyHostController(
     private fun onControl(guest: String, m: PartyMessage.Control) {
         synchronized(lock) {
             if (guest !in present || trackKey == null) return
-            when (controlDecision(m.action, present.size)) {
+            when (controlDecision(m.action, present.size, guestControl)) {
                 ControlDecision.Reject -> Unit
                 ControlDecision.Do -> when (m.action) {
                     ControlAction.PAUSE -> pause(positionMs())
@@ -438,6 +451,8 @@ class PartyGuestController(
     private val onRoomCode: (String) -> Unit = {},
     private val onNowPlaying: (NowPlaying?) -> Unit = {},
     private val onRoster: (List<RosterEntry>) -> Unit = {},
+    /** O anfitrião mudou se todos controlam a sala. */
+    private val onSettings: (guestControl: Boolean) -> Unit = {},
     /** O anfitrião pediu a capa de uma faixa minha: o app lê e devolve por [sendCover]. */
     private val onNeedCover: (trackKey: String) -> Unit = {},
     /** Chegou a capa de uma faixa de outra pessoa. */
@@ -499,6 +514,7 @@ class PartyGuestController(
             is PartyMessage.Cover -> if (m.ownerId != selfId) onCover(m.ownerId, m.trackKey, m.data)
             is PartyMessage.RoomCode -> onRoomCode(m.code)
             is PartyMessage.Roster -> onRoster(m.people)
+            is PartyMessage.Settings -> onSettings(m.guestControl)
             is PartyMessage.Source -> synchronized(lock) {
                 sourceHandle?.close()
                 sourceHandle = launcher?.launch(m.trackKey, m.startMs, m.stream)
