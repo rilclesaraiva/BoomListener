@@ -112,7 +112,6 @@ class PartyViewModelTest {
     @Test
     fun entrarMandaONomeEfetivoNoPedido() = runTest {
         val rig = Rig(this)
-        rig.vm.selectTab(PartyTab.Join)
         rig.vm.setCode("k7m-2qx")
         rig.vm.join()
         runCurrent()
@@ -165,7 +164,6 @@ class PartyViewModelTest {
         val rig = Rig(this)
         rig.vm.joinFromInvite("k7m2qx"); runCurrent()
         assertEquals(RoomState.Joining("K7M-2QX"), rig.engine.state.value)
-        assertEquals(PartyTab.Join, rig.vm.form.value.tab)
         assertEquals("K7M2QX", rig.channels.single().code)
         rig.vm.leave()
     }

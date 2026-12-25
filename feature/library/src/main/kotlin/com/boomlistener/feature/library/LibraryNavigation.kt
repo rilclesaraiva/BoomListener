@@ -52,6 +52,7 @@ fun NavGraphBuilder.libraryScreen(
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenParty: (() -> Unit)? = null,
+    onOpenRoomMusic: (() -> Unit)? = null,
 ) {
     composable(LIBRARY_ROUTE) {
         BoomNavScreen(this, tab = true) {
@@ -71,6 +72,7 @@ fun NavGraphBuilder.libraryScreen(
                 onEditTagsMany = onEditTagsMany,
                 onOpenDiscover = onOpenDiscover,
                 onOpenParty = onOpenParty,
+                onOpenRoomMusic = onOpenRoomMusic,
                 onOpenReleases = onOpenReleases,
                 onOpenSettings = onOpenSettings,
             )

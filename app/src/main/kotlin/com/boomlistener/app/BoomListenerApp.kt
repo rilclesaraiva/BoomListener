@@ -114,6 +114,7 @@ import com.boomlistener.feature.history.navigateToHistory
 import com.boomlistener.core.designsystem.component.LocalPartyActive
 import com.boomlistener.data.party.PartyData
 import com.boomlistener.feature.party.navigateToParty
+import com.boomlistener.feature.party.navigateToPartyMusic
 import com.boomlistener.feature.party.partyScreen
 import com.boomlistener.feature.settings.navigateToSettings
 import com.boomlistener.feature.library.AddToPlaylistPage
@@ -335,6 +336,7 @@ fun BoomListenerApp() {
         }
     }
 
+    val roomOpen by PartyData.active.collectAsStateWithLifecycle()
     val navGraph: @Composable (Modifier) -> Unit = { navModifier ->
         NavHost(
             navController = navController,
@@ -363,6 +365,7 @@ fun BoomListenerApp() {
                 onOpenReleases = openReleases,
                 onOpenSettings = openSettings,
                 onOpenParty = { navController.navigateToParty() },
+                onOpenRoomMusic = if (roomOpen) ({ navController.navigateToPartyMusic() }) else null,
             )
             profileScreen(
                 onOpenArtist = openSongArtist,

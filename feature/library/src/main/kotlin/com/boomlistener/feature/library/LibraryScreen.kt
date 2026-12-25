@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import com.boomlistener.data.library.TrackGroup
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -126,6 +127,8 @@ internal fun LibraryScreen(
     onEditTagsMany: (List<String>) -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenParty: (() -> Unit)? = null,
+    /** Só com sala aberta: abre as músicas de todos na sala. */
+    onOpenRoomMusic: (() -> Unit)? = null,
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -214,6 +217,7 @@ internal fun LibraryScreen(
                         openArtist = onOpenArtist,
                     ),
                     contentPadding = padding,
+                    onOpenRoomMusic = onOpenRoomMusic,
                     title = { BoomPageTitle(title, actions = topActions) },
                 )
             }
@@ -241,6 +245,7 @@ private fun TrackList(
     onDeleteMany: (List<Track>) -> Unit,
     albumMenu: AlbumMenuActions,
     contentPadding: PaddingValues,
+    onOpenRoomMusic: (() -> Unit)?,
     title: @Composable () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -285,7 +290,24 @@ private fun TrackList(
               contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
           ) {
             // O título sobe e esmaece enquanto há músicas marcadas (as pílulas ficam livres).
-            item(key = "title") { Box(Modifier.recedeWhileSelecting(selection)) { title() } }
+            item(key = "title") {
+                Box(Modifier.recedeWhileSelecting(selection)) {
+                    Column {
+                        title()
+                        // Mesmo item do título: não muda a contagem de itens que a rolagem usa.
+                        if (onOpenRoomMusic != null) {
+                            FilledTonalButton(
+                                onClick = onOpenRoomMusic,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            ) {
+                                Icon(BoomIcons.Group, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.feature_library_room_music))
+                            }
+                        }
+                    }
+                }
+            }
             item(key = "header") {
                 // Aleatório e Tocar, com a contagem do outro lado.
                 Row(

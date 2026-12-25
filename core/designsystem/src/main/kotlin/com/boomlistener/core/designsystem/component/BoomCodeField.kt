@@ -52,7 +52,12 @@ fun BoomCodeField(
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = value,
-        onValueChange = { onValueChange(it.uppercase().filter(Char::isLetterOrDigit).take(length)) },
+        onValueChange = {
+            val cleaned = it.uppercase().filter(Char::isLetterOrDigit).take(length)
+            // TEMPORÁRIO (sai antes de qualquer release): o teclado às vezes não apaga o caractere; o registro mostra o que ele mandou.
+            com.boomlistener.core.common.DiagnosticLog.log("codigo", "tinha=${value.length} recebeu=${it.length} ficou=${cleaned.length}")
+            onValueChange(cleaned)
+        },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Characters,

@@ -2,8 +2,9 @@
 <resources>
     <string name="feature_party_title">Escuchar juntos</string>
     <string name="feature_party_experimental">Experimental. Los teléfonos se conectan directamente, sin servidor nuestro. Nada se conecta hasta que crees una sala o entres en una.</string>
-    <string name="feature_party_tab_create">Crear</string>
-    <string name="feature_party_tab_join">Entrar</string>
+    <string name="feature_party_section_create">Crear una sala</string>
+    <string name="feature_party_section_join">Entrar con un código</string>
+    <string name="feature_party_or">o</string>
     <string name="feature_party_code">Código de la sala</string>
     <string name="feature_party_create_action">Crear sala</string>
     <string name="feature_party_join_action">Entrar en la sala</string>
@@ -43,10 +44,6 @@
     <string name="feature_party_in_room">Estás en la sala %1$s</string>
     <string name="feature_party_in_room_note">El teléfono del anfitrión mantiene la sala. Si se va, la sala termina.</string>
     <string name="feature_party_music_title">Canciones de la sala</string>
-    <string name="feature_party_now_playing">Sonando ahora</string>
-    <string name="feature_party_pause">Pausar</string>
-    <string name="feature_party_resume">Reproducir</string>
-    <string name="feature_party_skip">Siguiente canción</string>
     <string name="feature_party_queue_count">%1$d en la cola</string>
     <string name="feature_party_search_hint">Buscar en las canciones de la sala</string>
     <string name="feature_party_catalog_empty">Aún no hay canciones. Toca una canción para añadirla a la cola.</string>

@@ -6,7 +6,6 @@ package com.boomlistener.feature.party
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.boomlistener.data.party.CatalogEntry
-import com.boomlistener.data.party.NowPlaying
 import com.boomlistener.data.party.PartyEngine
 import com.boomlistener.data.party.QueueItem
 import com.boomlistener.data.party.RoomState
@@ -16,11 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal enum class PartyTab { Create, Join }
-
-/** O que a pessoa digitou na tela de entrada e na busca da biblioteca da sala. */
+/** O que a pessoa digitou na tela de entrada e na busca das músicas da sala. */
 internal data class PartyForm(
-    val tab: PartyTab = PartyTab.Create,
     val code: String = "",
     val search: String = "",
 )
@@ -43,7 +39,6 @@ internal class PartyViewModel(
     val state: StateFlow<RoomState> = engine.state
     val catalog: StateFlow<List<CatalogEntry>> = engine.catalog
     val queue: StateFlow<List<QueueItem>> = engine.queue
-    val nowPlaying: StateFlow<NowPlaying?> = engine.nowPlaying
     val roster: StateFlow<Map<String, String>> = engine.roster
 
     /** O id desta pessoa na sala, para a lista dizer "você" nas músicas dela. */
@@ -51,8 +46,6 @@ internal class PartyViewModel(
 
     private val _form = MutableStateFlow(PartyForm())
     val form: StateFlow<PartyForm> = _form.asStateFlow()
-
-    fun selectTab(tab: PartyTab) = _form.update { it.copy(tab = tab) }
 
     fun setCode(code: String) = _form.update { it.copy(code = code.uppercase().filter(Char::isLetterOrDigit).take(MAX_CODE_INPUT)) }
 
@@ -84,7 +77,7 @@ internal class PartyViewModel(
     fun joinFromInvite(code: String) {
         val current = state.value
         if (current !is RoomState.Idle && current !is RoomState.Failed) return
-        _form.update { it.copy(tab = PartyTab.Join, code = code.uppercase().filter(Char::isLetterOrDigit).take(MAX_CODE_INPUT)) }
+        _form.update { it.copy(code = code.uppercase().filter(Char::isLetterOrDigit).take(MAX_CODE_INPUT)) }
         join()
     }
 
@@ -105,12 +98,6 @@ internal class PartyViewModel(
 
     /** Põe a música na fila da sala. */
     fun request(entry: CatalogEntry) = engine.request(entry.ownerId, entry.trackKey)
-
-    fun pause() = engine.pause()
-
-    fun resume() = engine.resume()
-
-    fun skip() = engine.skip()
 
     /** Músicas da sala que combinam com a busca (limitadas, para a lista não pesar). */
     fun matches(all: List<CatalogEntry>, query: String): List<CatalogEntry> {

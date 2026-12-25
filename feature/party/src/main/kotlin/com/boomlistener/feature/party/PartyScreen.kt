@@ -6,12 +6,7 @@ package com.boomlistener.feature.party
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,15 +19,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,14 +47,13 @@ import com.boomlistener.core.common.shareLink
 import com.boomlistener.core.designsystem.component.BoomPageTitle
 import com.boomlistener.core.designsystem.component.BoomQrCode
 import com.boomlistener.core.designsystem.component.BoomScreenScaffold
-import com.boomlistener.core.designsystem.component.BoomSearchField
 import com.boomlistener.data.party.RoomFailure
 import com.boomlistener.data.party.roomInviteLink
 import com.boomlistener.data.party.RoomPerson
 import com.boomlistener.data.party.RoomRequest
 import com.boomlistener.data.party.RoomState
 
-/** Ouvir junto: criar ou entrar numa sala, ver quem está nela e moderar. */
+/** Ouvir junto: criar ou entrar numa sala, convidar, ver quem está nela e moderar. As músicas ficam no player e na Biblioteca. */
 @Composable
 internal fun PartyScreen(viewModel: PartyViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -101,31 +93,27 @@ private fun ExperimentalNote() {
 @Composable
 private fun EntryContent(viewModel: PartyViewModel, form: PartyForm, failure: RoomFailure?) {
     ExperimentalNote()
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        PartyTab.entries.forEachIndexed { index, tab ->
-            SegmentedButton(
-                selected = form.tab == tab,
-                onClick = { viewModel.selectTab(tab) },
-                shape = SegmentedButtonDefaults.itemShape(index, PartyTab.entries.size),
-            ) {
-                Text(stringResource(if (tab == PartyTab.Create) R.string.feature_party_tab_create else R.string.feature_party_tab_join))
-            }
-        }
+    Text(stringResource(R.string.feature_party_section_create), style = MaterialTheme.typography.titleMedium)
+    Button(onClick = viewModel::create, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.feature_party_create_action))
     }
-    if (form.tab == PartyTab.Join) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider(Modifier.weight(1f))
         Text(
-            stringResource(R.string.feature_party_code),
+            stringResource(R.string.feature_party_or),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        BoomCodeField(
-            value = form.code,
-            onValueChange = viewModel::setCode,
-            label = stringResource(R.string.feature_party_code),
-            isError = failure == RoomFailure.BadCode,
-            onDone = viewModel::join,
-        )
+        HorizontalDivider(Modifier.weight(1f))
     }
+    Text(stringResource(R.string.feature_party_section_join), style = MaterialTheme.typography.titleMedium)
+    BoomCodeField(
+        value = form.code,
+        onValueChange = viewModel::setCode,
+        label = stringResource(R.string.feature_party_code),
+        isError = failure == RoomFailure.BadCode,
+        onDone = viewModel::join,
+    )
     if (failure != null) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
             Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp)) {
@@ -139,11 +127,8 @@ private fun EntryContent(viewModel: PartyViewModel, form: PartyForm, failure: Ro
             }
         }
     }
-    Button(
-        onClick = { if (form.tab == PartyTab.Create) viewModel.create() else viewModel.join() },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(stringResource(if (form.tab == PartyTab.Create) R.string.feature_party_create_action else R.string.feature_party_join_action))
+    FilledTonalButton(onClick = viewModel::join, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.feature_party_join_action))
     }
     Text(stringResource(R.string.feature_party_how_title), style = MaterialTheme.typography.titleSmall)
     Text(
@@ -189,7 +174,6 @@ private fun InRoomContent(code: String, viewModel: PartyViewModel, onLeave: () -
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     InviteSection(code)
-    MusicSection(viewModel, canControl = false)
     OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
 }
 
@@ -235,7 +219,6 @@ private fun HostingContent(room: RoomState.Hosting, viewModel: PartyViewModel) {
     } else {
         room.people.forEach { PersonRow(it, onRemove = { viewModel.kick(it.id) }) }
     }
-    MusicSection(viewModel, canControl = true)
     HorizontalDivider()
     ListItem(
         headlineContent = { Text(stringResource(R.string.feature_party_auto_accept)) },
@@ -309,89 +292,4 @@ private fun InviteSection(code: String) {
 private fun copyCode(context: Context, code: String) {
     val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     manager.setPrimaryClip(ClipData.newPlainText("room-code", code))
-}
-
-/** O que toca, a fila e as músicas de todos na sala; tocar numa música põe na fila. Só o anfitrião controla. */
-@Composable
-private fun MusicSection(viewModel: PartyViewModel, canControl: Boolean) {
-    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
-    val queue by viewModel.queue.collectAsStateWithLifecycle()
-    val now by viewModel.nowPlaying.collectAsStateWithLifecycle()
-    val form by viewModel.form.collectAsStateWithLifecycle()
-    val roster by viewModel.roster.collectAsStateWithLifecycle()
-    val you = stringResource(R.string.feature_party_you)
-    val ownerName: (String) -> String = { id -> if (id == viewModel.selfId) you else roster[id].orEmpty() }
-
-    HorizontalDivider()
-    Text(stringResource(R.string.feature_party_music_title), style = MaterialTheme.typography.titleSmall)
-    val current = now?.let { n -> catalog.firstOrNull { it.ownerId == n.ownerId && it.trackKey == n.trackKey } }
-    if (current != null) {
-        ListItem(
-            headlineContent = { Text(current.title) },
-            supportingContent = { Text(current.artist) },
-            leadingContent = { OwnerDot(ownerName(current.ownerId).ifEmpty { current.ownerId }, current.ownerId) },
-            overlineContent = { Text(stringResource(R.string.feature_party_now_playing)) },
-            trailingContent = if (canControl) {
-                {
-                    Row {
-                        IconButton(onClick = { if (now?.playing == true) viewModel.pause() else viewModel.resume() }) {
-                            val playing = now?.playing == true
-                            Icon(
-                                if (playing) BoomIcons.Pause else BoomIcons.Play,
-                                contentDescription = stringResource(if (playing) R.string.feature_party_pause else R.string.feature_party_resume),
-                            )
-                        }
-                        IconButton(onClick = viewModel::skip) {
-                            Icon(BoomIcons.SkipNext, contentDescription = stringResource(R.string.feature_party_skip))
-                        }
-                    }
-                }
-            } else null,
-        )
-    }
-    if (queue.isNotEmpty()) {
-        Text(
-            stringResource(R.string.feature_party_queue_count, queue.size),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    BoomSearchField(
-        query = form.search,
-        onQueryChange = viewModel::setSearch,
-        placeholder = stringResource(R.string.feature_party_search_hint),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    val shown = viewModel.matches(catalog, form.search)
-    if (shown.isEmpty()) {
-        Text(
-            stringResource(R.string.feature_party_catalog_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    shown.forEach { entry ->
-        ListItem(
-            headlineContent = { Text(entry.title, maxLines = 1) },
-            supportingContent = { Text(entry.artist, maxLines = 1) },
-            leadingContent = { OwnerDot(ownerName(entry.ownerId).ifEmpty { entry.ownerId }, entry.ownerId) },
-            modifier = Modifier.clickable { viewModel.request(entry) },
-        )
-    }
-}
-
-/** Bolinha de quem tem a música: a inicial do nome, numa cor que depende da pessoa. */
-@Composable
-private fun OwnerDot(name: String, id: String) {
-    val scheme = MaterialTheme.colorScheme
-    val (container, content) = when ((id.hashCode() and Int.MAX_VALUE) % 3) {
-        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
-        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-    }
-    Surface(shape = CircleShape, color = container, contentColor = content, modifier = Modifier.size(32.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
-        }
-    }
 }

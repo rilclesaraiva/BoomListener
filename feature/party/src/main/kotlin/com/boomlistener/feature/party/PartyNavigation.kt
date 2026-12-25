@@ -22,8 +22,12 @@ import com.boomlistener.data.profile.ProfileData
 import kotlinx.coroutines.flow.StateFlow
 
 const val PARTY_ROUTE = "party"
+const val PARTY_MUSIC_ROUTE = "party/music"
 
 fun NavController.navigateToParty() = navigateOnce(PARTY_ROUTE) { launchSingleTop = true }
+
+/** Músicas de todos na sala: buscar e pôr na fila. */
+fun NavController.navigateToPartyMusic() = navigateOnce(PARTY_MUSIC_ROUTE) { launchSingleTop = true }
 
 /**
  * [invite] é o código de um link ou QR que a pessoa abriu fora do app (ou `null`); a tela entra na sala e avisa por
@@ -31,23 +35,7 @@ fun NavController.navigateToParty() = navigateOnce(PARTY_ROUTE) { launchSingleTo
  */
 fun NavGraphBuilder.partyScreen(onBack: () -> Unit, invite: StateFlow<String?>, onInviteHandled: () -> Unit) {
     composable(PARTY_ROUTE) {
-        val context = LocalContext.current.applicationContext
-        val viewModel = viewModel {
-            val library = LibraryData.repository(context)
-            PartyViewModel(
-                engine = PartyData.engine(context),
-                defaultName = Build.MODEL.orEmpty(),
-                profileName = { ProfileData.repository(context).profile.value.name },
-                autoAccept = { PartyPrefs.autoAccept(context).value },
-                prepare = {
-                    // As capas das minhas músicas que a sala pedir (pequenas, para o player de todos).
-                    PartyData.setCoverReader { uri -> library.loadArtwork(uri, COVER_SIZE_PX)?.toSmallJpeg() }
-                    PartyData.setTracks(
-                        library.getTracks().map { PartyTrack(it.uri, it.title, it.artist.orEmpty(), it.album.orEmpty(), it.durationMs) },
-                    )
-                },
-            )
-        }
+        val viewModel = rememberPartyViewModel()
         val pending by invite.collectAsStateWithLifecycle()
         LaunchedEffect(pending) {
             pending?.let { viewModel.joinFromInvite(it); onInviteHandled() }
@@ -55,6 +43,33 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit, invite: StateFlow<String?>, 
         BoomNavScreen(this) {
             PartyScreen(viewModel = viewModel, onBack = onBack)
         }
+    }
+    composable(PARTY_MUSIC_ROUTE) {
+        val viewModel = rememberPartyViewModel()
+        BoomNavScreen(this) {
+            RoomMusicScreen(viewModel = viewModel, onBack = onBack)
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun rememberPartyViewModel(): PartyViewModel {
+    val context = LocalContext.current.applicationContext
+    return viewModel {
+        val library = LibraryData.repository(context)
+        PartyViewModel(
+            engine = PartyData.engine(context),
+            defaultName = Build.MODEL.orEmpty(),
+            profileName = { ProfileData.repository(context).profile.value.name },
+            autoAccept = { PartyPrefs.autoAccept(context).value },
+            prepare = {
+                // As capas das minhas músicas que a sala pedir (pequenas, para o player de todos).
+                PartyData.setCoverReader { uri -> library.loadArtwork(uri, COVER_SIZE_PX)?.toSmallJpeg() }
+                PartyData.setTracks(
+                    library.getTracks().map { PartyTrack(it.uri, it.title, it.artist.orEmpty(), it.album.orEmpty(), it.durationMs) },
+                )
+            },
+        )
     }
 }
 

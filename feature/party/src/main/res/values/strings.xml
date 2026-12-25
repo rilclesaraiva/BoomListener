@@ -2,8 +2,9 @@
 <resources>
     <string name="feature_party_title">Listen together</string>
     <string name="feature_party_experimental">Experimental. Phones connect directly, with no server of ours. Nothing connects until you create or join a room.</string>
-    <string name="feature_party_tab_create">Create</string>
-    <string name="feature_party_tab_join">Join</string>
+    <string name="feature_party_section_create">Create a room</string>
+    <string name="feature_party_section_join">Join with a code</string>
+    <string name="feature_party_or">or</string>
     <string name="feature_party_code">Room code</string>
     <string name="feature_party_create_action">Create room</string>
     <string name="feature_party_join_action">Join room</string>
@@ -43,10 +44,6 @@
     <string name="feature_party_in_room">You\'re in the room %1$s</string>
     <string name="feature_party_in_room_note">The host\'s phone keeps the room. If it leaves, the room ends.</string>
     <string name="feature_party_music_title">Songs in the room</string>
-    <string name="feature_party_now_playing">Now playing</string>
-    <string name="feature_party_pause">Pause</string>
-    <string name="feature_party_resume">Play</string>
-    <string name="feature_party_skip">Next song</string>
     <string name="feature_party_queue_count">%1$d in the queue</string>
     <string name="feature_party_search_hint">Search the room\'s songs</string>
     <string name="feature_party_catalog_empty">No songs yet. Tap a song to add it to the queue.</string>
