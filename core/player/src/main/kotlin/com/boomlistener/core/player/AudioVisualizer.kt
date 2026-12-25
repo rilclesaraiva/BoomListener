@@ -81,6 +81,32 @@ object AudioVisualizer {
         }
     }
 
+    // ---- Som que não passa pelo ExoPlayer (a sala de ouvir junto) -------------
+
+    /**
+     * Um pedaço de PCM de 16 bits já decodificado, com a posição da música (em µs) a que pertence. Chame sempre da
+     * mesma thread (a que toca) e [resetExternal] quando o som for descartado (pulo, faixa nova).
+     */
+    fun feedPcm16(pcm: ByteArray, size: Int, sampleRate: Int, channels: Int, presentationTimeUs: Long) {
+        if (!active) return
+        if (this.sampleRate != sampleRate || this.channels != channels || encoding != C.ENCODING_PCM_16BIT) {
+            this.sampleRate = sampleRate
+            this.channels = channels
+            encoding = C.ENCODING_PCM_16BIT
+            onFlush()
+        }
+        onBuffer(ByteBuffer.wrap(pcm, 0, size), presentationTimeUs)
+    }
+
+    /** Onde a música está saindo no fone agora (µs) e se está tocando; chame com frequência (a tela extrapola entre as chamadas). */
+    fun setExternalPosition(positionUs: Long, isPlaying: Boolean) {
+        onPosition(positionUs)
+        onPlaying(isPlaying)
+    }
+
+    /** O som guardado foi descartado (pulo ou faixa nova). */
+    fun resetExternal() = onFlush()
+
     // ---- Chamadas pela saída de som (thread do player) ----------------------
 
     @OptIn(UnstableApi::class)

@@ -57,6 +57,8 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
     }.combine(engine.localPaused) { room, localPaused -> room.copy(isPlaying = room.isPlaying && !localPaused) }
         // Com o interruptor do anfitrião, todos controlam; o convidado também mexe na barra e pausa para todos.
         .combine(engine.guestControl) { room, everyone -> if (room.active && everyone) room.copy(canControl = true) else room }
+        // Som ainda carregando (ou esperando os outros): a barra não corre à toa.
+        .combine(engine.waiting) { room, waiting -> if (room.active && waiting && room.items.isNotEmpty()) room.copy(buffering = true) else room }
         // Votação para pular: aparece no player (o "1/2" da música que toca).
         .combine(engine.skipVotes) { room, votes ->
             if (votes.count > 0 && room.items.isNotEmpty()) {

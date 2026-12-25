@@ -165,6 +165,26 @@ class PartyMixedLibraryTest {
         assertEquals(before, r.sent.size)
     }
 
+    @Test
+    fun convidadoSegurandoOComecoAvisaParaABarraEsperar() {
+        val holding = mutableListOf<Boolean>()
+        val sent = mutableListOf<PartyMessage>()
+        var t = 1_000L
+        val g = PartyGuestController(
+            "ana", "Ana", { t }, { sent += parsePartyMessage(String(it))!!; true }, FakeAudio2(),
+            onHolding = { holding += it },
+        )
+        g.onMessage(PartyMessage.Pong("host", 1_000L, 1_000L).toJson().toByteArray()) // relógio comum
+        g.onMessage(PartyMessage.Play("host", "k1", 0, HOLD_AT, 7).toJson().toByteArray())
+        g.onAudioState(AudioState.Playing) // pré-carga pronta, começo ainda segurado
+        assertEquals(listOf(true), holding)
+        assertTrue(PartyMessage.Ready(7) in sent)
+        g.onMessage(PartyMessage.Start(0, 1_500L, 7).toJson().toByteArray())
+        t = 2_000L // passou a hora marcada
+        g.tick()
+        assertEquals(listOf(true, false), holding)
+    }
+
     // ---- convidado ----
 
     @Test

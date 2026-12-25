@@ -31,6 +31,8 @@ data class RoomPlayerState(
     /** Pausar e retomar só para este aparelho (convidado que não pausa a sala toda); a barra e o resto seguem travados. */
     val canPauseLocally: Boolean = false,
     /** Votação para pular a música que toca: [skipVotes] de [skipNeeded] (0 = não há). */
+    /** O som ainda está carregando ou esperando os outros: o player mostra "carregando" e a barra espera. */
+    val buffering: Boolean = false,
     val skipVotes: Int = 0,
     val skipNeeded: Int = 0,
 )

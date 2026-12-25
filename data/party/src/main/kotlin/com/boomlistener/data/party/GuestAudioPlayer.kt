@@ -9,6 +9,7 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.PlaybackParams
+import com.boomlistener.core.player.AudioVisualizer
 import kotlin.math.max
 
 /**
@@ -124,6 +125,8 @@ class GuestAudioPlayer(
     private fun loop() {
         try {
             while (running) {
+                // O visualizador da capa precisa saber onde a música está saindo agora e se está tocando.
+                AudioVisualizer.setExternalPosition(positionMs() * 1000, gate.playing && !paused)
                 if (paused) {
                     if (!pausedApplied) { track?.pause(); pausedApplied = true }
                     Thread.sleep(20)
@@ -156,6 +159,7 @@ class GuestAudioPlayer(
                 val flush = synchronized(lock) { needFlush.also { needFlush = false } }
                 if (flush) {
                     runCatching { decoder?.flush() }
+                    AudioVisualizer.resetExternal()
                     track?.apply { pause(); flush() }
                     if (gate.playing) track?.play()
                 }
@@ -182,6 +186,7 @@ class GuestAudioPlayer(
         } catch (e: Throwable) {
             onError(e)
         } finally {
+            AudioVisualizer.resetExternal(); AudioVisualizer.setExternalPosition(0L, false)
             runCatching { track?.stop() }; runCatching { track?.release() }
             runCatching { decoder?.stop() }; runCatching { decoder?.release() }
             track = null; decoder = null; rate = 0
@@ -227,6 +232,7 @@ class GuestAudioPlayer(
                 val pcm = ByteArray(bi.size)
                 val buf = dec.getOutputBuffer(out)!!
                 buf.position(bi.offset); buf.get(pcm)
+                AudioVisualizer.feedPcm16(pcm, pcm.size, rate, channels, bi.presentationTimeUs)
                 t.write(pcm, 0, pcm.size) // bloqueia se o AudioTrack está cheio: é o que dá o ritmo
             }
             dec.releaseOutputBuffer(out, false)

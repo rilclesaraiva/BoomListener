@@ -371,6 +371,7 @@ class PartyHostController(
         if (!readyFrom.containsAll(expectedReady()) && now() < startDeadline) return
         starting = false
         anchorAt = now() + GO_LEAD_MS
+        com.boomlistener.core.common.DiagnosticLog.log("party", "âncora: anfitrião manda Start fluxo=$stream pos=$anchorPos prontos=${readyFrom.size}/${expectedReady().size}")
         transport.broadcast(PartyMessage.Start(anchorPos, anchorAt, stream).toJson().toByteArray())
     }
 
@@ -464,6 +465,8 @@ class PartyGuestController(
     private val onSettings: (guestControl: Boolean) -> Unit = {},
     /** Votos para pular a faixa: [count] de [needed] (0 = nenhuma votação). */
     private val onSkipVotes: (count: Int, needed: Int) -> Unit = { _, _ -> },
+    /** Segurando o começo (áudio pronto, esperando a hora marcada ou os outros): a barra do player fica parada. */
+    private val onHolding: (Boolean) -> Unit = {},
     /** O anfitrião pediu a capa de uma faixa minha: o app lê e devolve por [sendCover]. */
     private val onNeedCover: (trackKey: String) -> Unit = {},
     /** Chegou a capa de uma faixa de outra pessoa. */
@@ -481,6 +484,7 @@ class PartyGuestController(
     private var anchorAtHost = 0L
     /** O áudio já está pronto, mas o começo marcado pelo anfitrião ainda não chegou: segura até lá. */
     private var holdingStart = false
+        set(value) { if (field != value) { field = value; onHolding(value) } }
 
     /** Pausei só para mim: a sala segue, e ao voltar eu pulo para onde ela está. */
     private var localPaused = false
@@ -502,6 +506,7 @@ class PartyGuestController(
             is PartyMessage.Pong -> if (m.id != selfId) synchronized(lock) { clock.add(ClockSample(m.sentAt, m.remoteAt, now())) }
             is PartyMessage.Play -> onPlay(m)
             is PartyMessage.Start -> synchronized(lock) {
+                com.boomlistener.core.common.DiagnosticLog.log("party", "âncora: Start fluxo=${m.stream} (meu=$stream) pos=${m.positionMs} hora=${m.atHostMs}")
                 if (m.stream == stream) { anchorPos = m.positionMs; anchorAtHost = m.atHostMs; playing = true }
             }
             is PartyMessage.Pause -> synchronized(lock) {
@@ -511,6 +516,7 @@ class PartyGuestController(
                 trackKey?.let { onNowPlaying(NowPlaying(nowOwner, it, false)) }
             }
             is PartyMessage.Seek -> synchronized(lock) {
+                com.boomlistener.core.common.DiagnosticLog.log("party", "âncora: Seek fluxo=${m.stream} (meu=$stream) pos=${m.positionMs} hora=${if (m.atHostMs == HOLD_AT) "SEGURA" else m.atHostMs.toString()}")
                 anchorPos = m.positionMs; anchorAtHost = m.atHostMs
                 holdingStart = false
                 if (m.stream != stream) { stream = m.stream; audio.startStream(m.stream, m.positionMs) }
@@ -600,6 +606,7 @@ class PartyGuestController(
         synchronized(lock) {
             anchorPos = m.positionMs; anchorAtHost = m.atHostMs; playing = true
             holdingStart = false
+            com.boomlistener.core.common.DiagnosticLog.log("party", "âncora: Play fluxo=${m.stream} pos=${m.positionMs} hora=${if (m.atHostMs == HOLD_AT) "SEGURA" else m.atHostMs.toString()}")
             if (m.stream != stream || m.trackKey != trackKey) {
                 stream = m.stream; trackKey = m.trackKey
                 audio.startStream(m.stream, m.positionMs)

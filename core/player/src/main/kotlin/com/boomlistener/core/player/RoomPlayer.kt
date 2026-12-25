@@ -68,7 +68,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
         return State.Builder()
             .setAvailableCommands(commands)
             .setPlayWhenReady(s.isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setPlaybackState(if (hasItem) Player.STATE_READY else Player.STATE_IDLE)
+            .setPlaybackState(if (!hasItem) Player.STATE_IDLE else if (s.buffering) Player.STATE_BUFFERING else Player.STATE_READY)
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(0)
             .setContentPositionMs(PositionSupplier { room.positionMs() })

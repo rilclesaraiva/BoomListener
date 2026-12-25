@@ -11,6 +11,8 @@ android {
 
 dependencies {
     implementation(project(":core:common"))
+    // AudioVisualizer: a sala toca fora do ExoPlayer e alimenta o visualizador da capa.
+    implementation(project(":core:player"))
     implementation(libs.okhttp)
     implementation(libs.webrtc)
     implementation(libs.kotlinx.coroutines.android)

@@ -79,6 +79,21 @@ class PartyEngine(
     /** Votação para pular a faixa que toca (0 votos = não há votação). */
     val skipVotes: StateFlow<SkipVoteStatus> = _skipVotes.asStateFlow()
 
+    private val _waiting = MutableStateFlow(false)
+
+    /**
+     * O som desta pessoa ainda não está tocando de verdade: carregando (pré-carga ou recarga) ou segurando o começo
+     * até os outros terem o áudio. O player mostra "carregando" e a barra espera, em vez de correr sem som.
+     */
+    val waiting: StateFlow<Boolean> = _waiting.asStateFlow()
+
+    @Volatile private var audioBuffering = false
+    @Volatile private var holding = false
+
+    private fun updateWaiting() { _waiting.value = audioBuffering || holding }
+
+    private fun onHolding(on: Boolean) { holding = on; updateWaiting() }
+
     private val _guestControl = MutableStateFlow(false)
 
     /** Todos controlam a sala (interruptor do anfitrião); o convidado fica sabendo pelo anfitrião. */
@@ -135,7 +150,8 @@ class PartyEngine(
             onCover = ::onCoverReceived,
         )
         // O que o convidado "de volta para casa" fala (hoje só o "pronto") vai direto ao anfitrião.
-        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player, onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) })
+        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player,
+            onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) }, onHolding = ::onHolding)
         // O relógio do anfitrião é o próprio: uma medida com ida e volta zero basta.
         val t = now()
         loopback.onMessage(PartyMessage.Pong(HOST_ID, t, t).toJson().toByteArray())
@@ -187,6 +203,7 @@ class PartyEngine(
             onRoster = { people -> _roster.value = people.associate { it.id to it.name } },
             onSettings = { _guestControl.value = it },
             onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) },
+            onHolding = ::onHolding,
             onNeedCover = { key -> scope.launch { coverProvider(key)?.let { guest?.sendCover(key, it) } } },
             onCover = ::onCoverReceived,
         )
@@ -247,11 +264,12 @@ class PartyEngine(
         guest?.close(); guest = null
         audio?.release(); audio = null
         _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
-        _localPaused.value = false; _guestControl.value = false; _skipVotes.value = SkipVoteStatus(0, 0)
+        _localPaused.value = false; audioBuffering = false; holding = false; _waiting.value = false; _guestControl.value = false; _skipVotes.value = SkipVoteStatus(0, 0)
         com.boomlistener.core.common.RoomArtwork.clear()
     }
 
     private fun onHostAudioState(state: AudioState) {
+        audioBuffering = state == AudioState.Buffering; updateWaiting()
         when (state) {
             AudioState.Playing -> local?.onAudioState(state)
             AudioState.Ended -> host?.onTrackEnded()
@@ -260,6 +278,7 @@ class PartyEngine(
     }
 
     private fun onGuestAudioState(state: AudioState) {
+        audioBuffering = state == AudioState.Buffering; updateWaiting()
         guest?.onAudioState(state)
     }
 
