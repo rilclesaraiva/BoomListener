@@ -40,7 +40,11 @@ internal fun nowPlayingViewModel(): NowPlayingViewModel {
 @Composable
 internal fun rememberArtwork(viewModel: NowPlayingViewModel, uri: String?, sizePx: Int): ImageBitmap? {
     // Muda quando alguma tag foi editada: a capa é lida de novo.
-    val version by viewModel.libraryVersion.collectAsStateWithLifecycle()
+    // Capa de música da sala: refaz quando chega capa nova. Música desta biblioteca: só quando tags mudam (cada capa
+    // que chegava da sala trocava a chave de todas e a capa da música atual era carregada de novo, piscando).
+    val roomVersion by viewModel.libraryVersion.collectAsStateWithLifecycle()
+    val tagsVersion by viewModel.tagsVersion.collectAsStateWithLifecycle()
+    val version = if (uri?.startsWith("party:") == true) roomVersion else tagsVersion
     val cacheKey = "$uri|$sizePx|$version"
     // Capa já vista começa pronta (da memória), sem passar pela inicial: ao
     // trocar a fila (ex.: aleatório), o carrossel monta a página de novo e a

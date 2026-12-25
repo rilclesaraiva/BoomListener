@@ -54,6 +54,9 @@ internal class NowPlayingViewModel(
     val libraryVersion: StateFlow<Int> = combine(library.version, com.boomlistener.core.common.RoomArtwork.version) { a, b -> a + b }
         .stateIn(viewModelScope, SharingStarted.Eagerly, library.version.value)
 
+    /** Só as tags editadas (sem as capas que chegam da sala): vale para as músicas desta biblioteca. */
+    val tagsVersion: StateFlow<Int> get() = library.version
+
     /** Mostrando a letra no lugar da capa? */
     private val _showLyrics = MutableStateFlow(false)
     val showLyrics: StateFlow<Boolean> = _showLyrics.asStateFlow()

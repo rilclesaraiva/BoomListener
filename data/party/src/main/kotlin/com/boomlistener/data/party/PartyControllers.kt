@@ -426,7 +426,9 @@ class PartyHostController(
     private fun wantCovers() {
         val wanted = buildList {
             trackKey?.let { add(owner to it) }
-            queue.forEach { add(it.ownerId to it.trackKey) }
+            // Só as próximas: com a fila inteira (o Mix traz centenas) o guarda de capas do aparelho enchia e jogava fora
+            // a da música que toca, e cada capa nova ainda mandava redesenhar todas as outras.
+            queue.take(COVER_QUEUE_AHEAD).forEach { add(it.ownerId to it.trackKey) }
         }.distinct()
         val ids = wanted.map { coverId(it.first, it.second) }.toSet()
         covers.keys.retainAll(ids)
@@ -678,3 +680,6 @@ class PartyGuestController(
         readyStream?.let { send(PartyMessage.Ready(it).toJson().toByteArray()) }
     }
 }
+
+/** Quantas músicas da fila (além da que toca) têm a capa pedida de antemão. */
+const val COVER_QUEUE_AHEAD = 8

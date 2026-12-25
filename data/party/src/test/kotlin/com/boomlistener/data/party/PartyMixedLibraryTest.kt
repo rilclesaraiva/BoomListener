@@ -334,6 +334,17 @@ class PartyMixedLibraryTest {
     }
 
     @Test
+    fun capasSoSaoPedidasParaAsProximasDaFila() {
+        val r = T()
+        r.host.onGuestConnected("ana")
+        fromGuest(r.host, "ana", PartyMessage.Catalog((1..40).map { entry("ana", "m$it") }))
+        (1..40).forEach { r.host.request("ana", "m$it") } // m1 toca, m2..m40 na fila (o Mix manda centenas)
+        val asked = r.to("ana").filterIsInstance<PartyMessage.NeedCover>().map { it.trackKey }.toSet()
+        assertEquals(1 + COVER_QUEUE_AHEAD, asked.size)
+        assertTrue("m1" in asked && "m2" in asked && "m40" !in asked)
+    }
+
+    @Test
     fun capaQueNinguemPediuOuGrandeDemaisEhIgnorada() {
         val r = room()
         r.host.request("ana", "a2")
