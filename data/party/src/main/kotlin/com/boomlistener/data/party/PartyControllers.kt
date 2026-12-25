@@ -251,6 +251,9 @@ class PartyHostController(
                 publishCatalog()
             }
             is PartyMessage.Request -> request(message.ownerId, message.trackKey)
+            is PartyMessage.MoveQueued -> synchronized(lock) {
+                if (guest in present && controlDecision(ControlAction.MOVE, present.size) == ControlDecision.Do) moveQueued(message.from, message.to)
+            }
             is PartyMessage.Control -> onControl(guest, message)
             is PartyMessage.Ready -> synchronized(lock) {
                 if (starting && message.stream == stream) { readyFrom += guest; maybeStart() }
@@ -270,9 +273,19 @@ class PartyHostController(
                     ControlAction.RESUME -> resume(positionMs())
                     ControlAction.SEEK -> seek(m.positionMs.coerceAtLeast(0L))
                     ControlAction.SKIP -> advance()
+                    ControlAction.MOVE -> Unit // a ordem da fila vem em MoveQueued
                 }
                 ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance()
             }
+        }
+    }
+
+    /** Muda a ordem da fila: a música na posição [from] (sem contar a que toca) vai para [to]. */
+    fun moveQueued(from: Int, to: Int) {
+        synchronized(lock) {
+            if (from !in queue.indices || to !in queue.indices || from == to) return
+            queue.add(to, queue.removeAt(from))
+            publishQueue()
         }
     }
 
@@ -434,6 +447,11 @@ class PartyGuestController(
     /** Pede ao anfitrião para pausar, retomar, mexer na barra ou pular (ele decide pela regra da sala). */
     fun control(action: ControlAction, positionMs: Long = 0L) {
         send(PartyMessage.Control(action, positionMs).toJson().toByteArray())
+    }
+
+    /** Pede ao anfitrião para mudar a ordem da fila (ele decide pela regra da sala). */
+    fun moveQueued(from: Int, to: Int) {
+        send(PartyMessage.MoveQueued(from, to).toJson().toByteArray())
     }
 
     /** Pede uma faixa (minha ou de outra pessoa) para a fila da sala. */

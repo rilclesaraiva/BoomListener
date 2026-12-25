@@ -225,4 +225,34 @@ private class FakeAudio2 : PartyAudioOut {
     override fun skipBefore(positionMs: Long) = Unit
     override fun setSpeed(speed: Float) = Unit
     override fun setPaused(paused: Boolean) = Unit
+
+    // ---- ordem da fila ----
+
+    private fun lastQueue(r: T) = r.to(null).filterIsInstance<PartyMessage.Queue>().last().items.map { it.trackKey }
+
+    @Test
+    fun anfitriaoMudaAOrdemDaFila() {
+        val r = room()
+        r.host.request("host", "h2"); r.host.request("ana", "a2"); r.host.request("bia", "b1")
+        assertEquals(listOf("a2", "b1"), lastQueue(r))
+        r.host.moveQueued(0, 1)
+        assertEquals(listOf("b1", "a2"), lastQueue(r))
+        r.host.moveQueued(5, 0) // fora da fila: nada muda
+        assertEquals(listOf("b1", "a2"), lastQueue(r))
+    }
+
+    @Test
+    fun convidadoSoMudaAFilaComDuasPessoas() {
+        val three = room()
+        three.host.request("host", "h2"); three.host.request("ana", "a2"); three.host.request("bia", "b1")
+        fromGuest(three.host, "ana", PartyMessage.MoveQueued(0, 1))
+        assertEquals(listOf("a2", "b1"), lastQueue(three)) // 3 pessoas: só o anfitrião
+
+        val two = T()
+        two.host.setOwnCatalog(listOf(entry("host", "h1"), entry("host", "h2"), entry("host", "h3")))
+        two.host.onGuestConnected("ana")
+        two.host.request("host", "h1"); two.host.request("host", "h2"); two.host.request("host", "h3")
+        fromGuest(two.host, "ana", PartyMessage.MoveQueued(0, 1))
+        assertEquals(listOf("h3", "h2"), lastQueue(two))
+    }
 }

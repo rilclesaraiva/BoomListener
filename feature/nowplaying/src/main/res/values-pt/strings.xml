@@ -93,4 +93,5 @@
     <string name="feature_nowplaying_sleep_minutes_label">Minutos</string>
     <string name="feature_nowplaying_sleep_back">Voltar</string>
     <string name="feature_nowplaying_sleep_preset">%d min</string>
+    <string name="feature_nowplaying_party">Ouvindo junto</string>
 </resources>

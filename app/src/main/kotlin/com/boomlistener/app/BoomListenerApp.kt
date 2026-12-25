@@ -528,8 +528,14 @@ fun BoomListenerApp() {
         BackHandler(enabled = !entryState.isAtLeast(Lifecycle.State.RESUMED)) {}
 
         // Por último: fica por cima de tudo e tem prioridade no "voltar".
+        val partyOpen by PartyData.active.collectAsStateWithLifecycle()
         PlayerSheet(
             state = playerSheet,
+            partyActive = partyOpen,
+            onOpenParty = {
+                playerSheet.collapse()
+                openFromPlayer { navController.navigateToParty() }
+            },
             // Tocar no artista dentro do player: fecha o player e abre o perfil.
             onOpenArtist = { name ->
                 playerSheet.collapse()

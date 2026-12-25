@@ -92,4 +92,5 @@
     <string name="feature_nowplaying_sleep_minutes_label">Minutos</string>
     <string name="feature_nowplaying_sleep_back">Volver</string>
     <string name="feature_nowplaying_sleep_preset">%d min</string>
+    <string name="feature_nowplaying_party">Escuchando juntos</string>
 </resources>

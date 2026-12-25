@@ -24,11 +24,22 @@ import kotlinx.coroutines.flow.stateIn
  * notificação de mídia). Quem controla segue `controlDecision`.
  */
 internal class PartyRoomPlayback(private val engine: PartyEngine, scope: CoroutineScope) : RoomPlayback {
+    // TEMPORÁRIO (sai antes de qualquer release): o que o player da sala recebeu, para achar por que título,
+    // duração e fila podem chegar vazios no convidado.
+    private var lastLog = ""
+
     override val state: StateFlow<RoomPlayerState> = combine(
         engine.state, engine.nowPlaying, engine.queue, engine.catalog, engine.roster,
     ) { room, playing, queue, catalog, roster ->
         val reconnecting = room is RoomState.Reconnecting // a sala segue no player enquanto o app tenta voltar
         val inRoom = room is RoomState.Hosting || room is RoomState.InRoom
+        if (inRoom || reconnecting) {
+            fun known(owner: String, key: String) = catalog.any { it.ownerId == owner && it.trackKey == key }
+            val line = "player: tocando=${playing?.ownerId}:${playing?.trackKey?.takeLast(24)} achou=${playing?.let { known(it.ownerId, it.trackKey) }} " +
+                "catalogo=${catalog.size} donos=${catalog.map { it.ownerId }.distinct()} fila=${queue.size} " +
+                "filaAchadas=${queue.count { known(it.ownerId, it.trackKey) }} eu=${engine.selfId}"
+            if (line != lastLog) { lastLog = line; com.boomlistener.core.common.DiagnosticLog.log("party", line) }
+        }
         val items = roomTracks(playing, queue, catalog, engine.selfId).map { t ->
             // Faixa de outra pessoa: o endereço dela não vale neste aparelho (poderia cair noutra música daqui).
             val uri = if (t.own) t.trackKey else "party:${t.ownerId}:${t.trackKey}"
@@ -53,6 +64,8 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
     override fun seekTo(positionMs: Long) = engine.seek(positionMs)
 
     override fun next() = engine.skip()
+
+    override fun moveQueued(from: Int, to: Int) = engine.moveQueued(from, to)
 
     override fun addOwn(uri: String) = engine.request(engine.selfId, uri)
 }

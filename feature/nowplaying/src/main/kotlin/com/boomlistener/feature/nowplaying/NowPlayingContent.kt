@@ -95,6 +95,8 @@ internal fun NowPlayingContent(
     onOpenArtist: (artistName: String) -> Unit,
     onEditTags: (trackUri: String) -> Unit,
     modifier: Modifier = Modifier,
+    partyActive: Boolean = false,
+    onOpenParty: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val item = state.item
@@ -152,6 +154,16 @@ internal fun NowPlayingContent(
                     }
                     // O "x de y" agora fica na fila; o topo só tem os botões.
                     Spacer(Modifier.weight(1f))
+                    // Sala de ouvir junto aberta: o ícone avisa e leva até ela.
+                    if (partyActive) {
+                        IconButton(onClick = onOpenParty) {
+                            Icon(
+                                BoomIcons.Group,
+                                stringResource(R.string.feature_nowplaying_party),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     if (item != null) {
                         BoomMoreMenu(
                             actions = listOfNotNull(

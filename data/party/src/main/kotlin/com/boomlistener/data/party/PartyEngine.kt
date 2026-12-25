@@ -293,6 +293,9 @@ class PartyEngine(
     /** Pula para a próxima da fila: o anfitrião na hora; convidado pede (2 pessoas: vale; 3+: precisa de maioria). */
     fun skip() { host?.onTrackEnded() ?: guest?.control(ControlAction.SKIP) }
 
+    /** Muda a ordem da fila (a música na posição [from] da fila, sem contar a que toca, vai para [to]). */
+    fun moveQueued(from: Int, to: Int) { host?.moveQueued(from, to) ?: guest?.moveQueued(from, to) }
+
     /** Oferece de novo as músicas desta pessoa (a biblioteca mudou). */
     fun refreshLibrary() {
         host?.setOwnCatalog(ownCatalog())

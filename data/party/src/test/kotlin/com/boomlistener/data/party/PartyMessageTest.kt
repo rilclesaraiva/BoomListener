@@ -21,6 +21,7 @@ class PartyMessageTest {
         roundTrip(PartyMessage.Control(ControlAction.SEEK, 42_000))
         roundTrip(PartyMessage.Control(ControlAction.SKIP))
         roundTrip(PartyMessage.Kicked)
+        roundTrip(PartyMessage.MoveQueued(2, 0))
     }
 
     @Test
