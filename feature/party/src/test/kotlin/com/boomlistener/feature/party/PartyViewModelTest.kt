@@ -159,4 +159,25 @@ class PartyViewModelTest {
         val all = (1..500).map { entry("Música $it") }
         assertEquals(60, vm.matches(all, "").size)
     }
+
+    @Test
+    fun linkDeConviteEntraNaSalaDoCodigo() = runTest {
+        val rig = Rig(this)
+        rig.vm.joinFromInvite("k7m2qx"); runCurrent()
+        assertEquals(RoomState.Joining("K7M-2QX"), rig.engine.state.value)
+        assertEquals(PartyTab.Join, rig.vm.form.value.tab)
+        assertEquals("K7M2QX", rig.channels.single().code)
+        rig.vm.leave()
+    }
+
+    @Test
+    fun linkDeConviteNaoDerrubaASalaAtual() = runTest {
+        val rig = Rig(this)
+        rig.vm.create(); runCurrent()
+        val hosting = rig.engine.state.value
+        assertTrue(hosting is RoomState.Hosting)
+        rig.vm.joinFromInvite("9ABCDE"); runCurrent()
+        assertEquals(hosting, rig.engine.state.value)
+        rig.vm.leave()
+    }
 }

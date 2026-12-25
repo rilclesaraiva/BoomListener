@@ -19,11 +19,15 @@ import com.boomlistener.core.datastore.PreferencesData
 import com.boomlistener.core.datastore.UserPreferences
 import com.boomlistener.core.designsystem.component.BoomStatusBarScrim
 import com.boomlistener.core.designsystem.theme.BoomTheme
+import com.boomlistener.data.party.parseRoomInvite
 
 /** Pedidos vindos de fora da tela (ex.: tocar no aviso de lançamento). */
 internal object AppRequests {
     val openReleases = MutableStateFlow(false)
     val openWrapped = MutableStateFlow(false)
+
+    /** Código de um link ou QR de convite da party aberto fora do app. */
+    val partyInvite = MutableStateFlow<String?>(null)
 }
 
 /** Menor largura (dp) a partir da qual a tela é de tablet (a mesma divisa do Android). */
@@ -64,6 +68,10 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(ReleaseAlerts.EXTRA_OPEN_RELEASES, false) == true) {
             AppRequests.openReleases.value = true
             intent.removeExtra(ReleaseAlerts.EXTRA_OPEN_RELEASES)
+        }
+        parseRoomInvite(intent?.dataString)?.let { code ->
+            AppRequests.partyInvite.value = code
+            intent?.data = null // o mesmo link não vale duas vezes (ex.: ao girar a tela)
         }
         if (intent?.getBooleanExtra(WrappedNotification.EXTRA_OPEN_WRAPPED, false) == true) {
             AppRequests.openWrapped.value = true

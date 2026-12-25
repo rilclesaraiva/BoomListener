@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -37,6 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -44,10 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.boomlistener.core.designsystem.component.BoomCodeField
 import com.boomlistener.core.designsystem.component.BoomIcons
+import com.boomlistener.core.common.QrCode
+import com.boomlistener.core.common.shareLink
 import com.boomlistener.core.designsystem.component.BoomPageTitle
+import com.boomlistener.core.designsystem.component.BoomQrCode
 import com.boomlistener.core.designsystem.component.BoomScreenScaffold
 import com.boomlistener.core.designsystem.component.BoomSearchField
 import com.boomlistener.data.party.RoomFailure
+import com.boomlistener.data.party.roomInviteLink
 import com.boomlistener.data.party.RoomPerson
 import com.boomlistener.data.party.RoomRequest
 import com.boomlistener.data.party.RoomState
@@ -179,6 +188,7 @@ private fun InRoomContent(code: String, viewModel: PartyViewModel, onLeave: () -
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    InviteSection(code)
     MusicSection(viewModel, canControl = false)
     OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
 }
@@ -200,6 +210,7 @@ private fun HostingContent(room: RoomState.Hosting, viewModel: PartyViewModel) {
             }
         }
     }
+    InviteSection(room.code)
     if (room.suggestNewCode) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
             Text(
@@ -261,6 +272,38 @@ private fun PersonRow(person: RoomPerson, onRemove: () -> Unit) {
             }
         },
     )
+}
+
+/** Compartilhar o link da sala e mostrar o QR para outro celular apontar a câmera (o app não usa a câmera). */
+@Composable
+private fun InviteSection(code: String) {
+    val context = LocalContext.current
+    val link = roomInviteLink(code) ?: return
+    var showQr by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.feature_party_invite_title)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { context.shareLink(link, title) }) { Text(stringResource(R.string.feature_party_share_link)) }
+        OutlinedButton(onClick = { showQr = !showQr }) {
+            Text(stringResource(if (showQr) R.string.feature_party_hide_qr else R.string.feature_party_show_qr))
+        }
+    }
+    if (showQr) {
+        val matrix = remember(link) { QrCode.encode(link) }
+        if (matrix != null) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BoomQrCode(
+                    matrix = matrix,
+                    description = stringResource(R.string.feature_party_qr_description, code),
+                    modifier = Modifier.widthIn(max = 280.dp),
+                )
+                Text(
+                    stringResource(R.string.feature_party_qr_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 private fun copyCode(context: Context, code: String) {

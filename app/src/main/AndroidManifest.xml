@@ -60,6 +60,22 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Convite da party: boomlistener://party?code=XXXXXX (aberto pela página do projeto). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="boomlistener" android:host="party" />
+            </intent-filter>
+            <!-- Mesmo convite pelo link da página (só abre direto se a pessoa ligar os links do app nas configurações do Android). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="rilclesaraiva.github.io" />
+                <data android:path="/BoomListener/party" />
+                <data android:pathPrefix="/BoomListener/party/" />
+            </intent-filter>
         </activity>
 
         <!-- "Abrir com": player pequeno por cima do app de onde veio o arquivo de áudio. -->

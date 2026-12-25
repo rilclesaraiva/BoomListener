@@ -19,6 +19,12 @@
     <string name="feature_party_err_dismiss">OK</string>
     <string name="feature_party_host_code">Código da sala</string>
     <string name="feature_party_copy">Copiar código</string>
+    <string name="feature_party_invite_title">Entre na minha sala no BoomListener</string>
+    <string name="feature_party_share_link">Compartilhar link</string>
+    <string name="feature_party_show_qr">Mostrar QR code</string>
+    <string name="feature_party_hide_qr">Esconder QR code</string>
+    <string name="feature_party_qr_description">QR code para entrar na sala %1$s</string>
+    <string name="feature_party_qr_hint">Aponte a câmera de outro celular para cá ou mande o link. Abrir o link entra na sala.</string>
     <string name="feature_party_people">Pessoas</string>
     <string name="feature_party_nobody">Esperando as pessoas entrarem…</string>
     <string name="feature_party_connecting">Conectando…</string>

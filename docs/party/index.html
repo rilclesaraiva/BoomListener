@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Join a BoomListener room</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fffbff; --fg: #1d1b1e; --muted: #5f5b60; --accent: #6750a4; --on-accent: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141218; --fg: #e6e1e6; --muted: #aaa5ab; --accent: #cfbcff; --on-accent: #381e72; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 28rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+  p { color: var(--muted); }
+  .code { font-size: 2.5rem; letter-spacing: .15em; font-weight: 700; color: var(--fg); margin: 1.5rem 0; }
+  a.button { display: inline-block; background: var(--accent); color: var(--on-accent); text-decoration: none; padding: .8rem 1.5rem; border-radius: 2rem; font-weight: 600; }
+  a.link { color: var(--accent); }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Listen together on BoomListener</h1>
+  <div id="with-code" hidden>
+    <p>You were invited to a room. Open the app to join it.</p>
+    <div class="code" id="code"></div>
+    <a class="button" id="open" href="#">Open in BoomListener</a>
+    <p>The code stays in your browser: this page does not send it anywhere.</p>
+  </div>
+  <div id="no-code" hidden>
+    <p>This link has no room code. Ask your friend to share the room link again, or type the code inside the app (Listen together → Join).</p>
+  </div>
+  <p>Don't have the app yet? <a class="link" href="https://github.com/rilclesaraiva/BoomListener/releases/latest">Get BoomListener</a> (free, no ads, no account).</p>
+</main>
+<script>
+  (function () {
+    var raw = (location.hash || "").replace(/^#/, "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+    if (raw.length !== 6) { document.getElementById("no-code").hidden = false; return; }
+    document.getElementById("with-code").hidden = false;
+    document.getElementById("code").textContent = raw.slice(0, 3) + "-" + raw.slice(3);
+    var target = "boomlistener://party?code=" + raw;
+    document.getElementById("open").href = target;
+    // Tenta abrir o app sozinho; se não estiver instalado, a página fica com o botão e o link de download.
+    setTimeout(function () { location.href = target; }, 300);
+  })();
+</script>
+</body>
+</html>

@@ -295,6 +295,15 @@ fun BoomListenerApp() {
             navController.navigateToWrapped(com.boomlistener.data.wellbeing.StatsPeriod.ThisYear.name)
         }
     }
+    // Abriu um link ou QR de convite: vai para a tela da party (ela entra na sala).
+    val partyInvite by AppRequests.partyInvite.collectAsState()
+    LaunchedEffect(partyInvite) {
+        if (partyInvite != null) {
+            navController.currentBackStackEntryFlow.first()
+            playerSheet.collapse()
+            navController.navigateToParty()
+        }
+    }
     LaunchedEffect(openReleasesRequest) {
         if (openReleasesRequest) {
             AppRequests.openReleases.value = false
@@ -402,7 +411,7 @@ fun BoomListenerApp() {
                 onOpenTagAudit = navController::navigateToTagAudit,
                 onTestReleaseAlert = { index -> ReleaseAlerts.sendTest(context, index) },
             )
-            partyScreen(onBack = back)
+            partyScreen(onBack = back, invite = AppRequests.partyInvite, onInviteHandled = { AppRequests.partyInvite.value = null })
             historyScreen(
                 onBack = back,
                 songMenu = HistorySongMenu(

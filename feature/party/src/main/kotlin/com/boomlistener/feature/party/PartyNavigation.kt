@@ -4,7 +4,10 @@
 package com.boomlistener.feature.party
 
 import android.os.Build
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -16,12 +19,17 @@ import com.boomlistener.data.party.PartyData
 import com.boomlistener.data.party.PartyPrefs
 import com.boomlistener.data.party.PartyTrack
 import com.boomlistener.data.profile.ProfileData
+import kotlinx.coroutines.flow.StateFlow
 
 const val PARTY_ROUTE = "party"
 
 fun NavController.navigateToParty() = navigateOnce(PARTY_ROUTE) { launchSingleTop = true }
 
-fun NavGraphBuilder.partyScreen(onBack: () -> Unit) {
+/**
+ * [invite] é o código de um link ou QR que a pessoa abriu fora do app (ou `null`); a tela entra na sala e avisa por
+ * [onInviteHandled].
+ */
+fun NavGraphBuilder.partyScreen(onBack: () -> Unit, invite: StateFlow<String?>, onInviteHandled: () -> Unit) {
     composable(PARTY_ROUTE) {
         val context = LocalContext.current.applicationContext
         val viewModel = viewModel {
@@ -37,6 +45,10 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit) {
                     )
                 },
             )
+        }
+        val pending by invite.collectAsStateWithLifecycle()
+        LaunchedEffect(pending) {
+            pending?.let { viewModel.joinFromInvite(it); onInviteHandled() }
         }
         BoomNavScreen(this) {
             PartyScreen(viewModel = viewModel, onBack = onBack)

@@ -76,6 +76,18 @@ internal class PartyViewModel(
         }
     }
 
+    /**
+     * Abriu um link ou QR de convite: entra na sala do código, se a pessoa não
+     * está em outra. Dentro de uma sala (ou entrando em uma) o link é ignorado,
+     * para um toque sem querer não derrubar a sala atual.
+     */
+    fun joinFromInvite(code: String) {
+        val current = state.value
+        if (current !is RoomState.Idle && current !is RoomState.Failed) return
+        _form.update { it.copy(tab = PartyTab.Join, code = code.uppercase().filter(Char::isLetterOrDigit).take(MAX_CODE_INPUT)) }
+        join()
+    }
+
     /** Fecha o aviso de erro e volta para a entrada. */
     fun dismissFailure() { if (state.value is RoomState.Failed) engine.leave() }
 
