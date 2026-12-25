@@ -31,13 +31,13 @@ private class FakeAudio : PartyAudioOut {
     val packets = mutableListOf<ByteArray>()
     val skips = mutableListOf<Long>()
     val speeds = mutableListOf<Float>()
-    var paused = false
+    var isPaused = false
     override fun startStream(id: Int, positionMs: Long) { streams += id to positionMs }
     override fun onPacket(bytes: ByteArray) { packets += bytes }
     override fun positionMs() = position
     override fun skipBefore(positionMs: Long) { skips += positionMs }
     override fun setSpeed(speed: Float) { speeds += speed }
-    override fun setPaused(paused: Boolean) { this.paused = paused }
+    override fun setPaused(paused: Boolean) { isPaused = paused }
 }
 
 class PartyControllersTest {
@@ -184,10 +184,10 @@ class PartyControllersTest {
         val r = GuestRig()
         r.deliver(PartyMessage.Play("host", "k1", 1_000, 0, 3))
         assertEquals(listOf(3 to 1_000L), r.audio.streams)
-        assertFalse(r.audio.paused)
-        r.deliver(PartyMessage.Pause(5_000, 0)); assertTrue(r.audio.paused)
+        assertFalse(r.audio.isPaused)
+        r.deliver(PartyMessage.Pause(5_000, 0)); assertTrue(r.audio.isPaused)
         r.deliver(PartyMessage.Play("host", "k1", 5_000, 0, 3))
-        assertEquals(1, r.audio.streams.size); assertFalse(r.audio.paused)
+        assertEquals(1, r.audio.streams.size); assertFalse(r.audio.isPaused)
         r.deliver(PartyMessage.Play("host", "k1", 5_000, 0, 4)) // fluxo novo
         assertEquals(2, r.audio.streams.size)
         r.deliver(PartyMessage.Play("host", "k2", 0, 0, 4)) // faixa nova no mesmo número: também recomeça
