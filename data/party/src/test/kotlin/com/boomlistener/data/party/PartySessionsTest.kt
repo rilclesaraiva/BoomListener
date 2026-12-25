@@ -49,6 +49,8 @@ private class HostEvents : HostListener {
     override fun onGuestMessage(guest: String, data: ByteArray) { log += "msg:$guest:${String(data)}" }
     override fun onGuestLeft(guest: String) { log += "left:$guest" }
     override fun onGuestFailed(guest: String) { log += "failed:$guest" }
+    override fun onJoinRequest(guest: String, name: String) { log += "request:$guest:$name" }
+    override fun onJoinExpired(guest: String) { log += "expired:$guest" }
 }
 
 private class GuestEvents : GuestListener {
@@ -258,6 +260,79 @@ class PartySessionsTest {
         assertEquals(1, novo.count("offer", "c"))
         s.stop()
         assertTrue(novo.closed)
+    }
+
+    @Test
+    fun comAprovacaoOPedidoEsperaEASoOfertaVemDepoisDeAceitar() = runTest {
+        val rig = HostRig(this)
+        rig.session.setAutoAccept(false)
+        rig.deliver(SignalMessage("guest", "m1", "join", "a", "Rilcle")); runCurrent()
+        rig.deliver(SignalMessage("guest", "m2", "join", "a", "Rilcle")); runCurrent() // repetição: não duplica
+        assertEquals(listOf("request:a:Rilcle"), rig.events.log)
+        assertEquals(0, rig.channel.count("offer"))
+        rig.session.approve("a"); runCurrent()
+        assertEquals(1, rig.channel.count("offer", "a"))
+        rig.session.approve("a") // já aceito: nada
+        assertEquals(1, rig.peers.created.size)
+        rig.session.stop()
+    }
+
+    @Test
+    fun recusarAvisaOConvidadoENaoCriaConexao() = runTest {
+        val rig = HostRig(this)
+        rig.session.setAutoAccept(false)
+        rig.deliver(SignalMessage("guest", "m1", "join", "a", "Ana")); runCurrent()
+        rig.session.deny("a"); runCurrent()
+        assertEquals(1, rig.channel.count("deny", "a"))
+        assertEquals(0, rig.peers.created.size)
+        rig.session.stop()
+    }
+
+    @Test
+    fun ligarOAutoAceitarAdmiteQuemEstavaEsperando() = runTest {
+        val rig = HostRig(this)
+        rig.session.setAutoAccept(false)
+        rig.deliver(SignalMessage("guest", "m1", "join", "a", "Ana")); rig.deliver(SignalMessage("guest", "m2", "join", "b", "Beto")); runCurrent()
+        rig.session.setAutoAccept(true); runCurrent()
+        assertEquals(1, rig.channel.count("offer", "a")); assertEquals(1, rig.channel.count("offer", "b"))
+        rig.session.stop()
+    }
+
+    @Test
+    fun pedidoSemRespostaCaducaDepoisDeUmMinuto() = runTest {
+        val rig = HostRig(this)
+        rig.session.setAutoAccept(false)
+        rig.deliver(SignalMessage("guest", "m1", "join", "a", "Ana")); runCurrent()
+        advanceTimeBy(GUEST_FIND_ROOM_MS + 1); runCurrent()
+        assertEquals(listOf("request:a:Ana", "expired:a"), rig.events.log)
+        rig.session.approve("a"); runCurrent() // tarde demais: nada
+        assertEquals(0, rig.channel.count("offer"))
+        rig.session.stop()
+    }
+
+    @Test
+    fun salaCheiaRecusaEmVezDeIgnorar() = runTest {
+        val rig = HostRig(this, maxGuests = 1)
+        rig.deliver(fromGuest("join", "a")); runCurrent()
+        rig.deliver(fromGuest("join", "b")); runCurrent()
+        assertEquals(1, rig.channel.count("deny", "b"))
+        rig.session.stop()
+    }
+
+    @Test
+    fun convidadoMandaONomeNoPedidoEPara_aoSerRecusado() = runTest {
+        val peers = FakePeers(); val channel = FakeChannel(); val events = GuestEvents()
+        lateinit var deliver: (SignalMessage) -> Unit
+        val s = GuestSession(this, peers, { cb -> deliver = cb; channel }, events, id = "g1", name = "Ana").also { it.start() }
+        runCurrent()
+        assertEquals("Ana", channel.sent.first { it.type == "join" }.sdp)
+        deliver(SignalMessage("host", "d1", "deny", "g1")); runCurrent()
+        assertTrue(peers.created[0].closed)
+        assertTrue(events.log.any { it.contains("failed") }) // onDenied padrão cai em onFailed
+        val joins = channel.count("join", "g1")
+        advanceTimeBy(20_000); runCurrent()
+        assertEquals(joins, channel.count("join", "g1")) // parou de pedir
+        s.stop()
     }
 
     // ---- convidado ----

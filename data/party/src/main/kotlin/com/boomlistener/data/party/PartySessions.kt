@@ -28,6 +28,15 @@ interface HostListener {
     fun onGuestLeft(guest: String)
     /** O convidado entrou na sala mas não chegou a conectar. */
     fun onGuestFailed(guest: String)
+
+    /**
+     * Alguém pediu para entrar e o anfitrião quer aprovar ("aceitar entradas
+     * sozinho" desligado): chame [HostSession.approve] ou [HostSession.deny].
+     */
+    fun onJoinRequest(guest: String, name: String) {}
+
+    /** O pedido pendente caducou (a pessoa desistiu ou não foi respondida a tempo). */
+    fun onJoinExpired(guest: String) {}
 }
 
 /**
@@ -57,16 +66,44 @@ class HostSession(
 
     private val lock = Any()
     private val guests = mutableMapOf<String, Guest>()
+    private val pending = mutableMapOf<String, String>() // id -> nome, esperando aprovação
     private var channel: SignalChannel? = null
     private var stopped = false
+
+    /**
+     * Entrar sozinho (padrão): quem tem o código entra. Desligado, cada pedido
+     * vira [HostListener.onJoinRequest] e só entra com [approve].
+     */
+    @Volatile var autoAccept: Boolean = true
+        private set
 
     fun start() {
         channel = open(::onSignal)
     }
 
+    /** Liga ou desliga o "aceitar sozinho". Ligar aceita quem estava esperando. */
+    fun setAutoAccept(on: Boolean) {
+        autoAccept = on
+        if (!on) return
+        val waiting = synchronized(lock) { pending.keys.toList().also { pending.clear() } }
+        waiting.forEach { admit(it) }
+    }
+
+    /** O anfitrião aceitou o pedido de [guest]. */
+    fun approve(guest: String) {
+        val known = synchronized(lock) { pending.remove(guest) != null }
+        if (known) admit(guest)
+    }
+
+    /** O anfitrião recusou: o convidado fica sabendo e para de tentar. */
+    fun deny(guest: String) {
+        val known = synchronized(lock) { pending.remove(guest) != null }
+        if (known) channel?.send("deny", guest)
+    }
+
     fun stop() {
         channel?.close()
-        val all = synchronized(lock) { stopped = true; guests.values.toList().also { guests.clear() } }
+        val all = synchronized(lock) { stopped = true; pending.clear(); guests.values.toList().also { guests.clear() } }
         for (g in all) { g.job?.cancel(); g.peer.close() }
     }
 
@@ -110,14 +147,32 @@ class HostSession(
     private fun onSignal(message: SignalMessage) {
         if (message.from != "guest") return
         when (message.type) {
-            "join" -> onJoin(message.guest)
+            "join" -> onJoinRequest(message.guest, message.sdp.orEmpty())
             "answer" -> message.sdp?.let { onAnswer(message.guest, it) }
         }
     }
 
-    private fun onJoin(id: String) {
+    /** "join" leva o nome da pessoa no campo [SignalMessage.sdp] (não há SDP nele). */
+    private fun onJoinRequest(id: String, name: String) {
+        if (autoAccept) { admit(id); return }
+        val isNew = synchronized(lock) {
+            if (stopped || guests.containsKey(id) || pending.containsKey(id)) return
+            pending[id] = name
+            true
+        }
+        if (!isNew) return
+        listener.onJoinRequest(id, name)
+        scope.launch {
+            delay(GUEST_FIND_ROOM_MS)
+            val expired = synchronized(lock) { pending.remove(id) != null }
+            if (expired) listener.onJoinExpired(id)
+        }
+    }
+
+    private fun admit(id: String) {
         val guest = synchronized(lock) {
-            if (stopped || guests.containsKey(id) || guests.size >= maxGuests) return
+            if (stopped || guests.containsKey(id)) return
+            if (guests.size >= maxGuests) { channel?.send("deny", id); return }
             Guest(id).also { guests[id] = it }
         }
         guest.peer = peers.create(object : PartyPeerEvents {
@@ -174,6 +229,9 @@ interface GuestListener {
     fun onDisconnected()
     /** Não achou a sala ou não conseguiu conectar. */
     fun onFailed(roomNotFound: Boolean)
+
+    /** O anfitrião recusou a entrada (ou a sala está cheia). */
+    fun onDenied() { onFailed(roomNotFound = false) }
 }
 
 /**
@@ -188,6 +246,8 @@ class GuestSession(
     private val listener: GuestListener,
     random: SecureRandom = SecureRandom(),
     val id: String = randomGuestId(random),
+    /** Nome mostrado ao anfitrião no pedido de entrada. */
+    private val name: String = "",
 ) {
     private val lock = Any()
     private var channel: SignalChannel? = null
@@ -218,7 +278,7 @@ class GuestSession(
         job = scope.launch {
             var waited = 0L
             while (isActive && offerSdp == null && waited < GUEST_FIND_ROOM_MS) {
-                channel?.send("join", id)
+                channel?.send("join", id, name)
                 delay(SIGNAL_RETRY_MS)
                 waited += SIGNAL_RETRY_MS
             }
@@ -235,6 +295,7 @@ class GuestSession(
     }
 
     private fun onSignal(message: SignalMessage) {
+        if (message.from == "host" && message.type == "deny" && message.guest == id) { denied(); return }
         if (message.from != "host" || message.type != "offer" || message.guest != id) return
         val sdp = message.sdp ?: return
         val p = synchronized(lock) {
@@ -253,6 +314,13 @@ class GuestSession(
             }
             if (!connected) fail(roomNotFound = false)
         }
+    }
+
+    private fun denied() {
+        val p = synchronized(lock) { if (finished || connected) return; finished = true; peer }
+        job?.cancel()
+        p?.close()
+        listener.onDenied()
     }
 
     private fun fail(roomNotFound: Boolean) {
