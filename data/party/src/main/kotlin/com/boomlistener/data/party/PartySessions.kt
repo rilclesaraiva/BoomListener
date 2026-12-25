@@ -184,7 +184,7 @@ class HostSession(
             Guest(id).also { guests[id] = it }
         }
         listener.onJoinAdmitted(id, synchronized(lock) { names.remove(id) }.orEmpty())
-        guest.peer = peers.create(object : PartyPeerEvents {
+        guest.peer = try { peers.create(object : PartyPeerEvents {
             override fun onConnected() {
                 val first = synchronized(lock) { if (guest.connected) false else { guest.connected = true; true } }
                 if (first) listener.onGuestConnected(id)
@@ -198,7 +198,12 @@ class HostSession(
                 if (!known) return // já tratado (desistência ou parada da sala)
                 if (wasConnected) listener.onGuestLeft(id) else listener.onGuestFailed(id)
             }
-        })
+        }) } catch (e: Exception) {
+            // modo offline ou WebRTC indisponível: a pessoa não entra, mas a sala continua de pé
+            synchronized(lock) { guests.remove(id) }
+            listener.onGuestFailed(id)
+            return
+        }
         guest.job = scope.launch {
             val sdp = try { guest.peer.createOffer() } catch (e: Exception) { giveUp(guest); return@launch }
             guest.offer = sdp
@@ -267,7 +272,7 @@ class GuestSession(
     private var job: Job? = null
 
     fun start() {
-        val created = peers.create(object : PartyPeerEvents {
+        val created = try { peers.create(object : PartyPeerEvents {
             override fun onConnected() {
                 val first = synchronized(lock) { if (connected || finished) false else { connected = true; true } }
                 if (first) listener.onConnected()
@@ -281,7 +286,12 @@ class GuestSession(
                 if (alreadyFinished) return // parada pedida ou falha já avisada
                 if (wasConnected) listener.onDisconnected() else listener.onFailed(roomNotFound = false)
             }
-        })
+        }) } catch (e: Exception) {
+            // modo offline ou WebRTC indisponível
+            synchronized(lock) { finished = true }
+            listener.onFailed(roomNotFound = false)
+            return
+        }
         synchronized(lock) { peer = created }
         channel = open(::onSignal)
         job = scope.launch {

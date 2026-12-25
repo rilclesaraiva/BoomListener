@@ -98,7 +98,7 @@ class PartyViewModelTest {
         rig.vm.create()
         runCurrent()
         assertEquals(1, rig.prepared)
-        assertEquals("K7M-2QX", (rig.vm.state.value as RoomState.Hosting).code)
+        assertEquals(RoomState.Hosting("K7M-2QX"), rig.vm.state.value)
         assertEquals("host", rig.channels.single().role)
         rig.vm.leave()
         assertEquals(RoomState.Idle, rig.vm.state.value)
@@ -134,7 +134,7 @@ class PartyViewModelTest {
         rig.vm.create()
         runCurrent()
         rig.vm.dismissFailure()
-        assertTrue(rig.vm.state.value is RoomState.Hosting)
+        assertEquals(RoomState.Hosting("K7M-2QX"), rig.vm.state.value)
         rig.vm.leave()
     }
 
