@@ -215,16 +215,6 @@ class PartyMixedLibraryTest {
         val bytes = AudioPacket.Frame(0x01020304, 9, 0, 23, ByteArray(10)).encode()
         assertEquals(0x01020304, ByteBuffer.wrap(bytes).getInt(1))
     }
-}
-
-private class FakeAudio2 : PartyAudioOut {
-    override val state = AudioState.Idle
-    override fun startStream(id: Int, positionMs: Long) = Unit
-    override fun onPacket(bytes: ByteArray) = Unit
-    override fun positionMs() = 0L
-    override fun skipBefore(positionMs: Long) = Unit
-    override fun setSpeed(speed: Float) = Unit
-    override fun setPaused(paused: Boolean) = Unit
 
     // ---- ordem da fila ----
 
@@ -255,4 +245,14 @@ private class FakeAudio2 : PartyAudioOut {
         fromGuest(two.host, "ana", PartyMessage.MoveQueued(0, 1))
         assertEquals(listOf("h3", "h2"), lastQueue(two))
     }
+}
+
+private class FakeAudio2 : PartyAudioOut {
+    override val state = AudioState.Idle
+    override fun startStream(id: Int, positionMs: Long) = Unit
+    override fun onPacket(bytes: ByteArray) = Unit
+    override fun positionMs() = 0L
+    override fun skipBefore(positionMs: Long) = Unit
+    override fun setSpeed(speed: Float) = Unit
+    override fun setPaused(paused: Boolean) = Unit
 }
