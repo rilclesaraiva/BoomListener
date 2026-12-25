@@ -31,4 +31,8 @@ internal class AppearanceViewModel(
     fun setBackgroundBlur(enabled: Boolean) {
         viewModelScope.launch { repository.setBackgroundBlur(enabled) }
     }
+
+    fun setPredictiveBack(enabled: Boolean) {
+        viewModelScope.launch { repository.setPredictiveBack(enabled) }
+    }
 }

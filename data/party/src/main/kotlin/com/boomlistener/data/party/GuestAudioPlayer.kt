@@ -89,8 +89,10 @@ class GuestAudioPlayer(
     /** Posição da faixa que está saindo agora. */
     override fun positionMs(): Long {
         val t = track
-        val (base, head0) = synchronized(lock) { baseMs to headBase }
-        if (t == null || rate == 0) return base
+        val (base, head0, reloading) = synchronized(lock) { Triple(baseMs, headBase, rebase) }
+        // Faixa nova ou salto pedido, ainda sem som novo: a cabeça do AudioTrack é a do trecho anterior (por isso a barra
+        // mostrava o ponto pedido + o tempo já tocado). Só vale de novo quando o primeiro quadro do trecho novo entra.
+        if (t == null || rate == 0 || reloading) return base
         return base + (t.playbackHeadPosition.toLong() - head0) * 1000 / rate
     }
 

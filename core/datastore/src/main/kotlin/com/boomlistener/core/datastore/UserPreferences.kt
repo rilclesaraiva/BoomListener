@@ -21,6 +21,8 @@ data class UserPreferences(
     val dynamicColor: Boolean = false,
     /** Desfoca a tela de trás quando outra entra por cima (telas e o player). */
     val backgroundBlur: Boolean = true,
+    /** Animação do "voltar preditivo": ligada por padrão no Android 14+; antes disso não existe (fica desligada). */
+    val predictiveBack: Boolean = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
 )
 
 interface UserPreferencesRepository {
@@ -28,6 +30,7 @@ interface UserPreferencesRepository {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setBackgroundBlur(enabled: Boolean)
+    suspend fun setPredictiveBack(enabled: Boolean)
 }
 
 private val Context.userPreferencesStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
@@ -36,6 +39,7 @@ private object Keys {
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     val BACKGROUND_BLUR = booleanPreferencesKey("background_blur")
+    val PREDICTIVE_BACK = booleanPreferencesKey("predictive_back")
 }
 
 internal class DataStoreUserPreferencesRepository(context: Context) : UserPreferencesRepository {
@@ -46,6 +50,7 @@ internal class DataStoreUserPreferencesRepository(context: Context) : UserPrefer
             themeMode = parseThemeMode(prefs[Keys.THEME_MODE]),
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             backgroundBlur = prefs[Keys.BACKGROUND_BLUR] ?: true,
+            predictiveBack = prefs[Keys.PREDICTIVE_BACK] ?: UserPreferences().predictiveBack,
         )
     }
 
@@ -59,6 +64,10 @@ internal class DataStoreUserPreferencesRepository(context: Context) : UserPrefer
 
     override suspend fun setBackgroundBlur(enabled: Boolean) {
         store.edit { it[Keys.BACKGROUND_BLUR] = enabled }
+    }
+
+    override suspend fun setPredictiveBack(enabled: Boolean) {
+        store.edit { it[Keys.PREDICTIVE_BACK] = enabled }
     }
 }
 

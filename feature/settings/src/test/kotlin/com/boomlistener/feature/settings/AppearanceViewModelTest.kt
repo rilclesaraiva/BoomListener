@@ -27,6 +27,7 @@ private class FakePreferences : UserPreferencesRepository {
     override suspend fun setThemeMode(mode: ThemeMode) = preferences.update { it.copy(themeMode = mode) }
     override suspend fun setDynamicColor(enabled: Boolean) = preferences.update { it.copy(dynamicColor = enabled) }
     override suspend fun setBackgroundBlur(enabled: Boolean) = preferences.update { it.copy(backgroundBlur = enabled) }
+    override suspend fun setPredictiveBack(enabled: Boolean) = preferences.update { it.copy(predictiveBack = enabled) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,5 +60,16 @@ class AppearanceViewModelTest {
         assertEquals(true, viewModel.preferences.value.backgroundBlur)
         viewModel.setBackgroundBlur(false)
         assertFalse(viewModel.preferences.value.backgroundBlur)
+    }
+
+    @Test
+    fun votarPreditivoGuardaAEscolha() = runTest(dispatcher) {
+        val viewModel = AppearanceViewModel(FakePreferences())
+        backgroundScope.launch(dispatcher) { viewModel.preferences.collect {} }
+
+        viewModel.setPredictiveBack(true)
+        assertTrue(viewModel.preferences.value.predictiveBack)
+        viewModel.setPredictiveBack(false)
+        assertFalse(viewModel.preferences.value.predictiveBack)
     }
 }

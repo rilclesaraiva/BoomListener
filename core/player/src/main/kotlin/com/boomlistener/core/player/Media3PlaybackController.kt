@@ -183,6 +183,12 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
     override fun replaceUpNext(tracks: List<Track>) = withController { player ->
         val count = player.mediaItemCount
         val items = tracks.map { it.toMediaItem() }
+        // Sala aberta: troca a fila da sala direto, sem passar pelo player (ver addToRoom).
+        RoomPlaybackHooks.source.value?.takeIf { it.state.value.active }?.let { room ->
+            repeat((room.state.value.items.size - 1).coerceAtLeast(0)) { room.removeQueued(0) }
+            items.forEach { room.addOwn(it.mediaId) }
+            return@withController
+        }
         if (count == 0) {
             if (items.isEmpty()) return@withController
             shuffle.clear()

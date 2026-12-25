@@ -554,6 +554,35 @@ fun BoomListenerApp() {
 
         // Versão nova no GitHub: aviso em tela cheia ao abrir o app (no máximo uma consulta por hora).
         UpdatePromptHost()
+
+        // Por cima de todos os "voltar" do app: com o voltar preditivo desligado, o gesto não mostra prévia.
+        PredictiveBackOff(off = userPrefs?.predictiveBack == false)
     }
 }
+}
+
+/**
+ * Voltar preditivo desligado (Ajustes → Aparência): este "voltar" fica por cima dos outros e só repassa o gesto já
+ * concluído ao próximo, sem passar o progresso. Com um "voltar" do app registrado o sistema não mostra a prévia dele,
+ * e as telas e painéis continuam recebendo o voltar normalmente.
+ */
+@androidx.compose.runtime.Composable
+private fun PredictiveBackOff(off: Boolean) {
+    val owner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current ?: return
+    val dispatcher = owner.onBackPressedDispatcher
+    val currentOff = androidx.compose.runtime.rememberUpdatedState(off)
+    val callback = androidx.compose.runtime.remember {
+        object : androidx.activity.OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                isEnabled = false
+                dispatcher.onBackPressed()
+                isEnabled = currentOff.value
+            }
+        }
+    }
+    androidx.compose.runtime.SideEffect { callback.isEnabled = off }
+    androidx.compose.runtime.DisposableEffect(dispatcher) {
+        dispatcher.addCallback(owner, callback)
+        onDispose { callback.remove() }
+    }
 }

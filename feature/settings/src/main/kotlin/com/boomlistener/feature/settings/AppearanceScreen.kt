@@ -180,6 +180,25 @@ internal fun AppearanceScreen(
                             )
                         },
                     )
+                    // Animação do gesto de voltar (a prévia da tela de trás ou da tela inicial): o Android 14+ tem.
+                    val predictiveAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                    BoomSettingsItem(
+                        icon = null,
+                        title = stringResource(R.string.feature_settings_predictive_back),
+                        subtitle = stringResource(
+                            if (predictiveAvailable) R.string.feature_settings_predictive_back_summary
+                            else R.string.feature_settings_predictive_back_unavailable,
+                        ),
+                        enabled = predictiveAvailable,
+                        onClick = { viewModel.setPredictiveBack(!prefs.predictiveBack) },
+                        trailing = {
+                            Switch(
+                                checked = predictiveAvailable && prefs.predictiveBack,
+                                onCheckedChange = { viewModel.setPredictiveBack(it) },
+                                enabled = predictiveAvailable,
+                            )
+                        },
+                    )
                 }
             }
         }
