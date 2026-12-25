@@ -54,7 +54,7 @@ internal class PartyViewModel(
 
     fun selectTab(tab: PartyTab) = _form.update { it.copy(tab = tab) }
 
-    fun setCode(code: String) = _form.update { it.copy(code = code.take(MAX_CODE_INPUT)) }
+    fun setCode(code: String) = _form.update { it.copy(code = code.uppercase().filter(Char::isLetterOrDigit).take(MAX_CODE_INPUT)) }
 
     fun setSearch(text: String) = _form.update { it.copy(search = text) }
 
@@ -111,7 +111,7 @@ internal class PartyViewModel(
 
     private companion object {
         const val MAX_NAME = 24
-        const val MAX_CODE_INPUT = 12
+        const val MAX_CODE_INPUT = 6
         const val MAX_LISTED = 60
     }
 }

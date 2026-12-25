@@ -89,10 +89,12 @@ class PartyViewModelTest {
     }
 
     @Test
-    fun codigoTemLimiteDeTamanho() = runTest {
+    fun codigoFicaEmMaiusculasSemHifenECom6Caracteres() = runTest {
         val vm = Rig(this).vm
         vm.setCode("y".repeat(100))
-        assertEquals(12, vm.form.value.code.length)
+        assertEquals(6, vm.form.value.code.length)
+        vm.setCode("k7m-2qx9")
+        assertEquals("K7M2QX", vm.form.value.code)
     }
 
     @Test
