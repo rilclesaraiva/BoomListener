@@ -49,5 +49,8 @@
     <string name="feature_party_queue_count">%1$d in the queue</string>
     <string name="feature_party_search_hint">Search the room\'s songs</string>
     <string name="feature_party_catalog_empty">No songs yet. Tap a song to add it to the queue.</string>
+    <string name="feature_party_common_title">In common</string>
+    <string name="feature_party_common_count">%1$d people have it</string>
+    <string name="feature_party_all_songs">All songs</string>
     <string name="feature_party_you">You</string>
 </resources>

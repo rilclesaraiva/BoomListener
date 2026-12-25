@@ -68,6 +68,37 @@ internal fun RoomMusicScreen(viewModel: PartyViewModel, onBack: () -> Unit, modi
                     )
                 }
             }
+            // "Em comum": só sem busca (com busca digitada, a lista de baixo já filtra tudo).
+            val common = if (form.search.isBlank()) viewModel.common(catalog) else emptyList()
+            if (common.isNotEmpty()) {
+                item(key = "commonTitle") {
+                    Text(
+                        stringResource(R.string.feature_party_common_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    )
+                }
+                items(common, key = { "c|${it.pick.ownerId}|${it.pick.trackKey}" }) { track ->
+                    ListItem(
+                        headlineContent = { Text(track.pick.title, maxLines = 1) },
+                        supportingContent = {
+                            Text(
+                                stringResource(R.string.feature_party_common_count, track.owners.size) + " • " + track.pick.artist,
+                                maxLines = 1,
+                            )
+                        },
+                        leadingContent = { OwnerDot(ownerName(track.pick.ownerId).ifEmpty { track.pick.ownerId }, track.pick.ownerId) },
+                        modifier = Modifier.clickable { viewModel.request(track.pick) },
+                    )
+                }
+                item(key = "allTitle") {
+                    Text(
+                        stringResource(R.string.feature_party_all_songs),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    )
+                }
+            }
             if (shown.isEmpty()) {
                 item(key = "empty") {
                     Text(

@@ -6,6 +6,8 @@ package com.boomlistener.feature.party
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.boomlistener.data.party.CatalogEntry
+import com.boomlistener.data.party.CommonTrack
+import com.boomlistener.data.party.commonTracks
 import com.boomlistener.data.party.PartyEngine
 import com.boomlistener.data.party.QueueItem
 import com.boomlistener.data.party.RoomState
@@ -102,6 +104,9 @@ internal class PartyViewModel(
     /** Põe a música na fila da sala. */
     fun request(entry: CatalogEntry) = engine.request(entry.ownerId, entry.trackKey)
 
+    /** Músicas que duas ou mais pessoas da sala têm (ver [commonTracks]). */
+    fun common(all: List<CatalogEntry>): List<CommonTrack> = commonTracks(all, selfId).take(MAX_COMMON)
+
     /** Músicas da sala que combinam com a busca (limitadas, para a lista não pesar). */
     fun matches(all: List<CatalogEntry>, query: String): List<CatalogEntry> {
         val q = query.trim().lowercase()
@@ -115,5 +120,6 @@ internal class PartyViewModel(
         const val MAX_NAME = 24
         const val MAX_CODE_INPUT = 6
         const val MAX_LISTED = 60
+        const val MAX_COMMON = 12
     }
 }
