@@ -4,8 +4,6 @@
     <string name="feature_party_experimental">Experimental. Phones connect directly, with no server of ours. Nothing connects until you create or join a room.</string>
     <string name="feature_party_tab_create">Create</string>
     <string name="feature_party_tab_join">Join</string>
-    <string name="feature_party_name">Your name</string>
-    <string name="feature_party_name_hint">Shown to the others in the room</string>
     <string name="feature_party_code">Room code</string>
     <string name="feature_party_create_action">Create room</string>
     <string name="feature_party_join_action">Join room</string>

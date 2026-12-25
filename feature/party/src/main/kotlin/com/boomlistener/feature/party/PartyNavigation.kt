@@ -15,6 +15,7 @@ import com.boomlistener.data.library.LibraryData
 import com.boomlistener.data.party.PartyData
 import com.boomlistener.data.party.PartyPrefs
 import com.boomlistener.data.party.PartyTrack
+import com.boomlistener.data.profile.ProfileData
 
 const val PARTY_ROUTE = "party"
 
@@ -28,7 +29,7 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit) {
             PartyViewModel(
                 engine = PartyData.engine(context),
                 defaultName = Build.MODEL.orEmpty(),
-                savedName = PartyPrefs.name(context).value,
+                profileName = { ProfileData.repository(context).profile.value.name },
                 autoAccept = { PartyPrefs.autoAccept(context).value },
                 prepare = {
                     PartyData.setTracks(

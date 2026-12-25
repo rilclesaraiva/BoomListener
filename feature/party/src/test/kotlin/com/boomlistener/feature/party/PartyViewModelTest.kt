@@ -75,20 +75,23 @@ class PartyViewModelTest {
         CatalogEntry("x", title, title, artist, album, 1000)
 
     @Test
-    fun semNomeUsaOModeloDoAparelhoComNomeUsaOQueFoiDigitado() = runTest {
-        val vm = Rig(this).vm
+    fun nomeVemDoPerfilOuDoModeloDoAparelho() = runTest {
+        var perfil = ""
+        val engine = Rig(this).engine
+        val vm = PartyViewModel(engine, defaultName = "Pixel 9", profileName = { perfil })
         assertEquals("Pixel 9", vm.effectiveName())
-        vm.setName("  Rilcle ")
+        perfil = "  Rilcle "
         assertEquals("Rilcle", vm.effectiveName())
-        vm.setName("   ")
+        perfil = "   "
         assertEquals("Pixel 9", vm.effectiveName())
+        perfil = "x".repeat(100)
+        assertEquals(24, vm.effectiveName().length)
     }
 
     @Test
-    fun nomeECodigoTemLimiteDeTamanho() = runTest {
+    fun codigoTemLimiteDeTamanho() = runTest {
         val vm = Rig(this).vm
-        vm.setName("x".repeat(100)); vm.setCode("y".repeat(100))
-        assertEquals(24, vm.form.value.name.length)
+        vm.setCode("y".repeat(100))
         assertEquals(12, vm.form.value.code.length)
     }
 

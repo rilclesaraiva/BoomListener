@@ -4,8 +4,6 @@
     <string name="feature_party_experimental">Experimental. Os celulares conectam direto, sem servidor nosso. Nada conecta até você criar ou entrar numa sala.</string>
     <string name="feature_party_tab_create">Criar</string>
     <string name="feature_party_tab_join">Entrar</string>
-    <string name="feature_party_name">Seu nome</string>
-    <string name="feature_party_name_hint">Aparece para os outros na sala</string>
     <string name="feature_party_code">Código da sala</string>
     <string name="feature_party_create_action">Criar sala</string>
     <string name="feature_party_join_action">Entrar na sala</string>

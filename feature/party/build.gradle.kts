@@ -12,6 +12,7 @@ android {
 dependencies {
     implementation(project(":data:party"))
     implementation(project(":data:library"))
+    implementation(project(":data:profile"))
 
     testImplementation(libs.kotlinx.coroutines.test)
     // As mensagens da sala usam org.json: nos testes de JVM o do Android é só um esqueleto.

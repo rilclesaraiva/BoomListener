@@ -21,7 +21,6 @@ internal enum class PartyTab { Create, Join }
 /** O que a pessoa digitou na tela de entrada e na busca da biblioteca da sala. */
 internal data class PartyForm(
     val tab: PartyTab = PartyTab.Create,
-    val name: String = "",
     val code: String = "",
     val search: String = "",
 )
@@ -32,12 +31,12 @@ internal data class PartyForm(
  */
 internal class PartyViewModel(
     private val engine: PartyEngine,
-    /** Nome usado quando a pessoa não escreve um (o modelo do aparelho). */
+    /** Nome usado quando o perfil está sem nome (o modelo do aparelho). */
     private val defaultName: String,
     /** Entrega ao motor as músicas do aparelho antes de criar ou entrar. */
     private val prepare: suspend () -> Unit = {},
-    /** O nome guardado em Ajustes (vazio = usar [defaultName]). */
-    savedName: String = "",
+    /** O nome do perfil (lido na hora de criar ou entrar; vazio = usar [defaultName]). */
+    private val profileName: () -> String = { "" },
     /** Aceitar entradas sozinho, como está em Ajustes. */
     private val autoAccept: () -> Boolean = { true },
 ) : ViewModel() {
@@ -50,19 +49,17 @@ internal class PartyViewModel(
     /** O id desta pessoa na sala, para a lista dizer "você" nas músicas dela. */
     val selfId: String get() = engine.selfId
 
-    private val _form = MutableStateFlow(PartyForm(name = savedName))
+    private val _form = MutableStateFlow(PartyForm())
     val form: StateFlow<PartyForm> = _form.asStateFlow()
 
     fun selectTab(tab: PartyTab) = _form.update { it.copy(tab = tab) }
-
-    fun setName(name: String) = _form.update { it.copy(name = name.take(MAX_NAME)) }
 
     fun setCode(code: String) = _form.update { it.copy(code = code.take(MAX_CODE_INPUT)) }
 
     fun setSearch(text: String) = _form.update { it.copy(search = text) }
 
-    /** Nome a mostrar aos outros: o digitado, ou o do aparelho. */
-    fun effectiveName(): String = _form.value.name.trim().ifEmpty { defaultName }
+    /** Nome a mostrar aos outros: o do perfil, ou o modelo do aparelho se o perfil não tem nome. */
+    fun effectiveName(): String = profileName().trim().take(MAX_NAME).ifEmpty { defaultName }
 
     /** Cria a sala; antes, entrega as músicas do aparelho ao motor. */
     fun create() {

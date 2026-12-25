@@ -196,8 +196,6 @@
     <string name="feature_settings_library_manage_media_off">Desligado: o Android pergunta toda vez. Toque para permitir “Apps de gerenciamento de mídia”</string>
     <string name="feature_settings_party_section">Ouvir junto</string>
     <string name="feature_settings_party_hint">Salas em que os celulares conectam direto e ouvem juntos. Estas escolhas valem quando você cria uma sala.</string>
-    <string name="feature_settings_party_name">Seu nome</string>
-    <string name="feature_settings_party_name_hint">Aparece para os outros na sala. Vazio usa o modelo do seu celular.</string>
     <string name="feature_settings_party_auto_accept">Aceitar entradas sozinho</string>
     <string name="feature_settings_party_auto_accept_summary">Quem tem o código da sala entra. Desligue para aprovar cada pessoa.</string>
     <string name="feature_settings_lb_section">ListenBrainz</string>

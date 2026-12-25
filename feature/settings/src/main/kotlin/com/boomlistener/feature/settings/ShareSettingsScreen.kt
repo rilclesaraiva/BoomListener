@@ -161,35 +161,20 @@ internal fun ShareSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** Ouvir junto: o nome que os outros veem na sala e se quem tem o código entra sozinho. */
+/** Ouvir junto: se quem tem o código entra sozinho (o nome na sala é o do perfil). */
 @Composable
 private fun PartySection() {
     val context = LocalContext.current.applicationContext
-    val savedName by PartyPrefs.name(context).collectAsStateWithLifecycle()
     val autoAccept by PartyPrefs.autoAccept(context).collectAsStateWithLifecycle()
-    var name by remember(savedName) { mutableStateOf(savedName) }
 
     BoomSettingsSection(title = stringResource(R.string.feature_settings_party_section)) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text(
-                    stringResource(R.string.feature_settings_party_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it.take(PartyPrefs.MAX_NAME)
-                        PartyPrefs.setName(context, name.trim())
-                    },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.feature_settings_party_name)) },
-                    supportingText = { Text(stringResource(R.string.feature_settings_party_name_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            Text(
+                stringResource(R.string.feature_settings_party_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
         }
         BoomSettingsItem(
             icon = null,

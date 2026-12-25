@@ -104,14 +104,6 @@ private fun EntryContent(viewModel: PartyViewModel, form: PartyForm, failure: Ro
             }
         }
     }
-    OutlinedTextField(
-        value = form.name,
-        onValueChange = viewModel::setName,
-        label = { Text(stringResource(R.string.feature_party_name)) },
-        supportingText = { Text(stringResource(R.string.feature_party_name_hint)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
     if (form.tab == PartyTab.Join) {
         OutlinedTextField(
             value = form.code,
