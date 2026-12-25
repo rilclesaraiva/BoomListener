@@ -87,7 +87,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
                 lastCandidateAt = System.nanoTime() / 1_000_000
                 // só o tipo (host/srflx/relay) e o protocolo, nunca o endereço
                 val m = Regex(""" (udp|tcp) .* typ (\w+)""", RegexOption.IGNORE_CASE).find(candidate.sdp)
-                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: candidato local ${m?.groupValues?.get(2) ?: "?"} ${m?.groupValues?.get(1) ?: "?"} rede=${candidate.adapterType} stun=${candidate.serverUrl.ifEmpty { "-" }}")
+                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: candidato local ${m?.groupValues?.get(2) ?: "?"} ${m?.groupValues?.get(1) ?: "?"} stun=${candidate.serverUrl.ifEmpty { "-" }}")
             }
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
             override fun onAddStream(stream: MediaStream) = Unit
