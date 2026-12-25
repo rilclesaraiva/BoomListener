@@ -43,6 +43,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- **Listen together: better sync between phones.** The room's clock stopped while a phone slept (screen off), so after a while the two phones disagreed on where the song should be (seconds, in our logs) and the sound jumped or ran ahead. It now keeps counting while the phone sleeps.
+- **Listen together: dragging the bar keeps the place you chose.** After you let go, the bar stays on the point you picked, as "loading", instead of showing the old position until the new part arrives.
+- **Listen together: no flash when adding a song.** Adding a song to the room no longer shows it for an instant on the mini player and cover as if it were playing.
+- **Listen together: "next" on the last song does nothing.** As in the normal player, the button is unavailable when nothing is queued, so the mini player no longer disappears for the guest while the sound keeps playing.
 - **Listen together: the visualizer works in the room.** The bars/wave over the cover now follow the room's sound too (before, they stayed still because the room's audio did not go through the player the visualizer listens to).
 - **Listen together: the bar waits while the sound loads.** While your phone is still loading the song, or holding the start until everyone has the audio, the player shows "loading" and the progress bar stays still, instead of running with no sound and then jumping.
 - **Listen together: guests now receive the room's songs.** The room's song list, queue and covers were sent the instant the connection was found, a few milliseconds before the data channel was open, so they were lost: the guest's player showed no title, a total time of 0:00, no wave on the bar and an empty queue. The room now counts someone as connected only when the channel is open.

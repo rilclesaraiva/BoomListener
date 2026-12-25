@@ -53,7 +53,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
                         Player.COMMAND_SEEK_TO_MEDIA_ITEM,
                     )
                 }
-                if ((s.canSkip || s.canControl) && hasItem) {
+                if ((s.canSkip || s.canControl) && s.items.size > 1) { // sem próxima na fila, como no player solo
                     addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
                 }
             }

@@ -59,6 +59,8 @@ object PartyData {
         return PartyEngine(
             scope = scope,
             peers = webRtcPartyPeerFactory(context),
+            // elapsedRealtime conta o tempo com a tela apagada; nanoTime para no sono e desalinhava os relógios dos dois celulares
+            now = { android.os.SystemClock.elapsedRealtime() },
             signaling = { code, role, onSignal ->
                 RoomSignaling(code = code, role = role, sockets = sockets, onMessage = onSignal).also { it.start() }
             },

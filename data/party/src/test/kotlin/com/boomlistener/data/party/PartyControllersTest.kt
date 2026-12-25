@@ -64,6 +64,16 @@ class PartyControllersTest {
     }
 
     @Test
+    fun pularNaUltimaMusicaDaFilaNaoFazNada() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.onGuestConnected("g1"); h.play("k1", 0)
+        h.skip()
+        assertTrue(!ls[0].closed)
+        ctl(h, "g1", ControlAction.SKIP) // 2 pessoas: o pedido vale, mas não há próxima
+        assertTrue(!ls[0].closed)
+    }
+
+    @Test
     fun comTresPessoasPausarEhRecusadoEPularPedeMaioria() {
         val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
         val h = host(c, tr, ls); h.onGuestConnected("g1"); h.onGuestConnected("g2"); h.play("k1", 0)

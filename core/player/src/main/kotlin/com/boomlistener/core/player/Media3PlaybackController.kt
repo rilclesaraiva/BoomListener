@@ -97,8 +97,20 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
         )
     }
 
+    /**
+     * Com a sala aberta, a música escolhida vai direto para a fila da sala, sem passar pelo player: pelo
+     * player o Media3 mostrava por um instante a música nova como se fosse a que toca (estado provisório).
+     */
+    private fun addToRoom(items: List<MediaItem>): Boolean {
+        val source = RoomPlaybackHooks.source.value ?: return false
+        if (!source.state.value.active) return false
+        items.forEach { source.addOwn(it.mediaId) }
+        return true
+    }
+
     override fun play(tracks: List<Track>, startIndex: Int) = withController { player ->
         val items = tracks.map { it.toMediaItem() }
+        if (addToRoom(listOfNotNull(items.getOrNull(startIndex)))) return@withController
         // Música escolhida pelo usuário: conta para "mais ouvidas" mesmo no aleatório.
         items.getOrNull(startIndex)?.let { ChosenSongSignal.mark(it.mediaId) }
         shuffle.clear()
@@ -153,6 +165,7 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
 
     override fun playNext(track: Track) = withController { player ->
         val item = track.toMediaItem()
+        if (addToRoom(listOf(item))) return@withController
         if (player.mediaItemCount == 0) {
             shuffle.clear()
             player.setMediaItems(listOf(item), 0, 0L)

@@ -14,6 +14,10 @@ import com.boomlistener.data.party.RoomState
 import com.boomlistener.data.party.controlDecision
 import com.boomlistener.data.party.roomTracks
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,7 +27,12 @@ import kotlinx.coroutines.flow.stateIn
  * Mostra a sala da party no player do app (mini player, player cheio e
  * notificação de mídia). Quem controla segue `controlDecision`.
  */
-internal class PartyRoomPlayback(private val engine: PartyEngine, scope: CoroutineScope) : RoomPlayback {
+internal class PartyRoomPlayback(private val engine: PartyEngine, private val scope: CoroutineScope) : RoomPlayback {
+    /** Posição pedida na barra, mostrada (parada, como "carregando") até o som chegar nela. */
+    private val seeking = MutableStateFlow(false)
+    @Volatile private var seekTarget = 0L
+    private var seekJob: Job? = null
+
     // TEMPORÁRIO (sai antes de qualquer release): o que o player da sala recebeu, para achar por que título,
     // duração e fila podem chegar vazios no convidado.
     private var lastLog = ""
@@ -59,6 +68,7 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
         .combine(engine.guestControl) { room, everyone -> if (room.active && everyone) room.copy(canControl = true) else room }
         // Som ainda carregando (ou esperando os outros): a barra não corre à toa.
         .combine(engine.waiting) { room, waiting -> if (room.active && waiting && room.items.isNotEmpty()) room.copy(buffering = true) else room }
+        .combine(seeking) { room, pending -> if (pending && room.items.isNotEmpty()) room.copy(buffering = true) else room }
         // Votação para pular: aparece no player (o "1/2" da música que toca).
         .combine(engine.skipVotes) { room, votes ->
             if (votes.count > 0 && room.items.isNotEmpty()) {
@@ -76,11 +86,23 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
         }
         .stateIn(scope, SharingStarted.Eagerly, RoomPlayerState())
 
-    override fun positionMs(): Long = engine.positionMs()
+    override fun positionMs(): Long = if (seeking.value) seekTarget else engine.positionMs()
 
     override fun setPlaying(playing: Boolean) = engine.setPlaying(playing)
 
-    override fun seekTo(positionMs: Long) = engine.seek(positionMs)
+    override fun seekTo(positionMs: Long) {
+        seekTarget = positionMs
+        seeking.value = true
+        engine.seek(positionMs)
+        // Solta quando o som já está perto do ponto pedido e nada carrega; no máximo SEEK_WAIT_MS (pedido recusado).
+        seekJob?.cancel()
+        seekJob = scope.launch {
+            val limit = System.nanoTime() + SEEK_WAIT_MS * 1_000_000
+            delay(SEEK_MIN_MS)
+            while (System.nanoTime() < limit && !(kotlin.math.abs(engine.positionMs() - positionMs) < SEEK_CLOSE_MS && !engine.waiting.value)) delay(100)
+            seeking.value = false
+        }
+    }
 
     override fun next() = engine.skip()
 
@@ -90,3 +112,7 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
 
     override fun addOwn(uri: String) = engine.request(engine.selfId, uri)
 }
+
+private const val SEEK_WAIT_MS = 6_000L
+private const val SEEK_MIN_MS = 300L
+private const val SEEK_CLOSE_MS = 3_000L

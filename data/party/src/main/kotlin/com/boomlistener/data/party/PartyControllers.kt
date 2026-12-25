@@ -137,6 +137,15 @@ class PartyHostController(
         synchronized(lock) { advance() }
     }
 
+    private fun hasPlayableNext(): Boolean = queue.any { next ->
+        next.ownerId in present && catalogs[next.ownerId]?.entries?.any { it.trackKey == next.trackKey } == true
+    }
+
+    /** Pular por pedido (botão de próxima): sem outra música na fila não faz nada, como no player solo. */
+    fun skip() {
+        synchronized(lock) { if (hasPlayableNext()) advance() }
+    }
+
     private fun advance() {
         while (queue.isNotEmpty()) {
             val next = queue.removeAt(0)
@@ -306,7 +315,7 @@ class PartyHostController(
                     ControlAction.PAUSE -> pause(positionMs())
                     ControlAction.RESUME -> resume(positionMs())
                     ControlAction.SEEK -> seek(m.positionMs.coerceAtLeast(0L))
-                    ControlAction.SKIP -> advance()
+                    ControlAction.SKIP -> if (hasPlayableNext()) advance()
                     ControlAction.MOVE, ControlAction.REMOVE -> Unit // a fila vem em MoveQueued e RemoveQueued
                 }
                 ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance() else publishVotes()
