@@ -72,7 +72,7 @@ object PartyData {
                 }
             },
         ).also { engine ->
-            scope.launch { engine.state.collect { _active.value = it is RoomState.Hosting || it is RoomState.Joining || it is RoomState.InRoom } }
+            scope.launch { engine.state.collect { _active.value = it is RoomState.Hosting || it is RoomState.Joining || it is RoomState.InRoom || it is RoomState.Reconnecting } }
         }
     }
 }

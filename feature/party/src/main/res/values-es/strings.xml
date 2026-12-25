@@ -14,6 +14,8 @@
     <string name="feature_party_err_denied">El anfitrión no te dejó entrar, o la sala está llena.</string>
     <string name="feature_party_err_no_connection">Encontró la sala, pero no pudo conectar directamente.</string>
     <string name="feature_party_err_dropped">Te desconectaron de la sala.</string>
+    <string name="feature_party_err_removed">Te quitaron de la sala.</string>
+    <string name="feature_party_reconnecting">Se perdió la conexión. Volviendo a la sala %1$s (intento %2$d de %3$d)…</string>
     <string name="feature_party_err_dismiss">OK</string>
     <string name="feature_party_host_code">Código de la sala</string>
     <string name="feature_party_copy">Copiar código</string>

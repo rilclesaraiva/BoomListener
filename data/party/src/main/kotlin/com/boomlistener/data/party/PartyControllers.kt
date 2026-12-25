@@ -441,6 +441,11 @@ class PartyGuestController(
     /** Onde o anfitrião está na faixa (o ritmo do meu envio, quando eu sou a origem, acompanha isto). */
     fun hostPositionMs(): Long = synchronized(lock) { expected() ?: 0L }
 
+    /** A conexão caiu e vou tentar voltar: para de transmitir e segura o áudio até o anfitrião mandar de novo. */
+    fun dropped() {
+        synchronized(lock) { sourceHandle?.close(); sourceHandle = null; holdingStart = false; audio.setPaused(true) }
+    }
+
     /** Saí da sala ou caiu: para de transmitir. */
     fun close() {
         synchronized(lock) { sourceHandle?.close(); sourceHandle = null }

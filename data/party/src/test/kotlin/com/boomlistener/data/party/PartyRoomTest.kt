@@ -129,6 +129,7 @@ class PartyRoomTest {
         val h = rig.room.state.value as RoomState.Hosting
         assertEquals(listOf("b"), h.people.map { it.id })
         assertTrue(h.suggestNewCode)
+        advanceTimeBy(1_000); runCurrent() // o aviso "removido" sai antes de fechar a conexão
         assertTrue(rig.peers.created[0].closed)
         rig.room.leave()
     }
@@ -176,15 +177,77 @@ class PartyRoomTest {
         rig.room.leave()
     }
 
+    private fun TestScope.connectGuest(rig: Rig, channelIndex: Int, peerIndex: Int) {
+        rig.channels[channelIndex].deliver(SignalMessage("host", "o$channelIndex", "offer", rig.room.guestSession!!.id, "offer-x")); runCurrent()
+        rig.peers.created[peerIndex].events.onConnected()
+    }
+
     @Test
-    fun convidadoConectaFicaNaSalaECaiVirandoFalha() = runTest {
+    fun convidadoConectaFicaNaSalaECaiTentandoVoltar() = runTest {
         val rig = Rig(this)
         rig.room.join("K7M2QX", "Ana"); runCurrent()
-        rig.channels.single().deliver(SignalMessage("host", "o1", "offer", rig.room.guestSession!!.id, "offer-x")); runCurrent()
-        rig.peers.created[0].events.onConnected()
+        connectGuest(rig, 0, 0)
         assertEquals(RoomState.InRoom("K7M-2QX"), rig.room.state.value)
         rig.peers.created[0].events.onDisconnected()
+        assertEquals(RoomState.Reconnecting("K7M-2QX", 1), rig.room.state.value)
+        rig.room.leave()
+    }
+
+    @Test
+    fun voltaParaASalaComOMesmoIdDepoisDaQueda() = runTest {
+        val rig = Rig(this)
+        rig.room.join("K7M2QX", "Ana"); runCurrent()
+        val id = rig.room.guestSession!!.id
+        connectGuest(rig, 0, 0)
+        rig.peers.created[0].events.onDisconnected()
+        advanceTimeBy(reconnectDelayMs(1) + 1); runCurrent()
+        assertEquals(id, rig.room.guestSession!!.id)
+        assertEquals(1, rig.channels[1].count("join", id))
+        connectGuest(rig, 1, 1)
+        assertEquals(RoomState.InRoom("K7M-2QX"), rig.room.state.value)
+        rig.room.leave()
+    }
+
+    @Test
+    fun depoisDeCincoTentativasSemSucessoDesiste() = runTest {
+        val rig = Rig(this)
+        rig.room.join("K7M2QX", "Ana"); runCurrent()
+        connectGuest(rig, 0, 0)
+        rig.peers.created[0].events.onDisconnected()
+        repeat(MAX_RECONNECTS) {
+            assertTrue(rig.room.state.value is RoomState.Reconnecting)
+            advanceTimeBy(reconnectDelayMs(it + 1) + RECONNECT_FIND_ROOM_MS + 5_000); runCurrent()
+        }
         assertEquals(RoomState.Failed(RoomFailure.Dropped), rig.room.state.value)
+        assertEquals(1 + MAX_RECONNECTS, rig.channels.size)
+    }
+
+    @Test
+    fun quemFoiRemovidoNaoTentaVoltar() = runTest {
+        val rig = Rig(this)
+        rig.room.join("K7M2QX", "Ana"); runCurrent()
+        connectGuest(rig, 0, 0)
+        // o aviso chega pelo canal de dados
+        rig.peers.created[0].events.onMessage(PartyMessage.Kicked.toJson().toByteArray())
+        rig.peers.created[0].events.onDisconnected()
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(RoomState.Failed(RoomFailure.Removed), rig.room.state.value)
+        assertEquals(1, rig.channels.size)
+    }
+
+    @Test
+    fun anfitriaoAceitaDeVoltaSemPedirDeNovoQuemJaEstavaNaSala() = runTest {
+        val rig = Rig(this)
+        rig.room.create(autoAccept = false)
+        rig.join("b", "b", "Beto"); runCurrent()
+        rig.room.approve("b"); runCurrent()
+        rig.peers.created[0].events.onConnected()
+        rig.peers.created[0].events.onDisconnected(); runCurrent()
+        rig.join("b2", "b", "Beto"); runCurrent()
+        val h = rig.room.state.value as RoomState.Hosting
+        assertTrue(h.requests.isEmpty())
+        assertEquals(2, rig.peers.created.size)
+        rig.room.leave()
     }
 
     @Test

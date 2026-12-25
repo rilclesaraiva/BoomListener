@@ -71,6 +71,7 @@ class HostSession(
     private val guests = mutableMapOf<String, Guest>()
     private val pending = mutableMapOf<String, String>() // id -> nome, esperando aprovação
     private val names = mutableMapOf<String, String>() // id -> nome informado no pedido
+    private val admitted = mutableSetOf<String>() // quem já entrou: volta sem pedir de novo (queda e reconexão)
     private var channel: SignalChannel? = null
     private var stopped = false
 
@@ -117,7 +118,7 @@ class HostSession(
      * novo): para isso, [rekey].
      */
     fun kick(guest: String) {
-        val g = synchronized(lock) { guests.remove(guest) } ?: return
+        val g = synchronized(lock) { admitted.remove(guest); guests.remove(guest) } ?: return
         g.job?.cancel()
         g.peer.close()
         if (g.connected) listener.onGuestLeft(guest) else listener.onGuestFailed(guest)
@@ -161,8 +162,15 @@ class HostSession(
 
     /** "join" leva o nome da pessoa no campo [SignalMessage.sdp] (não há SDP nele). */
     private fun onJoinRequest(id: String, name: String) {
+        // Quem já estava conectado e pede de novo caiu e está voltando: a conexão velha (que ainda não percebemos
+        // que morreu) sai e vale a nova.
+        val stale = synchronized(lock) { guests[id]?.takeIf { it.connected }?.also { guests.remove(id) } }
+        if (stale != null) {
+            stale.job?.cancel(); stale.peer.close()
+            listener.onGuestLeft(id)
+        }
         synchronized(lock) { if (!guests.containsKey(id)) names[id] = name }
-        if (autoAccept) { admit(id); return }
+        if (autoAccept || synchronized(lock) { id in admitted }) { admit(id); return }
         val isNew = synchronized(lock) {
             if (stopped || guests.containsKey(id) || pending.containsKey(id)) return
             pending[id] = name
@@ -181,7 +189,7 @@ class HostSession(
         val guest = synchronized(lock) {
             if (stopped || guests.containsKey(id)) return
             if (guests.size >= maxGuests) { channel?.send("deny", id); return }
-            Guest(id).also { guests[id] = it }
+            Guest(id).also { guests[id] = it }.also { admitted += id }
         }
         listener.onJoinAdmitted(id, synchronized(lock) { names.remove(id) }.orEmpty())
         guest.peer = try { peers.create(object : PartyPeerEvents {
@@ -193,7 +201,7 @@ class HostSession(
             override fun onMessage(data: ByteArray) = listener.onGuestMessage(id, data)
 
             override fun onDisconnected() {
-                val (known, wasConnected) = synchronized(lock) { (guests.remove(id) != null) to guest.connected }
+                val (known, wasConnected) = synchronized(lock) { (guests[id] === guest).also { if (it) guests.remove(id) } to guest.connected }
                 guest.job?.cancel()
                 if (!known) return // já tratado (desistência ou parada da sala)
                 if (wasConnected) listener.onGuestLeft(id) else listener.onGuestFailed(id)
@@ -218,7 +226,7 @@ class HostSession(
     }
 
     private fun giveUp(guest: Guest) {
-        val removed = synchronized(lock) { guests.remove(guest.id) != null }
+        val removed = synchronized(lock) { (guests[guest.id] === guest).also { if (it) guests.remove(guest.id) } }
         guest.peer.close()
         if (removed) listener.onGuestFailed(guest.id)
     }
@@ -262,6 +270,8 @@ class GuestSession(
     val id: String = randomGuestId(random),
     /** Nome mostrado ao anfitrião no pedido de entrada. */
     private val name: String = "",
+    /** Quanto tempo pedir para entrar antes de desistir ("sala não encontrada"); numa reconexão é curto. */
+    private val findRoomMs: Long = GUEST_FIND_ROOM_MS,
 ) {
     private val lock = Any()
     private var channel: SignalChannel? = null
@@ -299,7 +309,7 @@ class GuestSession(
         com.boomlistener.core.common.DiagnosticLog.log("party", "guest.start: ponto de encontro aberto")
         job = scope.launch {
             var waited = 0L
-            while (isActive && offerSdp == null && waited < GUEST_FIND_ROOM_MS) {
+            while (isActive && offerSdp == null && waited < findRoomMs) {
                 channel?.send("join", id, name)
                 delay(SIGNAL_RETRY_MS)
                 waited += SIGNAL_RETRY_MS

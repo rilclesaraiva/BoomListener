@@ -71,6 +71,7 @@ internal fun PartyScreen(viewModel: PartyViewModel, onBack: () -> Unit, modifier
                     RoomState.Idle -> EntryContent(viewModel, form, failure = null)
                     is RoomState.Failed -> EntryContent(viewModel, form, failure = current.reason)
                     is RoomState.Joining -> JoiningContent(current.code, onCancel = viewModel::leave)
+                    is RoomState.Reconnecting -> ReconnectingContent(current, onLeave = viewModel::leave)
                     is RoomState.InRoom -> InRoomContent(current.code, viewModel, onLeave = viewModel::leave)
                     is RoomState.Hosting -> HostingContent(current, viewModel)
                 }
@@ -149,6 +150,7 @@ private fun failureText(failure: RoomFailure): Int = when (failure) {
     RoomFailure.Denied -> R.string.feature_party_err_denied
     RoomFailure.NoConnection -> R.string.feature_party_err_no_connection
     RoomFailure.Dropped -> R.string.feature_party_err_dropped
+    RoomFailure.Removed -> R.string.feature_party_err_removed
 }
 
 @Composable
@@ -158,6 +160,15 @@ private fun JoiningContent(code: String, onCancel: () -> Unit) {
         Text(stringResource(R.string.feature_party_joining, code), style = MaterialTheme.typography.bodyLarge)
     }
     OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_cancel)) }
+}
+
+@Composable
+private fun ReconnectingContent(room: RoomState.Reconnecting, onLeave: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        CircularProgressIndicator()
+        Text(stringResource(R.string.feature_party_reconnecting, room.code, room.attempt, room.max), style = MaterialTheme.typography.bodyLarge)
+    }
+    OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
 }
 
 @Composable

@@ -27,6 +27,7 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
     override val state: StateFlow<RoomPlayerState> = combine(
         engine.state, engine.nowPlaying, engine.queue, engine.catalog, engine.roster,
     ) { room, playing, queue, catalog, roster ->
+        val reconnecting = room is RoomState.Reconnecting // a sala segue no player enquanto o app tenta voltar
         val inRoom = room is RoomState.Hosting || room is RoomState.InRoom
         val items = roomTracks(playing, queue, catalog, engine.selfId).map { t ->
             // Faixa de outra pessoa: o endereço dela não vale neste aparelho (poderia cair noutra música daqui).
@@ -34,9 +35,9 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
             RoomItem(NowPlayingItem(uri, t.title, t.artist, t.album), t.durationMs)
         }
         RoomPlayerState(
-            active = inRoom,
+            active = inRoom || reconnecting,
             items = items,
-            isPlaying = playing?.playing == true,
+            isPlaying = playing?.playing == true && !reconnecting,
             // 2 pessoas: qualquer uma controla; 3+: pausar/barra só o anfitrião e pular é por votação (ver controlDecision)
             canControl = room is RoomState.Hosting || (inRoom && controlDecision(ControlAction.PAUSE, roster.size) == ControlDecision.Do),
             canSkip = inRoom,

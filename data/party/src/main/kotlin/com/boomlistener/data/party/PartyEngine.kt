@@ -56,6 +56,7 @@ class PartyEngine(
         onHostGuestLeft = { id -> host?.onGuestLeft(id) },
         onGuestConnected = ::onGuestConnected,
         onGuestEnded = ::endGuest,
+        onGuestDropped = ::onGuestDropped,
     )
 
     val state: StateFlow<RoomState> get() = room.state
@@ -188,6 +189,7 @@ class PartyEngine(
         val controller = guest ?: return
         controller.onConnected()
         controller.publishCatalog(ownCatalog())
+        loops?.cancel() // volta de uma queda: o laço antigo sai
         loops = scope.launch {
             var pings = 0
             var nextPing = 0L
@@ -201,6 +203,12 @@ class PartyEngine(
                 delay(TICK_MS)
             }
         }
+    }
+
+    /** A conexão caiu: o laço de ping para e o áudio espera; o anfitrião manda o estado de novo quando a volta der certo. */
+    private fun onGuestDropped() {
+        loops?.cancel(); loops = null
+        guest?.dropped()
     }
 
     /** A conexão do convidado acabou (caiu, falhou ou foi recusado): para de transmitir e solta o áudio. */

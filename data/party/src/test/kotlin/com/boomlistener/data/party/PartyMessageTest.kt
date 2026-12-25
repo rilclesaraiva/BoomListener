@@ -20,6 +20,7 @@ class PartyMessageTest {
         roundTrip(PartyMessage.Seek(10_000, 999_000, 5))
         roundTrip(PartyMessage.Control(ControlAction.SEEK, 42_000))
         roundTrip(PartyMessage.Control(ControlAction.SKIP))
+        roundTrip(PartyMessage.Kicked)
     }
 
     @Test

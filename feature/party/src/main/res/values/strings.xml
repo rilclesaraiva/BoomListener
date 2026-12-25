@@ -14,6 +14,8 @@
     <string name="feature_party_err_denied">The host didn\'t let you in, or the room is full.</string>
     <string name="feature_party_err_no_connection">Found the room, but couldn\'t connect directly.</string>
     <string name="feature_party_err_dropped">You were disconnected from the room.</string>
+    <string name="feature_party_err_removed">You were removed from the room.</string>
+    <string name="feature_party_reconnecting">Connection lost. Reconnecting to %1$s (attempt %2$d of %3$d)…</string>
     <string name="feature_party_err_dismiss">OK</string>
     <string name="feature_party_host_code">Room code</string>
     <string name="feature_party_copy">Copy code</string>
