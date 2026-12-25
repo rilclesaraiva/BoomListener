@@ -57,6 +57,32 @@ jobs:
           set -o pipefail
           eval "$TEST_CMD" 2>&1 | tee build.log
 
+      # O WebRTC da party vem num AAR que pode trazer permissões próprias: lê o
+      # manifesto mesclado do release e falha se aparecer uma proibida pelo CLAUDE.md.
+      # Com "[manifesto]" na mensagem do commit, posta a lista completa no commit.
+      - name: Conferir permissões do manifesto mesclado
+        shell: bash
+        run: |
+          set -o pipefail
+          M=$(find app/build -path '*merged_manifests*' -path '*elease*' -name AndroidManifest.xml | head -n1)
+          {
+            echo "Manifesto mesclado: ${M:-não encontrado}"
+            if [ -z "$M" ]; then echo "e: manifesto mesclado do release não encontrado"; exit 1; fi
+            grep -o 'uses-permission[^>]*android:name="[^"]*"' "$M" | sed 's/.*name="//;s/"//' | sort -u | sed 's/^/permissão: /' | tee permissoes.txt
+            if grep -E 'android.permission.(RECORD_AUDIO|BLUETOOTH_CONNECT|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO)$' permissoes.txt; then
+              echo "e: permissão proibida no manifesto mesclado"; exit 1
+            fi
+          } 2>&1 | tee -a build.log
+
+      - name: Postar as permissões no commit (só com [manifesto])
+        if: contains(github.event.head_commit.message, '[manifesto]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          { echo "### Permissões do manifesto mesclado (release)"; echo '```'; cat permissoes.txt; echo '```'; } > perm.md
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F body=@perm.md
+
       - name: Postar o erro no commit (só se falhar)
         if: failure()
         env:

@@ -19,3 +19,7 @@
 -keepclassmembers class * extends androidx.glance.appwidget.action.ActionCallback {
     <init>();
 }
+
+# Party (WebRTC, só canal de dados): o código nativo (JNI) chama as classes org.webrtc pelo nome.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
