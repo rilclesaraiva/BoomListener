@@ -86,7 +86,8 @@ class PartyControllersTest {
         val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
         val h = host(c, tr, ls)
         h.pause(1); h.resume(1); h.seek(1); h.onGuestConnected("g")
-        assertTrue(tr.broadcasts.isEmpty()); assertTrue(ls.isEmpty())
+        // um convidado novo recebe catálogo e fila, mas nada de tocar, pausar ou pular
+        assertTrue(tr.broadcasts.none { it is PartyMessage.Play || it is PartyMessage.Pause || it is PartyMessage.Seek }); assertTrue(ls.isEmpty())
     }
 
     @Test
