@@ -250,6 +250,9 @@ class PartyEngine(
         guest?.request(ownerId, trackKey)
     }
 
+    /** Onde a música da sala está agora, pelo áudio que esta pessoa ouve. */
+    fun positionMs(): Long = audio?.positionMs() ?: 0L
+
     /** Só o anfitrião: pausa para todos. */
     fun pause() { host?.pause(audio?.positionMs() ?: 0L) }
 

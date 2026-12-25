@@ -1,0 +1,50 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.core.player
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Uma música da sala vista pelo player. [durationMs] 0 = não se sabe. */
+data class RoomItem(val item: NowPlayingItem, val durationMs: Long)
+
+/**
+ * A sala de "ouvir junto" como o player a enxerga: a música que toca agora
+ * (primeira de [items]) e as próximas. [active] falso = sem sala, o player
+ * normal manda.
+ */
+data class RoomPlayerState(
+    val active: Boolean = false,
+    val items: List<RoomItem> = emptyList(),
+    val isPlaying: Boolean = false,
+    /** Pausar, pular e mexer na barra por este aparelho. */
+    val canControl: Boolean = false,
+)
+
+/**
+ * O que o player precisa de uma sala para mostrá-la no mini player, no player
+ * cheio e na notificação de mídia. Quem implementa (a feature da party) fica
+ * fora do `core`, e o `:app` liga uma na outra em [RoomPlaybackHooks].
+ */
+interface RoomPlayback {
+    val state: StateFlow<RoomPlayerState>
+
+    /** Onde a música da sala está agora (anda sozinha enquanto toca). */
+    fun positionMs(): Long
+
+    fun setPlaying(playing: Boolean)
+
+    fun seekTo(positionMs: Long)
+
+    /** Passa para a próxima da fila da sala. */
+    fun next()
+
+    /** Pede à fila da sala uma música desta biblioteca (pelo endereço dela). */
+    fun addOwn(uri: String)
+}
+
+/** Ponto de ligação entre o serviço de reprodução e a sala (o `:app` preenche). */
+object RoomPlaybackHooks {
+    val source = MutableStateFlow<RoomPlayback?>(null)
+}

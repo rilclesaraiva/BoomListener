@@ -49,6 +49,10 @@ class PlaybackService : MediaSessionService() {
     /** Quando a música pausou porque o fone saiu (null = não foi isso). */
     private var pausedByHeadphonesAt: Long? = null
     private var exo: ExoPlayer? = null
+    /** O player normal da sessão (o `exo` com fade), para voltar a ele quando a sala fechar. */
+    private var normalPlayer: Player? = null
+    /** O player da sala, enquanto há sala aberta (a sessão aponta para ele). */
+    private var roomPlayer: RoomPlayer? = null
     /** Fechar o processo do app ao terminar (tirado dos recentes com a opção ligada). */
     private var closeAppOnDestroy = false
 
@@ -102,7 +106,7 @@ class PlaybackService : MediaSessionService() {
                 ticksSinceSave = 0
                 saveSnapshot()
             }
-            if (mediaSession?.player?.isPlaying == true) tickHandler.postDelayed(this, 1_000)
+            if (exo?.isPlaying == true) tickHandler.postDelayed(this, 1_000)
         }
     }
 
@@ -210,6 +214,7 @@ class PlaybackService : MediaSessionService() {
         mixer = VolumeMixer(player, tickHandler)
         val sessionPlayer = FadingPlayer(player, mixer) { settings.prefs.value.fadeOnPlayPause }
         exo = player
+        normalPlayer = sessionPlayer
         scope.launch {
             settings.prefs.collect { prefs ->
                 player.setPlaybackSpeed(prefs.speed)
@@ -223,6 +228,12 @@ class PlaybackService : MediaSessionService() {
         val builder = MediaSession.Builder(this, sessionPlayer)
         openAppIntent()?.let { builder.setSessionActivity(it) }
         mediaSession = builder.build()
+        // Sala de "ouvir junto" aberta: a sessão (mini player, player cheio, notificação) passa a mostrar a sala.
+        scope.launch {
+            RoomPlaybackHooks.source.collectLatest { source ->
+                if (source == null) applyRoom(RoomPlayerState()) else source.state.collect(::applyRoom)
+            }
+        }
         // O ícone do app (e não o círculo com "play" padrão do Media3) na notificação e nos controles de mídia.
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification_player) },
@@ -241,8 +252,25 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /** Aponta a sessão para a sala enquanto ela está aberta, e de volta ao player normal quando fecha. */
+    private fun applyRoom(state: RoomPlayerState) {
+        val session = mediaSession ?: return
+        if (state.active) {
+            val source = RoomPlaybackHooks.source.value ?: return
+            val room = roomPlayer ?: RoomPlayer(Looper.getMainLooper(), source).also { roomPlayer = it }
+            if (session.player !== room) {
+                exo?.pause() // a música da biblioteca não toca junto com a sala
+                session.player = room
+            }
+            room.update(state)
+        } else if (roomPlayer != null) {
+            roomPlayer = null
+            normalPlayer?.let { session.player = it }
+        }
+    }
+
     private fun reportIfCounted(minListenedMs: Long = LISTENED_TIME_STEP_MS) {
-        val player = mediaSession?.player ?: return
+        val player = exo ?: return
         val now = SystemClock.elapsedRealtime()
         // Histórico (toda música ouvida 30 s) e "mais ouvidas" (com as regras do aleatório).
         playCounter.checkListened(now)?.let { key -> playOf(player, key)?.let { PlaybackHooks.onListened?.invoke(it) } }
@@ -358,7 +386,7 @@ class PlaybackService : MediaSessionService() {
 
     /** Fila vazia (música encerrada) apaga o que estava guardado: o app volta limpo. */
     private fun saveSnapshot() {
-        val player = mediaSession?.player ?: return
+        val player = exo ?: return // a fila guardada é a do player normal, nunca a da sala
         val count = player.mediaItemCount
         if (count == 0) {
             snapshots.save(null)
@@ -403,10 +431,9 @@ class PlaybackService : MediaSessionService() {
         tickHandler.removeCallbacks(saveSoon)
         reportIfCounted(minListenedMs = 1)
         saveSnapshot()
-        mediaSession?.run {
-            player.release()
-            release()
-        }
+        normalPlayer?.release()
+        roomPlayer?.release()
+        mediaSession?.release()
         mediaSession = null
         super.onDestroy()
         // Tirado dos recentes com a opção ligada: nada fica rodando por trás.

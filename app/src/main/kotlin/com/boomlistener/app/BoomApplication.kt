@@ -53,6 +53,13 @@ class BoomApplication : Application() {
         WrappedNotification.schedule(this)
         // Widget na tela inicial: mantém ele em dia enquanto o app roda (só liga se houver um).
         BoomWidgetUpdates.startIfWidgetsExist(this)
+        // Sala da party aberta: o player (mini, cheio e notificação) passa a mostrar a sala.
+        appScope.launch {
+            com.boomlistener.data.party.PartyData.active.collect { active ->
+                com.boomlistener.core.player.RoomPlaybackHooks.source.value =
+                    if (active) PartyRoomPlayback(com.boomlistener.data.party.PartyData.engine(this@BoomApplication), appScope) else null
+            }
+        }
         PlaybackHooks.onListened = { play ->
             appScope.launch {
                 history.record(HistoryEntry(play.uri, play.title, play.artist, play.album, play.timestampMs))
