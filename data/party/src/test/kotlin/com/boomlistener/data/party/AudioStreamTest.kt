@@ -109,19 +109,20 @@ class AudioStreamTest {
     // ---- pré-carga ----
 
     @Test
-    fun comecaSoComOsQuinzeSegundos() {
+    fun comecaSoComOsQuatroSegundos() {
         val g = PrebufferGate()
-        assertEquals(GateDecision.Nothing, g.update(14_999, false))
-        assertEquals(GateDecision.Start, g.update(15_000, false))
+        assertEquals(4_000L, PREBUFFER_MS)
+        assertEquals(GateDecision.Nothing, g.update(3_999, false))
+        assertEquals(GateDecision.Start, g.update(4_000, false))
         assertTrue(g.playing)
-        assertEquals(GateDecision.Nothing, g.update(15_000, false))
+        assertEquals(GateDecision.Nothing, g.update(4_000, false))
     }
 
     @Test
     fun faixaCurtaComecaQuandoOFluxoAcaba() {
         val g = PrebufferGate()
-        assertEquals(GateDecision.Nothing, g.update(5_000, false))
-        assertEquals(GateDecision.Start, g.update(5_000, true))
+        assertEquals(GateDecision.Nothing, g.update(2_000, false))
+        assertEquals(GateDecision.Start, g.update(2_000, true))
     }
 
     @Test
@@ -135,8 +136,8 @@ class AudioStreamTest {
         assertEquals(GateDecision.Nothing, g.update(400, false))
         assertEquals(GateDecision.Stall, g.update(399, false))
         assertFalse(g.playing)
-        assertEquals(GateDecision.Nothing, g.update(10_000, false))
-        assertEquals(GateDecision.Start, g.update(15_000, false))
+        assertEquals(GateDecision.Nothing, g.update(3_999, false))
+        assertEquals(GateDecision.Start, g.update(4_000, false))
     }
 
     @Test
@@ -149,7 +150,7 @@ class AudioStreamTest {
     fun resetVoltaAEncher() {
         val g = PrebufferGate(); g.update(20_000, false); g.reset()
         assertFalse(g.playing)
-        assertEquals(GateDecision.Start, g.update(15_000, false))
+        assertEquals(GateDecision.Start, g.update(4_000, false))
     }
 
     // ---- ritmo e retomada ----

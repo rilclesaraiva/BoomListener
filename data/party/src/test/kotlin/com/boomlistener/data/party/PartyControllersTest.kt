@@ -145,12 +145,13 @@ class PartyControllersTest {
         c.t += 30_000
         h.onGuestConnected("g2")
         assertEquals(2, ls.size); assertTrue(ls[0].closed)
-        assertEquals(40_000L, ls[1].start)
+        val pos = 40_000L - GO_LEAD_MS // a faixa só começou 400 ms depois do pedido
+        assertEquals(pos, ls[1].start)
         // espera o "pronto" de g2; o tempo anda só depois do começo marcado
-        assertEquals(PartyMessage.Play("host", "k1", 40_000, HOLD_AT, 2), tr.broadcasts.last())
-        assertEquals(40_000L, h.positionMs())
+        assertEquals(PartyMessage.Play("host", "k1", pos, HOLD_AT, 2), tr.broadcasts.last())
+        assertEquals(pos, h.positionMs())
         h.onGuestMessage("g2", PartyMessage.Ready(2).toJson().toByteArray())
-        assertEquals(PartyMessage.Start(40_000, c.t + GO_LEAD_MS, 2), tr.broadcasts.last())
+        assertEquals(PartyMessage.Start(pos, c.t + GO_LEAD_MS, 2), tr.broadcasts.last())
     }
 
     @Test
