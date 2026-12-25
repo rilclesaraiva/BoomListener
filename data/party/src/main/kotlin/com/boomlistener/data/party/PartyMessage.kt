@@ -39,6 +39,12 @@ sealed interface PartyMessage {
     /** Alguém pede para tocar uma faixa (de qualquer dono presente) na fila da sala. */
     data class Request(val ownerId: String, val trackKey: String) : PartyMessage
 
+    /** Convidado -> anfitrião: o áudio do fluxo [stream] já tem o bastante guardado para começar. */
+    data class Ready(val stream: Int) : PartyMessage
+
+    /** Anfitrião -> todos: a faixa do fluxo [stream] está em [positionMs] na hora [atHostMs] do anfitrião (todos prontos, ou o tempo de espera acabou). */
+    data class Start(val positionMs: Long, val atHostMs: Long, val stream: Int) : PartyMessage
+
     /** Um convidado pede ao anfitrião para pausar, retomar, mexer na barra ou pular ([positionMs] só vale para [ControlAction.SEEK]). */
     data class Control(val action: ControlAction, val positionMs: Long = 0L) : PartyMessage
 
@@ -64,6 +70,8 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Pause -> JSONObject().put("t", "pause").put("p", positionMs).put("a", atHostMs)
     is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey)
+    is PartyMessage.Ready -> JSONObject().put("t", "ready").put("s", stream)
+    is PartyMessage.Start -> JSONObject().put("t", "start").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Control -> JSONObject().put("t", "ctl").put("a", action.name.lowercase()).put("p", positionMs)
     is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
     PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
@@ -100,6 +108,8 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "pause" -> PartyMessage.Pause(o.getLong("p"), o.getLong("a"))
         "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"))
+        "ready" -> PartyMessage.Ready(o.getInt("s"))
+        "start" -> PartyMessage.Start(o.getLong("p"), o.getLong("a"), o.getInt("s"))
         "ctl" -> PartyMessage.Control(ControlAction.valueOf(o.getString("a").uppercase()), o.optLong("p", 0L))
         "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
         "srcstop" -> PartyMessage.SourceStop

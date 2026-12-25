@@ -3,7 +3,7 @@
 
 package com.boomlistener.data.party
 
-const val PREBUFFER_MS = 15_000L
+const val PREBUFFER_MS = 4_000L
 const val STALL_BELOW_MS = 400L
 
 /**

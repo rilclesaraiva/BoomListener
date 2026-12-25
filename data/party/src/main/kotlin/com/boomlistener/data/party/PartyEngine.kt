@@ -117,8 +117,10 @@ class PartyEngine(
             onCatalogChanged = { _catalog.value = it },
             onQueueChanged = { _queue.value = it },
             onNowPlaying = { _nowPlaying.value = it },
+            localGuestId = LOCAL_ID,
         )
-        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { true }, audio = player)
+        // O que o convidado "de volta para casa" fala (hoje só o "pronto") vai direto ao anfitrião.
+        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player)
         // O relógio do anfitrião é o próprio: uma medida com ida e volta zero basta.
         val t = now()
         loopback.onMessage(PartyMessage.Pong(HOST_ID, t, t).toJson().toByteArray())
@@ -129,7 +131,7 @@ class PartyEngine(
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: sala criada")
         controller.setOwnCatalog(ownCatalog())
         loops = scope.launch {
-            while (isActive) { loopback.tick(); delay(TICK_MS) }
+            while (isActive) { loopback.tick(); controller.tick(); delay(TICK_MS) }
         }
         rosterJob = scope.launch {
             room.state.collect { st ->
