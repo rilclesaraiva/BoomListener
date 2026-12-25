@@ -6,6 +6,7 @@ package com.boomlistener.data.party
 import android.content.Context
 import com.boomlistener.core.common.OfflineMode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.DataChannel
@@ -23,6 +24,7 @@ import kotlin.coroutines.resumeWithException
 
 private const val CHANNEL_LABEL = "party"
 private const val GATHER_TIMEOUT_MS = 6_000L
+private const val SETTLE_MS = 400L
 
 private val STUN_SERVERS = listOf(
     PeerConnection.IceServer.builder(listOf("stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478")).createIceServer(),
@@ -57,6 +59,8 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
     @Volatile private var closed = false
     private var connectedSent = false
     private var disconnectedSent = false
+    @Volatile private var candidateCount = 0
+    @Volatile private var lastCandidateAt = 0L
 
     private val connection: PeerConnection = factory.createPeerConnection(
         PeerConnection.RTCConfiguration(STUN_SERVERS).apply {
@@ -79,6 +83,8 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
                 if (state == PeerConnection.IceGatheringState.COMPLETE) gathered.complete(Unit)
             }
             override fun onIceCandidate(candidate: IceCandidate) {
+                candidateCount++
+                lastCandidateAt = System.nanoTime() / 1_000_000
                 // só o tipo (host/srflx/relay) e o protocolo, nunca o endereço
                 val m = Regex(""" (udp|tcp) .* typ (\w+)""", RegexOption.IGNORE_CASE).find(candidate.sdp)
                 com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: candidato local ${m?.groupValues?.get(2) ?: "?"} ${m?.groupValues?.get(1) ?: "?"} rede=${candidate.adapterType} stun=${candidate.serverUrl.ifEmpty { "-" }}")
@@ -154,10 +160,20 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
         markDisconnected()
     }
 
-    /** Espera a coleta de endereços (no máximo 6 s) e devolve o SDP com todos eles. */
+    /**
+     * Espera a coleta de endereços (no máximo 6 s) e devolve o SDP com todos eles. O "coleta COMPLETE" pode
+     * chegar **antes** dos candidatos (visto no registro de 25/12/2026: nas tentativas que falharam o COMPLETE
+     * veio 4 ms depois do GATHERING e os candidatos só depois, e a conexão nunca saiu de CHECKING), então só vale
+     * quando já há candidato e a chegada deles assentou.
+     */
     private suspend fun waitForCandidates(): String {
-        withTimeoutOrNull(GATHER_TIMEOUT_MS) { gathered.await() }
-        return connection.localDescription.description
+        withTimeoutOrNull(GATHER_TIMEOUT_MS) {
+            gathered.await()
+            while (candidateCount == 0 || System.nanoTime() / 1_000_000 - lastCandidateAt < SETTLE_MS) delay(50)
+        }
+        val sdp = connection.localDescription.description
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: SDP com ${sdp.lines().count { it.startsWith("a=candidate") }} candidatos (recebidos $candidateCount)")
+        return sdp
     }
 
     private suspend fun create(block: (SdpObserver) -> Unit): SessionDescription = suspendCancellableCoroutine { cont ->

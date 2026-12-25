@@ -132,21 +132,11 @@ class GuestAudioPlayer(
                     pausedApplied = false
                     if (gate.playing) track?.play()
                 }
-                val frame: AudioPacket.Frame?
                 val decision: GateDecision
-                val flush: Boolean
                 val speed: Float
                 synchronized(lock) {
-                    flush = needFlush
-                    needFlush = false
                     speed = pendingSpeed
                     decision = gate.update(buffer.buffered, buffer.ended)
-                    frame = if (gate.playing) buffer.poll() else null
-                }
-                if (flush) {
-                    // o fluxo mudou: o que está no decodificador e no AudioTrack é do anterior
-                    runCatching { decoder?.flush() }
-                    track?.apply { pause(); flush() }
                 }
                 when (decision) {
                     GateDecision.Start -> {
@@ -154,11 +144,22 @@ class GuestAudioPlayer(
                             "party",
                             "áudio: pré-carga completa ${(System.nanoTime() - streamStartedAtNs) / 1_000_000} ms depois do começo do fluxo, guardado=${bufferedMs()} ms",
                         )
-                        track?.play(); setState(AudioState.Playing)
+                        track?.play(); setState(AudioState.Playing) // pode chamar skipBefore (marca needFlush)
                     }
                     GateDecision.Stall -> { track?.pause(); setState(AudioState.Buffering) }
                     GateDecision.Nothing -> Unit
                 }
+                // A troca de fluxo ou o pulo pede para esvaziar o que está no decodificador e no AudioTrack. Isto vem
+                // **depois** da decisão acima (o pulo do começo da reprodução acontece nela) e **antes** de pegar o
+                // quadro, para não tocar um quadro velho; e o AudioTrack volta a tocar, senão ficava mudo depois do
+                // pulo (visto nos registros de 25/12/2026: posição do áudio parada até a próxima pré-carga).
+                val flush = synchronized(lock) { needFlush.also { needFlush = false } }
+                if (flush) {
+                    runCatching { decoder?.flush() }
+                    track?.apply { pause(); flush() }
+                    if (gate.playing) track?.play()
+                }
+                val frame: AudioPacket.Frame? = synchronized(lock) { if (gate.playing) buffer.poll() else null }
                 if (frame == null) {
                     val done = synchronized(lock) { buffer.finished && buffer.stream >= 0 }
                     if (done && state == AudioState.Playing) { drainAndEnd() }
