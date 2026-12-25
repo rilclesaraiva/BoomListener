@@ -4,7 +4,7 @@
 package com.boomlistener.data.party
 
 /** O que um convidado pode pedir ao anfitrião pelo player. */
-enum class ControlAction { PAUSE, RESUME, SEEK, SKIP, MOVE }
+enum class ControlAction { PAUSE, RESUME, SEEK, SKIP, MOVE, REMOVE }
 
 sealed interface ControlDecision {
     /** Faz na hora. */

@@ -73,5 +73,7 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
 
     override fun moveQueued(from: Int, to: Int) = engine.moveQueued(from, to)
 
+    override fun removeQueued(index: Int) = engine.removeQueued(index)
+
     override fun addOwn(uri: String) = engine.request(engine.selfId, uri)
 }

@@ -47,6 +47,9 @@ interface RoomPlayback {
     /** Muda a ordem da fila: a música na posição [from] da fila (sem contar a que toca) vai para [to]. */
     fun moveQueued(from: Int, to: Int)
 
+    /** Remove da fila a música na posição [index] (sem contar a que toca). */
+    fun removeQueued(index: Int)
+
     /** Pede à fila da sala uma música desta biblioteca (pelo endereço dela). */
     fun addOwn(uri: String)
 }

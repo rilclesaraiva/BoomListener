@@ -271,6 +271,9 @@ class PartyHostController(
             is PartyMessage.MoveQueued -> synchronized(lock) {
                 if (guest in present && controlDecision(ControlAction.MOVE, present.size) == ControlDecision.Do) moveQueued(message.from, message.to)
             }
+            is PartyMessage.RemoveQueued -> synchronized(lock) {
+                if (guest in present && controlDecision(ControlAction.REMOVE, present.size) == ControlDecision.Do) removeQueued(message.index)
+            }
             is PartyMessage.Control -> onControl(guest, message)
             is PartyMessage.Ready -> synchronized(lock) {
                 if (starting && message.stream == stream) { readyFrom += guest; maybeStart() }
@@ -290,7 +293,7 @@ class PartyHostController(
                     ControlAction.RESUME -> resume(positionMs())
                     ControlAction.SEEK -> seek(m.positionMs.coerceAtLeast(0L))
                     ControlAction.SKIP -> advance()
-                    ControlAction.MOVE -> Unit // a ordem da fila vem em MoveQueued
+                    ControlAction.MOVE, ControlAction.REMOVE -> Unit // a fila vem em MoveQueued e RemoveQueued
                 }
                 ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance()
             }
@@ -302,6 +305,15 @@ class PartyHostController(
         synchronized(lock) {
             if (from !in queue.indices || to !in queue.indices || from == to) return
             queue.add(to, queue.removeAt(from))
+            publishQueue()
+        }
+    }
+
+    /** Remove da fila a música na posição [index] (sem contar a que toca). */
+    fun removeQueued(index: Int) {
+        synchronized(lock) {
+            if (index !in queue.indices) return
+            queue.removeAt(index)
             publishQueue()
         }
     }
@@ -512,6 +524,10 @@ class PartyGuestController(
     }
 
     /** Pede ao anfitrião para mudar a ordem da fila (ele decide pela regra da sala). */
+    fun removeQueued(index: Int) {
+        send(PartyMessage.RemoveQueued(index).toJson().toByteArray())
+    }
+
     fun moveQueued(from: Int, to: Int) {
         send(PartyMessage.MoveQueued(from, to).toJson().toByteArray())
     }

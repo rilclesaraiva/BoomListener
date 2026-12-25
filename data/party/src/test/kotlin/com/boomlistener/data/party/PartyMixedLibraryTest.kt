@@ -246,6 +246,32 @@ class PartyMixedLibraryTest {
         assertEquals(listOf("h3", "h2"), lastQueue(two))
     }
 
+    @Test
+    fun anfitriaoRemoveDaFilaEIgnoraPosicaoForaDela() {
+        val r = room()
+        r.host.request("host", "h2"); r.host.request("ana", "a2"); r.host.request("bia", "b1")
+        assertEquals(listOf("a2", "b1"), lastQueue(r))
+        r.host.removeQueued(0)
+        assertEquals(listOf("b1"), lastQueue(r))
+        r.host.removeQueued(7) // fora da fila: nada muda
+        assertEquals(listOf("b1"), lastQueue(r))
+    }
+
+    @Test
+    fun convidadoSoRemoveDaFilaComDuasPessoas() {
+        val three = room()
+        three.host.request("host", "h2"); three.host.request("ana", "a2"); three.host.request("bia", "b1")
+        fromGuest(three.host, "ana", PartyMessage.RemoveQueued(0))
+        assertEquals(listOf("a2", "b1"), lastQueue(three)) // 3 pessoas: só o anfitrião
+
+        val two = T()
+        two.host.setOwnCatalog(listOf(entry("host", "h1"), entry("host", "h2"), entry("host", "h3")))
+        two.host.onGuestConnected("ana")
+        two.host.request("host", "h1"); two.host.request("host", "h2"); two.host.request("host", "h3")
+        fromGuest(two.host, "ana", PartyMessage.RemoveQueued(0))
+        assertEquals(listOf("h3"), lastQueue(two))
+    }
+
     // ---- capas ----
 
     @Test

@@ -308,6 +308,9 @@ class PartyEngine(
     /** Muda a ordem da fila (a música na posição [from] da fila, sem contar a que toca, vai para [to]). */
     fun moveQueued(from: Int, to: Int) { host?.moveQueued(from, to) ?: guest?.moveQueued(from, to) }
 
+    /** Remove da fila a música na posição [index] (sem contar a que toca). */
+    fun removeQueued(index: Int) { host?.removeQueued(index) ?: guest?.removeQueued(index) }
+
     /** Oferece de novo as músicas desta pessoa (a biblioteca mudou). */
     fun refreshLibrary() {
         host?.setOwnCatalog(ownCatalog())

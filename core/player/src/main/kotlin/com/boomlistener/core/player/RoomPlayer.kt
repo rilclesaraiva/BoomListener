@@ -124,7 +124,11 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
         return done()
     }
 
-    override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> = done()
+    /** Tirar músicas da fila: a posição 0 é a que toca (não sai por aqui); de trás para frente, para as posições não andarem. */
+    override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {
+        for (index in (toIndex - 1) downTo maxOf(fromIndex, 1)) room.removeQueued(index - 1)
+        return done()
+    }
 
     /** Arrastar uma música da fila: a posição 0 é a que toca, então a fila começa em 1. */
     override fun handleMoveMediaItems(fromIndex: Int, toIndex: Int, newIndex: Int): ListenableFuture<*> {
