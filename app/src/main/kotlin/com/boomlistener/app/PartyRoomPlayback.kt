@@ -50,7 +50,9 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
             fun known(owner: String, key: String) = catalog.any { it.ownerId == owner && it.trackKey == key }
             val line = "player: tocando=${playing?.ownerId}:${playing?.trackKey?.takeLast(24)} achou=${playing?.let { known(it.ownerId, it.trackKey) }} " +
                 "catalogo=${catalog.size} donos=${catalog.map { it.ownerId }.distinct()} fila=${queue.size} " +
-                "filaAchadas=${queue.count { known(it.ownerId, it.trackKey) }} eu=${engine.selfId}"
+                "filaAchadas=${queue.count { known(it.ownerId, it.trackKey) }} eu=${engine.selfId} " +
+                // TEMPORÁRIO (sai antes de qualquer release): quem sou eu na sala e de quem são as músicas da fila (quem fez o Mix).
+                "papel=${if (room is RoomState.Hosting) "ANFITRIÃO" else "CONVIDADO"} filaPorDono=${queue.groupingBy { it.ownerId }.eachCount()}"
             if (line != lastLog) { lastLog = line; com.boomlistener.core.common.DiagnosticLog.log("party", line) }
         }
         val items = roomTracks(playing, queue, catalog, engine.selfId).map { t ->
