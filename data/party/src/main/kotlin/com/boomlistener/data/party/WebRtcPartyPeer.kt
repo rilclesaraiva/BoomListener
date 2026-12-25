@@ -61,8 +61,9 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
         },
         object : PeerConnection.Observer {
-            override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+            override fun onSignalingChange(state: PeerConnection.SignalingState) { com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: sinalização $state") }
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: ICE $state")
                 when (state) {
                     PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> markConnected()
                     PeerConnection.IceConnectionState.FAILED, PeerConnection.IceConnectionState.CLOSED -> markDisconnected()
@@ -71,9 +72,14 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
+                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: coleta $state")
                 if (state == PeerConnection.IceGatheringState.COMPLETE) gathered.complete(Unit)
             }
-            override fun onIceCandidate(candidate: IceCandidate) = Unit
+            override fun onIceCandidate(candidate: IceCandidate) {
+                // só o tipo (host/srflx/relay) e o protocolo, nunca o endereço
+                val m = Regex(""" (udp|tcp) .* typ (\\w+)""", RegexOption.IGNORE_CASE).find(candidate.sdp)
+                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: candidato local ${m?.groupValues?.get(2) ?: "?"} ${m?.groupValues?.get(1) ?: "?"}")
+            }
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
             override fun onAddStream(stream: MediaStream) = Unit
             override fun onRemoveStream(stream: MediaStream) = Unit
@@ -98,6 +104,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
         dc.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) = Unit
             override fun onStateChange() {
+                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: canal de dados ${dc.state()}")
                 if (dc.state() == DataChannel.State.CLOSED) markDisconnected()
             }
             override fun onMessage(buffer: DataChannel.Buffer) {
