@@ -55,6 +55,12 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
             canPauseLocally = room is RoomState.InRoom,
         )
     }.combine(engine.localPaused) { room, localPaused -> room.copy(isPlaying = room.isPlaying && !localPaused) }
+        // Capas de outras pessoas chegam depois da música: entram na notificação quando chegam.
+        .combine(com.boomlistener.core.common.RoomArtwork.version) { st, _ ->
+            st.copy(items = st.items.map { item ->
+                if (item.item.uri.startsWith("party:")) item.copy(artwork = com.boomlistener.core.common.RoomArtwork.get(item.item.uri)) else item
+            })
+        }
         .stateIn(scope, SharingStarted.Eagerly, RoomPlayerState())
 
     override fun positionMs(): Long = engine.positionMs()

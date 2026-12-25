@@ -44,6 +44,8 @@ class PartyEngine(
     /** Como transmitir uma faixa minha: lê o arquivo e manda quadros para o [AudioSink], no ritmo de [playheadMs]. */
     private val launcherFactory: (sink: AudioSink, playheadMs: () -> Long) -> AudioStreamLauncher,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Lê e comprime (JPEG pequeno) a capa de uma música desta pessoa; `null` se não tem. */
+    private val coverProvider: suspend (trackKey: String) -> ByteArray? = { null },
 ) {
     private val room: PartyRoom = PartyRoom(
         scope = scope,
@@ -119,6 +121,8 @@ class PartyEngine(
             onQueueChanged = { _queue.value = it },
             onNowPlaying = { _nowPlaying.value = it },
             localGuestId = LOCAL_ID,
+            onNeedOwnCover = { key -> scope.launch { coverProvider(key)?.let { host?.onOwnCover(key, it) } } },
+            onCover = ::onCoverReceived,
         )
         // O que o convidado "de volta para casa" fala (hoje só o "pronto") vai direto ao anfitrião.
         val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player)
@@ -171,12 +175,19 @@ class PartyEngine(
             onRoomCode = room::updateCode,
             onNowPlaying = { _nowPlaying.value = it },
             onRoster = { people -> _roster.value = people.associate { it.id to it.name } },
+            onNeedCover = { key -> scope.launch { coverProvider(key)?.let { guest?.sendCover(key, it) } } },
+            onCover = ::onCoverReceived,
         )
         guest = controller
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: antes de room.join")
         room.join(input, name, guestId)
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: depois de room.join, estado=${room.state.value::class.simpleName}")
         if (room.state.value is RoomState.Failed) reset() // código inválido: nada a manter
+    }
+
+    /** Chegou a capa de uma faixa de outra pessoa: o player a lê pelo endereço da faixa. */
+    private fun onCoverReceived(ownerId: String, key: String, data: ByteArray) {
+        com.boomlistener.core.common.RoomArtwork.put(com.boomlistener.core.common.RoomArtwork.uri(ownerId, key), data)
     }
 
     /** Sai da sala (ou desiste de entrar) e solta tudo. */
@@ -225,6 +236,7 @@ class PartyEngine(
         audio?.release(); audio = null
         _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
         _localPaused.value = false
+        com.boomlistener.core.common.RoomArtwork.clear()
     }
 
     private fun onHostAudioState(state: AudioState) {

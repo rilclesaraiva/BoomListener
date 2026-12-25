@@ -18,12 +18,14 @@ import com.boomlistener.core.common.ExternalLinks
 import com.boomlistener.core.player.NowPlayingItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Estado da letra da música atual. */
@@ -49,7 +51,8 @@ internal class NowPlayingViewModel(
     val state: StateFlow<PlaybackState> = controller.state
 
     /** Sobe quando tags foram editadas (capa e letra são lidas de novo). */
-    val libraryVersion: StateFlow<Int> = library.version
+    val libraryVersion: StateFlow<Int> = combine(library.version, com.boomlistener.core.common.RoomArtwork.version) { a, b -> a + b }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, library.version.value)
 
     /** Mostrando a letra no lugar da capa? */
     private val _showLyrics = MutableStateFlow(false)

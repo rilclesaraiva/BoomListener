@@ -22,6 +22,8 @@ class PartyMessageTest {
         roundTrip(PartyMessage.Control(ControlAction.SKIP))
         roundTrip(PartyMessage.Kicked)
         roundTrip(PartyMessage.MoveQueued(2, 0))
+        roundTrip(PartyMessage.NeedCover("content://x/1"))
+        roundTrip(PartyMessage.Cover("ana", "content://x/1", byteArrayOf(0, 1, 2, -1, 127)))
     }
 
     @Test

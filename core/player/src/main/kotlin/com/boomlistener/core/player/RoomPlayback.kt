@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Uma música da sala vista pelo player. [durationMs] 0 = não se sabe. */
-data class RoomItem(val item: NowPlayingItem, val durationMs: Long)
+data class RoomItem(val item: NowPlayingItem, val durationMs: Long, val artwork: ByteArray? = null)
 
 /**
  * A sala de "ouvir junto" como o player a enxerga: a música que toca agora

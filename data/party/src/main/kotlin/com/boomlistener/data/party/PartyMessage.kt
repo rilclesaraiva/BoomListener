@@ -54,6 +54,15 @@ sealed interface PartyMessage {
     /** Um convidado pede ao anfitrião para mudar a ordem da fila: a música na posição [from] da fila (sem contar a que toca) vai para [to]. */
     data class MoveQueued(val from: Int, val to: Int) : PartyMessage
 
+    /** O anfitrião pede ao dono da faixa [trackKey] a capa dela (pequena, para o player de todos). */
+    data class NeedCover(val trackKey: String) : PartyMessage
+
+    /** A capa (JPEG pequeno) da faixa [trackKey] de [ownerId]; o dono manda ao anfitrião e o anfitrião repassa a todos. */
+    class Cover(val ownerId: String, val trackKey: String, val data: ByteArray) : PartyMessage {
+        override fun equals(other: Any?) = other is Cover && ownerId == other.ownerId && trackKey == other.trackKey && data.contentEquals(other.data)
+        override fun hashCode() = 31 * (31 * ownerId.hashCode() + trackKey.hashCode()) + data.contentHashCode()
+    }
+
     /** O anfitrião manda o dono da faixa transmiti-la desde [startMs] como fluxo [stream]. */
     data class Source(val trackKey: String, val startMs: Long, val stream: Int) : PartyMessage
     data object SourceStop : PartyMessage
@@ -80,6 +89,9 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Ready -> JSONObject().put("t", "ready").put("s", stream)
     is PartyMessage.Start -> JSONObject().put("t", "start").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Control -> JSONObject().put("t", "ctl").put("a", action.name.lowercase()).put("p", positionMs)
+    is PartyMessage.NeedCover -> JSONObject().put("t", "needcover").put("k", trackKey)
+    is PartyMessage.Cover -> JSONObject().put("t", "cover").put("o", ownerId).put("k", trackKey)
+        .put("d", java.util.Base64.getEncoder().encodeToString(data))
     is PartyMessage.MoveQueued -> JSONObject().put("t", "mv").put("f", from).put("o", to)
     is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
     PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
@@ -120,6 +132,8 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "ready" -> PartyMessage.Ready(o.getInt("s"))
         "start" -> PartyMessage.Start(o.getLong("p"), o.getLong("a"), o.getInt("s"))
         "ctl" -> PartyMessage.Control(ControlAction.valueOf(o.getString("a").uppercase()), o.optLong("p", 0L))
+        "needcover" -> PartyMessage.NeedCover(o.getString("k"))
+        "cover" -> PartyMessage.Cover(o.optString("o", ""), o.getString("k"), java.util.Base64.getDecoder().decode(o.getString("d")))
         "mv" -> PartyMessage.MoveQueued(o.getInt("f"), o.getInt("o"))
         "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
         "srcstop" -> PartyMessage.SourceStop

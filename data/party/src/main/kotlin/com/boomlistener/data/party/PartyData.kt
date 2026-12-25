@@ -29,6 +29,9 @@ object PartyData {
     @Volatile
     private var tracks: Map<String, PartyTrack> = emptyMap()
 
+    @Volatile
+    private var coverReader: (suspend (String) -> ByteArray?)? = null
+
     private val _active = MutableStateFlow(false)
 
     /** Há uma sala aberta (criada, entrando ou dentro): a barra de cima mostra um aviso. */
@@ -37,6 +40,11 @@ object PartyData {
     /** As músicas que esta pessoa oferece à sala. Chame antes de criar ou entrar (e de novo quando mudar). */
     fun setTracks(list: List<PartyTrack>) {
         tracks = list.associateBy { it.key }
+    }
+
+    /** Como ler a capa (JPEG pequeno) de uma música do aparelho pelo endereço dela; dado pela tela, que enxerga a biblioteca. */
+    fun setCoverReader(reader: suspend (String) -> ByteArray?) {
+        coverReader = reader
     }
 
     fun engine(context: Context): PartyEngine =
@@ -54,6 +62,7 @@ object PartyData {
             signaling = { code, role, onSignal ->
                 RoomSignaling(code = code, role = role, sockets = sockets, onMessage = onSignal).also { it.start() }
             },
+            coverProvider = { key -> if (tracks.containsKey(key)) coverReader?.invoke(key) else null },
             ownCatalog = { tracks.values.map { CatalogEntry("", it.key, it.title, it.artist, it.album, it.durationMs) } },
             audioFactory = { onState -> GuestAudioPlayer(onStateChange = onState).also { it.start() } },
             launcherFactory = { sink, playhead ->

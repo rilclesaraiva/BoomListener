@@ -11,6 +11,9 @@ const val HOLD_AT = Long.MAX_VALUE
 /** Folga entre "todos prontos" e a hora de começar, para a mensagem chegar a todos antes. */
 const val GO_LEAD_MS = 400L
 
+/** Capa maior que isso (JPEG, em bytes) não é aceita: o canal de dados tem limite por mensagem. */
+const val MAX_COVER_BYTES = 60_000
+
 /** Quanto o anfitrião espera pelos "prontos" antes de começar sem quem demorou. */
 const val READY_TIMEOUT_MS = 6_000L
 
@@ -66,6 +69,10 @@ class PartyHostController(
     private val onNowPlaying: (NowPlaying?) -> Unit = {},
     /** O "convidado de volta para casa" do próprio anfitrião (ouve pelo mesmo caminho), que também avisa quando está pronto. */
     private val localGuestId: String? = null,
+    /** A capa de uma faixa minha foi pedida: o app lê e devolve por [onOwnCover]. */
+    private val onNeedOwnCover: (trackKey: String) -> Unit = {},
+    /** Chegou a capa de uma faixa de outra pessoa (o app guarda para o player). */
+    private val onCover: (ownerId: String, trackKey: String, data: ByteArray) -> Unit = { _, _, _ -> },
 ) {
     private val lock = Any()
     private var stream = 0
@@ -86,6 +93,10 @@ class PartyHostController(
     private val queue = mutableListOf<QueueItem>()
     private var roster: List<RosterEntry> = emptyList()
     private val skipVotes = SkipVotes()
+
+    /** Capas da faixa que toca e das da fila (pequenas): [coverId] → bytes. Só essas ficam guardadas. */
+    private val covers = mutableMapOf<String, ByteArray>()
+    private val coverAsked = mutableSetOf<String>()
 
     /** Onde o anfitrião está na faixa agora (o ritmo do envio acompanha isto). */
     fun positionMs(): Long = synchronized(lock) { expectedPositionMs(anchorPos, anchorAt, now(), playing) }
@@ -190,6 +201,7 @@ class PartyHostController(
         handle?.close(); handle = null
         trackKey = null; playing = false
         onNowPlaying(null)
+        wantCovers()
     }
 
     // ---- gente ----
@@ -213,6 +225,10 @@ class PartyHostController(
             present += guest
             publishCatalog()
             publishQueue()
+            for ((id, data) in covers) {
+                val (who, key) = id.split('\u0000', limit = 2)
+                transport.sendTo(guest, PartyMessage.Cover(who, key, data).toJson().toByteArray())
+            }
             if (roster.isNotEmpty()) transport.sendTo(guest, PartyMessage.Roster(roster).toJson().toByteArray())
             if (trackKey == null) return
             // um convidado novo precisa do fluxo desde a posição de agora; os outros refazem a pré-carga
@@ -251,6 +267,7 @@ class PartyHostController(
                 publishCatalog()
             }
             is PartyMessage.Request -> request(message.ownerId, message.trackKey)
+            is PartyMessage.Cover -> storeCover(guest, message.trackKey, message.data) // o dono vem da conexão, nunca do que ele escreve
             is PartyMessage.MoveQueued -> synchronized(lock) {
                 if (guest in present && controlDecision(ControlAction.MOVE, present.size) == ControlDecision.Do) moveQueued(message.from, message.to)
             }
@@ -344,6 +361,7 @@ class PartyHostController(
     private fun sendPlay() {
         transport.broadcast(PartyMessage.Play(owner, trackKey!!, anchorPos, anchorAt, stream).toJson().toByteArray())
         onNowPlaying(NowPlaying(owner, trackKey!!, true))
+        wantCovers()
     }
 
     private fun publishCatalog() {
@@ -355,6 +373,39 @@ class PartyHostController(
     private fun publishQueue() {
         transport.broadcast(PartyMessage.Queue(queue.toList()).toJson().toByteArray())
         onQueueChanged(queue.toList())
+        wantCovers()
+    }
+
+    private fun coverId(ownerId: String, key: String) = "$ownerId\u0000$key"
+
+    /** Pede aos donos as capas que faltam (faixa atual e fila) e esquece as de faixas que saíram. */
+    private fun wantCovers() {
+        val wanted = buildList {
+            trackKey?.let { add(owner to it) }
+            queue.forEach { add(it.ownerId to it.trackKey) }
+        }.distinct()
+        val ids = wanted.map { coverId(it.first, it.second) }.toSet()
+        covers.keys.retainAll(ids)
+        coverAsked.retainAll(ids)
+        for ((who, key) in wanted) {
+            val id = coverId(who, key)
+            if (id in covers || !coverAsked.add(id)) continue
+            if (who == selfId) onNeedOwnCover(key)
+            else transport.sendTo(who, PartyMessage.NeedCover(key).toJson().toByteArray())
+        }
+    }
+
+    /** O app leu a capa de uma faixa minha: guarda e manda a todos. */
+    fun onOwnCover(key: String, data: ByteArray) = storeCover(selfId, key, data)
+
+    private fun storeCover(ownerId: String, key: String, data: ByteArray) {
+        synchronized(lock) {
+            val id = coverId(ownerId, key)
+            if (id !in coverAsked || data.size > MAX_COVER_BYTES) return // ninguém pediu essa, ou grande demais
+            covers[id] = data
+            transport.broadcast(PartyMessage.Cover(ownerId, key, data).toJson().toByteArray())
+            if (ownerId != selfId) onCover(ownerId, key, data)
+        }
     }
 }
 
@@ -375,6 +426,10 @@ class PartyGuestController(
     private val onRoomCode: (String) -> Unit = {},
     private val onNowPlaying: (NowPlaying?) -> Unit = {},
     private val onRoster: (List<RosterEntry>) -> Unit = {},
+    /** O anfitrião pediu a capa de uma faixa minha: o app lê e devolve por [sendCover]. */
+    private val onNeedCover: (trackKey: String) -> Unit = {},
+    /** Chegou a capa de uma faixa de outra pessoa. */
+    private val onCover: (ownerId: String, trackKey: String, data: ByteArray) -> Unit = { _, _, _ -> },
 ) {
     private val lock = Any()
     private val clock = ClockSync()
@@ -428,6 +483,8 @@ class PartyGuestController(
                 onCatalog(roomCatalog.entries)
             }
             is PartyMessage.Queue -> onQueue(m.items)
+            is PartyMessage.NeedCover -> onNeedCover(m.trackKey)
+            is PartyMessage.Cover -> if (m.ownerId != selfId) onCover(m.ownerId, m.trackKey, m.data)
             is PartyMessage.RoomCode -> onRoomCode(m.code)
             is PartyMessage.Roster -> onRoster(m.people)
             is PartyMessage.Source -> synchronized(lock) {
@@ -447,6 +504,11 @@ class PartyGuestController(
     /** Pede ao anfitrião para pausar, retomar, mexer na barra ou pular (ele decide pela regra da sala). */
     fun control(action: ControlAction, positionMs: Long = 0L) {
         send(PartyMessage.Control(action, positionMs).toJson().toByteArray())
+    }
+
+    /** Devolve ao anfitrião a capa de uma faixa minha. */
+    fun sendCover(key: String, data: ByteArray) {
+        send(PartyMessage.Cover(selfId, key, data).toJson().toByteArray())
     }
 
     /** Pede ao anfitrião para mudar a ordem da fila (ele decide pela regra da sala). */

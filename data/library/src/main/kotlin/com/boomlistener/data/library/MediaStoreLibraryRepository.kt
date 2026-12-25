@@ -330,6 +330,11 @@ internal class MediaStoreLibraryRepository(
     }
 
     override suspend fun loadArtwork(trackUri: String, sizePx: Int): Bitmap? {
+        // Música de outra pessoa na sala de ouvir junto: a capa veio pela rede e só existe na memória (nunca no cache
+        // de "sem capa", porque ela pode chegar depois).
+        if (trackUri.startsWith("party:")) {
+            return com.boomlistener.core.common.RoomArtwork.get(trackUri)?.let { withContext(Dispatchers.Default) { decodeScaled(it, sizePx) } }
+        }
         val key = "$trackUri@$sizePx"
         artworkCache.get(key)?.let { return it }
         if (key in noArtwork) return null
@@ -347,6 +352,14 @@ internal class MediaStoreLibraryRepository(
         }
         if (bitmap != null) artworkCache.put(key, bitmap) else noArtwork += key
         return bitmap
+    }
+
+    private fun decodeScaled(bytes: ByteArray, sizePx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= sizePx && bounds.outHeight / (sample * 2) >= sizePx) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     /** Lê a capa embutida no próprio arquivo (Android 9 ou anterior, e arquivos de fora da biblioteca). */

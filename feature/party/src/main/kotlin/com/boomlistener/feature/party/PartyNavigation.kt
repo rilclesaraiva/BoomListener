@@ -40,6 +40,8 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit, invite: StateFlow<String?>, 
                 profileName = { ProfileData.repository(context).profile.value.name },
                 autoAccept = { PartyPrefs.autoAccept(context).value },
                 prepare = {
+                    // As capas das minhas músicas que a sala pedir (pequenas, para o player de todos).
+                    PartyData.setCoverReader { uri -> library.loadArtwork(uri, COVER_SIZE_PX)?.toSmallJpeg() }
                     PartyData.setTracks(
                         library.getTracks().map { PartyTrack(it.uri, it.title, it.artist.orEmpty(), it.album.orEmpty(), it.durationMs) },
                     )
@@ -54,4 +56,17 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit, invite: StateFlow<String?>, 
             PartyScreen(viewModel = viewModel, onBack = onBack)
         }
     }
+}
+
+/** Lado da capa mandada à sala: pequena, para caber numa mensagem e abrir logo. */
+private const val COVER_SIZE_PX = 256
+
+/** JPEG da capa dentro do limite de uma mensagem da sala. */
+private fun android.graphics.Bitmap.toSmallJpeg(): ByteArray? {
+    for (quality in intArrayOf(75, 55, 35)) {
+        val out = java.io.ByteArrayOutputStream()
+        compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+        if (out.size() <= com.boomlistener.data.party.MAX_COVER_BYTES * 3 / 4) return out.toByteArray() // base64 incha ~33%
+    }
+    return null
 }

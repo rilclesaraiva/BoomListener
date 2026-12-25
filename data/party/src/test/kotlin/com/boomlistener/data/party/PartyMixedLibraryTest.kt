@@ -245,6 +245,56 @@ class PartyMixedLibraryTest {
         fromGuest(two.host, "ana", PartyMessage.MoveQueued(0, 1))
         assertEquals(listOf("h3", "h2"), lastQueue(two))
     }
+
+    // ---- capas ----
+
+    @Test
+    fun anfitriaoPedeAoDonoACapaDaFaixaQueTocaEDaFilaERepassaATodos() {
+        val r = room()
+        r.host.request("ana", "a2"); r.host.request("bia", "b1")
+        assertTrue(PartyMessage.NeedCover("a2") in r.to("ana"))
+        assertTrue(PartyMessage.NeedCover("b1") in r.to("bia"))
+        val png = byteArrayOf(9, 8, 7)
+        fromGuest(r.host, "ana", PartyMessage.Cover("QUALQUER", "a2", png)) // o dono vem da conexão
+        val cover = r.to(null).filterIsInstance<PartyMessage.Cover>().single()
+        assertEquals(PartyMessage.Cover("ana", "a2", png), cover)
+    }
+
+    @Test
+    fun capaQueNinguemPediuOuGrandeDemaisEhIgnorada() {
+        val r = room()
+        r.host.request("ana", "a2")
+        fromGuest(r.host, "bia", PartyMessage.Cover("bia", "b1", byteArrayOf(1))) // b1 não está na fila
+        fromGuest(r.host, "ana", PartyMessage.Cover("ana", "a2", ByteArray(MAX_COVER_BYTES + 1)))
+        assertTrue(r.to(null).none { it is PartyMessage.Cover })
+    }
+
+    @Test
+    fun convidadoNovoRecebeAsCapasGuardadasEFaixaQueSaiuDaFilaEsquece() {
+        val r = room()
+        r.host.request("ana", "a2"); r.host.request("bia", "b1")
+        fromGuest(r.host, "bia", PartyMessage.Cover("bia", "b1", byteArrayOf(5)))
+        r.host.onGuestConnected("caio")
+        assertEquals(PartyMessage.Cover("bia", "b1", byteArrayOf(5)), r.to("caio").filterIsInstance<PartyMessage.Cover>().single())
+        r.host.onTrackEnded() // b1 passa a tocar; a2 saiu
+        r.host.onTrackEnded() // acabou a fila
+        r.host.onGuestConnected("dani")
+        assertTrue(r.to("dani").none { it is PartyMessage.Cover })
+    }
+
+    @Test
+    fun capaDeFaixaDoAnfitriaoPedeAoApp() {
+        val asked = mutableListOf<String>()
+        val covers = mutableListOf<Triple<String, String, Int>>()
+        val t = T()
+        val h = PartyHostController("host", { t.t }, t.transport, { _, _, _ -> AutoCloseable { } }, onNeedOwnCover = { asked += it }, onCover = { o, k, d -> covers += Triple(o, k, d.size) })
+        h.setOwnCatalog(listOf(entry("host", "h1")))
+        h.request("host", "h1")
+        assertEquals(listOf("h1"), asked)
+        h.onOwnCover("h1", byteArrayOf(1, 2))
+        assertEquals(PartyMessage.Cover("host", "h1", byteArrayOf(1, 2)), t.lastBroadcast())
+        assertTrue(covers.isEmpty()) // a minha capa o player daqui lê do próprio aparelho
+    }
 }
 
 private class FakeAudio2 : PartyAudioOut {
