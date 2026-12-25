@@ -62,11 +62,46 @@ object DiagnosticLog {
         }
     }
 
+    /**
+     * TEMPORÁRIO (25/12/2026, crash ao entrar na party): quando o app cai por uma exceção,
+     * grava o tipo, a mensagem e os trechos da pilha no registro (mesmo com o registro desligado)
+     * e deixa o sistema seguir como antes. Crash nativo (código C/C++) não passa por aqui.
+     */
+    fun installCrashReport() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val target = file
+            if (target != null) {
+                synchronized(this) {
+                    runCatching {
+                        target.appendText(formatLogLine(LocalTime.now().format(time), "crash", formatCrash(thread.name, error)))
+                    }
+                }
+            }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
     /** O registro todo, para compartilhar. */
     fun read(): String = synchronized(this) { runCatching { file?.takeIf { it.exists() }?.readText() }.getOrNull().orEmpty() }
 
     fun clear() {
         synchronized(this) { runCatching { file?.delete() } }
+    }
+}
+
+/** Tipo, mensagem curta e início da pilha (e das causas), sem dados da pessoa. */
+internal fun formatCrash(threadName: String, error: Throwable): String = buildString {
+    append("thread ").append(threadName).append('\n')
+    var current: Throwable? = error
+    var depth = 0
+    while (current != null && depth < 4) {
+        append(if (depth == 0) "  " else "  causa: ").append(current.javaClass.name)
+        current.message?.let { append(": ").append(it.take(200).replace('\n', ' ')) }
+        append('\n')
+        current.stackTrace.take(if (depth == 0) 25 else 8).forEach { append("    em ").append(it).append('\n') }
+        current = current.cause?.takeIf { it !== current }
+        depth++
     }
 }
 
