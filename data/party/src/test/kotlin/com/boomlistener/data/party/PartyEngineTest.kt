@@ -5,6 +5,7 @@ package com.boomlistener.data.party
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -252,6 +253,12 @@ class PartyEngineTest {
         rig.channels.single().deliver(SignalMessage("host", "o1", "offer", guestId, "offer-x")); runCurrent()
         rig.peers.created.single().events.onConnected()
         rig.peers.created.single().events.onDisconnected()
+        // cai: tenta voltar e mantém o áudio (parado) até desistir
+        assertTrue(rig.engine.state.value is RoomState.Reconnecting)
+        assertTrue(!rig.audios.single().released)
+        repeat(MAX_RECONNECTS) {
+            advanceTimeBy(reconnectDelayMs(it + 1) + RECONNECT_FIND_ROOM_MS + 5_000); runCurrent()
+        }
         assertEquals(RoomState.Failed(RoomFailure.Dropped), rig.engine.state.value)
         assertTrue(rig.audios.single().released)
     }
