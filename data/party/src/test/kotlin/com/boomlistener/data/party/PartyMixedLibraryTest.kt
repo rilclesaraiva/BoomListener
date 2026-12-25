@@ -1,0 +1,228 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.ByteBuffer
+
+private class T {
+    var t = 1_000_000L
+    val sent = mutableListOf<Pair<String?, PartyMessage?>>() // destino (null = todos) e mensagem
+    val audio = mutableListOf<ByteArray>()
+    val transport = object : HostTransport {
+        override fun broadcast(data: ByteArray): Int {
+            if (isAudioPacket(data)) audio += data else sent += null to parsePartyMessage(String(data))
+            return 1
+        }
+        override fun sendTo(guest: String, data: ByteArray): Boolean { sent += guest to parsePartyMessage(String(data)); return true }
+    }
+    val launches = mutableListOf<Triple<String, Long, Int>>()
+    val closed = mutableListOf<Int>()
+    val host = PartyHostController("host", { t }, transport, { k, s, id -> launches += Triple(k, s, id); AutoCloseable { closed += id } })
+    fun to(dest: String?) = sent.filter { it.first == dest }.mapNotNull { it.second }
+    fun lastBroadcast(): PartyMessage = to(null).last()
+}
+
+private fun entry(owner: String, key: String, title: String = "T$key") = CatalogEntry(owner, key, title, "Artista", "Álbum", 200_000)
+
+private fun fromGuest(h: PartyHostController, guest: String, m: PartyMessage) = h.onGuestMessage(guest, m.toJson().toByteArray())
+
+class PartyMixedLibraryTest {
+    private fun room(): T {
+        val r = T()
+        r.host.setOwnCatalog(listOf(entry("outro", "h1"), entry("host", "h2")))
+        r.host.onGuestConnected("ana")
+        r.host.onGuestConnected("bia")
+        fromGuest(r.host, "ana", PartyMessage.Catalog(listOf(entry("QUALQUER", "a1"), entry("ana", "a2"))))
+        fromGuest(r.host, "bia", PartyMessage.Catalog(listOf(entry("bia", "b1"))))
+        return r
+    }
+
+    // ---- partes do catálogo ----
+
+    @Test
+    fun catalogoGrandeViraPartesEVoltaInteiro() {
+        val all = (1..750).map { entry("x", "k$it") }
+        val chunks = chunkCatalog(all)
+        assertEquals(3, chunks.size)
+        assertEquals(listOf(true, false, false), chunks.map { it.replace })
+        val store = CatalogStore()
+        chunks.forEach { store.apply(parsePartyMessage(it.toJson())!! as PartyMessage.Catalog) }
+        assertEquals(all, store.entries)
+        store.apply(PartyMessage.Catalog(listOf(entry("x", "novo")))) // replace
+        assertEquals(1, store.entries.size)
+        assertEquals(1, chunkCatalog(emptyList()).size)
+    }
+
+    @Test
+    fun catalogoRespeitaOLimite() {
+        val store = CatalogStore(maxEntries = 5)
+        store.apply(PartyMessage.Catalog((1..10).map { entry("x", "k$it") }))
+        assertEquals(5, store.entries.size)
+    }
+
+    // ---- mistura ----
+
+    @Test
+    fun anfitriaoJuntaOsCatalogosEForcaODono() {
+        val r = room()
+        val all = r.host.allEntries()
+        assertEquals(setOf("h1", "h2", "a1", "a2", "b1"), all.map { it.trackKey }.toSet())
+        // o convidado não consegue se passar por outro dono
+        assertEquals(setOf("ana"), all.filter { it.trackKey in setOf("a1", "a2") }.map { it.ownerId }.toSet())
+        assertEquals(setOf("host"), all.filter { it.trackKey in setOf("h1", "h2") }.map { it.ownerId }.toSet())
+        val broadcast = r.to(null).filterIsInstance<PartyMessage.Catalog>().last()
+        assertTrue(broadcast.entries.size >= 1)
+    }
+
+    @Test
+    fun faixaDeConvidadoTocaPedindoAoDonoERepassaOAudio() {
+        val r = room()
+        assertTrue(r.host.request("ana", "a2"))
+        assertTrue(r.launches.isEmpty()) // o anfitrião não transmite faixa de outro
+        val src = r.to("ana").last() as PartyMessage.Source
+        assertEquals("a2", src.trackKey); assertEquals(0L, src.startMs)
+        val play = r.lastBroadcast() as PartyMessage.Play
+        assertEquals("ana", play.ownerId); assertEquals(src.stream, play.stream)
+
+        val pkt = AudioPacket.Frame(src.stream, 0, 0, 23, ByteArray(100) { 1 }).encode()
+        r.host.onGuestMessage("ana", pkt)
+        assertEquals(1, r.audio.size) // repassou para todos
+        r.host.onGuestMessage("bia", pkt) // quem não é a origem não injeta áudio
+        r.host.onGuestMessage("ana", AudioPacket.Frame(src.stream + 5, 0, 0, 23, ByteArray(100)).encode()) // fluxo errado
+        assertEquals(1, r.audio.size)
+    }
+
+    @Test
+    fun faixaDoAnfitriaoUsaOLancadorLocal() {
+        val r = room()
+        r.host.request("host", "h2")
+        assertEquals(listOf(Triple("h2", 0L, 1)), r.launches)
+        assertEquals("host", (r.lastBroadcast() as PartyMessage.Play).ownerId)
+        r.host.onGuestMessage("ana", AudioPacket.Frame(1, 0, 0, 23, ByteArray(50)).encode())
+        assertTrue(r.audio.isEmpty()) // quem não é a origem não repassa
+    }
+
+    @Test
+    fun pedidoInvalidoERecusado() {
+        val r = room()
+        assertFalse(r.host.request("ana", "nao-existe"))
+        assertFalse(r.host.request("fantasma", "a1"))
+        assertTrue(r.launches.isEmpty())
+        assertTrue(r.to("ana").none { it is PartyMessage.Source })
+    }
+
+    @Test
+    fun convidadoPedeFaixaPorMensagem() {
+        val r = room()
+        fromGuest(r.host, "bia", PartyMessage.Request("ana", "a1"))
+        assertEquals("a1", (r.to("ana").last() as PartyMessage.Source).trackKey)
+    }
+
+    // ---- fila ----
+
+    @Test
+    fun segundoPedidoVaiParaAFilaEAvancaQuandoAcaba() {
+        val r = room()
+        r.host.request("host", "h2")
+        r.host.request("ana", "a1"); r.host.request("bia", "b1")
+        assertEquals(listOf(QueueItem("ana", "a1"), QueueItem("bia", "b1")), r.host.queueItems())
+        assertEquals(r.host.queueItems(), (r.to(null).filterIsInstance<PartyMessage.Queue>().last()).items)
+
+        r.host.onTrackEnded()
+        assertEquals(listOf(QueueItem("bia", "b1")), r.host.queueItems())
+        assertEquals("a1", (r.to("ana").last() as PartyMessage.Source).trackKey)
+        assertTrue(r.closed.contains(1)) // o fluxo da faixa anterior foi fechado
+        r.host.onTrackEnded()
+        assertEquals("b1", (r.to("bia").last() as PartyMessage.Source).trackKey)
+        r.host.onTrackEnded() // fila vazia: para
+        assertTrue(r.host.queueItems().isEmpty())
+        assertEquals(PartyMessage.SourceStop, r.to("bia").last())
+    }
+
+    @Test
+    fun quemSaiLevaCatalogoEFilaEPassaParaAProxima() {
+        val r = room()
+        r.host.request("ana", "a1")        // tocando, dono ana
+        r.host.request("bia", "b1")        // fila
+        r.host.request("ana", "a2")        // fila
+        r.host.onGuestLeft("ana")
+        assertTrue(r.host.allEntries().none { it.ownerId == "ana" })
+        assertEquals(emptyList<QueueItem>(), r.host.queueItems()) // b1 virou a atual
+        assertEquals("b1", (r.to("bia").last() as PartyMessage.Source).trackKey)
+        assertEquals("bia", (r.lastBroadcast().let { b -> r.to(null).filterIsInstance<PartyMessage.Play>().last() }).ownerId)
+    }
+
+    @Test
+    fun saidaDeQuemNaoEstavaNaSalaNaoFazNada() {
+        val r = room()
+        val before = r.sent.size
+        r.host.onGuestLeft("fantasma")
+        assertEquals(before, r.sent.size)
+    }
+
+    // ---- convidado ----
+
+    @Test
+    fun convidadoPublicaCatalogoPedeEVira_origem() {
+        val sent = mutableListOf<PartyMessage>()
+        val launched = mutableListOf<Triple<String, Long, Int>>()
+        val closed = mutableListOf<Int>()
+        val catalogs = mutableListOf<List<CatalogEntry>>()
+        val queues = mutableListOf<List<QueueItem>>()
+        val g = PartyGuestController(
+            "ana", "Ana", { 1L }, { sent += parsePartyMessage(String(it))!!; true }, FakeAudio2(),
+            launcher = { k, s, id -> launched += Triple(k, s, id); AutoCloseable { closed += id } },
+            onCatalog = { catalogs += it }, onQueue = { queues += it },
+        )
+        g.publishCatalog((1..350).map { entry("QUALQUER", "k$it") })
+        assertEquals(2, sent.size) // duas partes
+        assertEquals(setOf("ana"), sent.flatMap { (it as PartyMessage.Catalog).entries }.map { it.ownerId }.toSet())
+        g.request("bia", "b1")
+        assertEquals(PartyMessage.Request("bia", "b1"), sent.last())
+
+        g.onMessage(PartyMessage.Source("k5", 0, 3).toJson().toByteArray())
+        g.onMessage(PartyMessage.Source("k6", 9_000, 4).toJson().toByteArray()) // novo: fecha o anterior
+        assertEquals(listOf(Triple("k5", 0L, 3), Triple("k6", 9_000L, 4)), launched)
+        assertEquals(listOf(3), closed)
+        g.onMessage(PartyMessage.SourceStop.toJson().toByteArray())
+        assertEquals(listOf(3, 4), closed)
+
+        g.onMessage(PartyMessage.Catalog(listOf(entry("bia", "b1"))).toJson().toByteArray())
+        assertEquals(listOf("b1"), catalogs.last().map { it.trackKey })
+        g.onMessage(PartyMessage.Queue(listOf(QueueItem("bia", "b1"))).toJson().toByteArray())
+        assertEquals(listOf(QueueItem("bia", "b1")), queues.last())
+
+        g.onMessage(PartyMessage.Source("k7", 0, 5).toJson().toByteArray())
+        g.close()
+        assertEquals(listOf(3, 4, 5), closed)
+    }
+
+    @Test
+    fun semLancadorOPedidoDeOrigemEIgnorado() {
+        val g = PartyGuestController("ana", "Ana", { 1L }, { true }, FakeAudio2())
+        g.onMessage(PartyMessage.Source("k", 0, 1).toJson().toByteArray()) // não deve quebrar
+        g.close()
+    }
+
+    @Test
+    fun streamNoPacoteFicaNaPosicaoCerta() {
+        // o anfitrião lê o número do fluxo no byte 1 do pacote: conferir o formato
+        val bytes = AudioPacket.Frame(0x01020304, 9, 0, 23, ByteArray(10)).encode()
+        assertEquals(0x01020304, ByteBuffer.wrap(bytes).getInt(1))
+    }
+}
+
+private class FakeAudio2 : PartyAudioOut {
+    override val state = AudioState.Idle
+    override fun startStream(id: Int, positionMs: Long) = Unit
+    override fun onPacket(bytes: ByteArray) = Unit
+    override fun positionMs() = 0L
+    override fun skipBefore(positionMs: Long) = Unit
+    override fun setSpeed(speed: Float) = Unit
+    override fun setPaused(paused: Boolean) = Unit
+}

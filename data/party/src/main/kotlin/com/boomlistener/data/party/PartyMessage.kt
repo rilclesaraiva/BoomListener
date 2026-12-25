@@ -17,6 +17,8 @@ data class CatalogEntry(
     val durationMs: Long,
 )
 
+data class QueueItem(val ownerId: String, val trackKey: String)
+
 /** O que os celulares trocam pelo canal da sala. */
 sealed interface PartyMessage {
     data class Hello(val id: String, val name: String) : PartyMessage
@@ -28,7 +30,18 @@ sealed interface PartyMessage {
     data class Play(val ownerId: String, val trackKey: String, val positionMs: Long, val atHostMs: Long, val stream: Int = 0) : PartyMessage
     data class Pause(val positionMs: Long, val atHostMs: Long) : PartyMessage
     data class Seek(val positionMs: Long, val atHostMs: Long, val stream: Int = 0) : PartyMessage
-    data class Catalog(val entries: List<CatalogEntry>) : PartyMessage
+    /** [replace] = primeira parte (apaga o que havia); as seguintes só acrescentam. Partes pequenas cabem no limite do canal de dados. */
+    data class Catalog(val entries: List<CatalogEntry>, val replace: Boolean = true) : PartyMessage
+
+    /** Alguém pede para tocar uma faixa (de qualquer dono presente) na fila da sala. */
+    data class Request(val ownerId: String, val trackKey: String) : PartyMessage
+
+    /** O anfitrião manda o dono da faixa transmiti-la desde [startMs] como fluxo [stream]. */
+    data class Source(val trackKey: String, val startMs: Long, val stream: Int) : PartyMessage
+    data object SourceStop : PartyMessage
+
+    /** A fila da sala, na ordem. */
+    data class Queue(val items: List<QueueItem>) : PartyMessage
 }
 
 fun PartyMessage.toJson(): String = when (this) {
@@ -38,7 +51,14 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Play -> JSONObject().put("t", "play").put("o", ownerId).put("k", trackKey).put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Pause -> JSONObject().put("t", "pause").put("p", positionMs).put("a", atHostMs)
     is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs).put("s", stream)
-    is PartyMessage.Catalog -> JSONObject().put("t", "catalog").put(
+    is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey)
+    is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
+    PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
+    is PartyMessage.Queue -> JSONObject().put("t", "queue").put(
+        "q",
+        JSONArray().apply { items.forEach { put(JSONObject().put("o", it.ownerId).put("k", it.trackKey)) } },
+    )
+    is PartyMessage.Catalog -> JSONObject().put("t", "catalog").put("r", replace).put(
         "e",
         JSONArray().apply {
             entries.forEach {
@@ -61,6 +81,12 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "play" -> PartyMessage.Play(o.getString("o"), o.getString("k"), o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "pause" -> PartyMessage.Pause(o.getLong("p"), o.getLong("a"))
         "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
+        "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"))
+        "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
+        "srcstop" -> PartyMessage.SourceStop
+        "queue" -> PartyMessage.Queue(
+            o.getJSONArray("q").let { arr -> (0 until arr.length()).map { QueueItem(arr.getJSONObject(it).getString("o"), arr.getJSONObject(it).getString("k")) } },
+        )
         "catalog" -> PartyMessage.Catalog(
             o.getJSONArray("e").let { arr ->
                 (0 until arr.length()).map {
@@ -68,7 +94,27 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
                     CatalogEntry(e.getString("o"), e.getString("k"), e.getString("ti"), e.getString("ar"), e.getString("al"), e.getLong("d"))
                 }
             },
+            o.optBoolean("r", true),
         )
         else -> null
     }
 }.getOrNull()
+
+/** Entradas por parte: ~120 bytes cada, bem abaixo dos ~256 KB que o canal de dados aceita por mensagem. */
+const val CATALOG_CHUNK = 300
+
+/** Divide um catálogo em partes; a primeira apaga o que o outro lado tinha. Lista vazia vira uma parte vazia (limpa). */
+fun chunkCatalog(entries: List<CatalogEntry>, size: Int = CATALOG_CHUNK): List<PartyMessage.Catalog> =
+    if (entries.isEmpty()) listOf(PartyMessage.Catalog(emptyList(), true))
+    else entries.chunked(size).mapIndexed { i, part -> PartyMessage.Catalog(part, replace = i == 0) }
+
+/** Junta as partes que chegam. */
+class CatalogStore(private val maxEntries: Int = 20_000) {
+    private val items = mutableListOf<CatalogEntry>()
+    val entries: List<CatalogEntry> get() = items.toList()
+
+    fun apply(message: PartyMessage.Catalog) {
+        if (message.replace) items.clear()
+        for (e in message.entries) { if (items.size >= maxEntries) break; items += e }
+    }
+}
