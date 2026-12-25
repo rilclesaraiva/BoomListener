@@ -68,7 +68,7 @@ jobs:
           {
             echo "Manifesto mesclado: ${M:-não encontrado}"
             if [ -z "$M" ]; then echo "e: manifesto mesclado do release não encontrado"; exit 1; fi
-            grep -o 'uses-permission[^>]*android:name="[^"]*"' "$M" | sed 's/.*name="//;s/"//' | sort -u | sed 's/^/permissão: /' | tee permissoes.txt
+            tr '\n' ' ' < "$M" | grep -o '<uses-permission[^>]*>' | grep -o 'android:name="[^"]*"' | sed 's/android:name="//;s/"//' | sort -u | sed 's/^/permissão: /' | tee permissoes.txt
             if grep -E 'android.permission.(RECORD_AUDIO|BLUETOOTH_CONNECT|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO)$' permissoes.txt; then
               echo "e: permissão proibida no manifesto mesclado"; exit 1
             fi
