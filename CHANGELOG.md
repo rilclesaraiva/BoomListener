@@ -31,6 +31,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- **Listen together song start** (test build): a song in a room no longer starts several seconds in. The room now marks the start a few seconds ahead and everyone's sound waits for that moment, instead of skipping the part that went by while the sound was loading. A phone that loads slower than that still catches up by skipping.
 - **Listen together crash on joining a room** (test build): the app now keeps the network library's internal helper classes when shrinking the release build. Confirmed on a device.
 - **Home screen widget:** the heart and shuffle buttons are smaller now, in line with the other three.
 - **Empty space at the end of the artist page:** the Songs page no longer inherits the height of the longer Discography page; the block now follows the page you are on (and blends between the two while you drag).

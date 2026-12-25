@@ -52,8 +52,11 @@ class PartyControllersTest {
         val h = host(c, tr, ls)
         h.play("k1", 5_000)
         assertEquals(1, ls.size); assertEquals(Triple("k1", 5_000L, 1), Triple(ls[0].track, ls[0].start, ls[0].stream))
-        assertEquals(PartyMessage.Play("host", "k1", 5_000, c.t, 1), tr.broadcasts.single())
-        c.t += 2_000
+        // o começo é marcado um pouco à frente, para a pré-carga chegar antes
+        assertEquals(PartyMessage.Play("host", "k1", 5_000, c.t + START_LEAD_MS, 1), tr.broadcasts.single())
+        c.t += START_LEAD_MS / 2
+        assertEquals(5_000L, h.positionMs()) // ainda não começou
+        c.t += START_LEAD_MS / 2 + 2_000
         assertEquals(7_000L, h.positionMs())
     }
 
@@ -78,7 +81,7 @@ class PartyControllersTest {
         val h = host(c, tr, ls); h.play("k1", 0)
         h.seek(90_000)
         assertTrue(ls[0].closed); assertEquals(2, ls.size); assertEquals(90_000L, ls[1].start)
-        assertEquals(PartyMessage.Seek(90_000, c.t, 2), tr.broadcasts.last())
+        assertEquals(PartyMessage.Seek(90_000, c.t + START_LEAD_MS, 2), tr.broadcasts.last())
     }
 
     @Test
@@ -97,8 +100,8 @@ class PartyControllersTest {
         c.t += 30_000
         h.onGuestConnected("g2")
         assertEquals(2, ls.size); assertTrue(ls[0].closed)
-        assertEquals(40_000L, ls[1].start)
-        assertEquals(PartyMessage.Play("host", "k1", 40_000, c.t, 2), tr.broadcasts.last())
+        assertEquals(40_000L - START_LEAD_MS, ls[1].start)
+        assertEquals(PartyMessage.Play("host", "k1", 40_000 - START_LEAD_MS, c.t + START_LEAD_MS, 2), tr.broadcasts.last())
     }
 
     @Test
@@ -246,6 +249,34 @@ class PartyControllersTest {
         r.clock.t += 4_000 // pré-carga demorou
         r.g.onAudioState(AudioState.Playing)
         assertEquals(listOf(14_000L), r.audio.skips)
+    }
+
+    @Test
+    fun audioProntoAntesDaHoraSegura_eSoltaNaHoraSemPular() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 0, r.hostTime() + 5_000, 1)) // começa daqui a 5 s
+        r.clock.t += 3_000
+        r.audio.state = AudioState.Playing
+        r.g.onAudioState(AudioState.Playing)
+        assertTrue(r.audio.pausedNow); assertTrue(r.audio.skips.isEmpty())
+        r.g.tick() // ainda não é a hora
+        assertTrue(r.audio.pausedNow)
+        r.clock.t += 2_100
+        r.audio.position = 0
+        r.g.tick()
+        assertFalse(r.audio.pausedNow); assertTrue(r.audio.skips.isEmpty())
+    }
+
+    @Test
+    fun pausarEnquantoSeguraOComecoNaoSoltaDepois() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 0, r.hostTime() + 5_000, 1))
+        r.audio.state = AudioState.Playing
+        r.g.onAudioState(AudioState.Playing)
+        r.deliver(PartyMessage.Pause(0, r.hostTime()))
+        r.clock.t += 6_000
+        r.g.tick()
+        assertTrue(r.audio.pausedNow)
     }
 
     @Test

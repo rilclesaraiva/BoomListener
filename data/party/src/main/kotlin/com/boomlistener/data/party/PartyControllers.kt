@@ -5,6 +5,9 @@ package com.boomlistener.data.party
 
 enum class AudioState { Idle, Buffering, Playing, Ended }
 
+/** Folga entre o pedido de tocar e o começo marcado: tempo para a pré-carga (15 s de áudio) chegar. Medido no anfitrião: ~4,5 s. */
+const val START_LEAD_MS = 6_000L
+
 /** O que está tocando na sala e se está tocando ou pausado. */
 data class NowPlaying(val ownerId: String, val trackKey: String, val playing: Boolean)
 
@@ -128,7 +131,7 @@ class PartyHostController(
     private fun playFromLocked(ownerId: String, key: String, positionMs: Long) {
         this.trackKey = key
         owner = ownerId
-        anchor(positionMs, true)
+        anchor(positionMs, true, START_LEAD_MS)
         restartStream(positionMs)
         sendPlay()
     }
@@ -154,7 +157,7 @@ class PartyHostController(
     fun seek(positionMs: Long) {
         synchronized(lock) {
             if (trackKey == null) return
-            anchor(positionMs, playing)
+            anchor(positionMs, playing, if (playing) START_LEAD_MS else 0L)
             restartStream(positionMs)
             transport.broadcast(PartyMessage.Seek(positionMs, anchorAt, stream).toJson().toByteArray())
         }
@@ -195,7 +198,7 @@ class PartyHostController(
             if (trackKey == null) return
             // um convidado novo precisa do fluxo desde a posição de agora; os outros refazem a pré-carga
             val pos = expectedPositionMs(anchorPos, anchorAt, now(), playing)
-            anchor(pos, playing)
+            anchor(pos, playing, if (playing) START_LEAD_MS else 0L)
             restartStream(pos)
             sendPlay()
             if (!playing) transport.broadcast(PartyMessage.Pause(pos, anchorAt).toJson().toByteArray())
@@ -239,8 +242,12 @@ class PartyHostController(
 
     // ---- internos (chamar com o lock) ----
 
-    private fun anchor(pos: Long, isPlaying: Boolean) {
-        anchorPos = pos; anchorAt = now(); playing = isPlaying
+    /**
+     * [leadMs] adia o começo: a faixa só "anda" a partir de agora + [leadMs], dando tempo de a pré-carga
+     * do áudio chegar antes (sem isso o começo da música já teria passado quando o som pudesse tocar).
+     */
+    private fun anchor(pos: Long, isPlaying: Boolean, leadMs: Long = 0L) {
+        anchorPos = pos; anchorAt = now() + leadMs; playing = isPlaying
     }
 
     private fun restartStream(startMs: Long) {
@@ -301,6 +308,8 @@ class PartyGuestController(
     private var playing = false
     private var anchorPos = 0L
     private var anchorAtHost = 0L
+    /** O áudio já está pronto, mas o começo marcado pelo anfitrião ainda não chegou: segura até lá. */
+    private var holdingStart = false
 
     fun onConnected() {
         send(PartyMessage.Hello(selfId, name).toJson().toByteArray())
@@ -320,11 +329,13 @@ class PartyGuestController(
             is PartyMessage.Play -> onPlay(m)
             is PartyMessage.Pause -> synchronized(lock) {
                 anchorPos = m.positionMs; anchorAtHost = m.atHostMs; playing = false
+                holdingStart = false
                 audio.setPaused(true)
                 trackKey?.let { onNowPlaying(NowPlaying(nowOwner, it, false)) }
             }
             is PartyMessage.Seek -> synchronized(lock) {
                 anchorPos = m.positionMs; anchorAtHost = m.atHostMs
+                holdingStart = false
                 if (m.stream != stream) { stream = m.stream; audio.startStream(m.stream, m.positionMs) }
                 audio.setPaused(!playing)
             }
@@ -365,6 +376,7 @@ class PartyGuestController(
     private fun onPlay(m: PartyMessage.Play) {
         synchronized(lock) {
             anchorPos = m.positionMs; anchorAtHost = m.atHostMs; playing = true
+            holdingStart = false
             if (m.stream != stream || m.trackKey != trackKey) {
                 stream = m.stream; trackKey = m.trackKey
                 audio.startStream(m.stream, m.positionMs)
@@ -384,6 +396,11 @@ class PartyGuestController(
     /** Alinha com o anfitrião: velocidade para diferença pequena, salto para grande. */
     fun tick() {
         synchronized(lock) {
+            if (holdingStart) {
+                if (clock.hostTime(now()) < anchorAtHost) return
+                holdingStart = false
+                audio.setPaused(false)
+            }
             if (!playing || audio.state != AudioState.Playing) return
             val expected = expected() ?: return
             when (val action = correctDrift(audio.positionMs() - expected, expected)) {
@@ -402,6 +419,13 @@ class PartyGuestController(
     fun onAudioState(state: AudioState) {
         synchronized(lock) {
             if (state == AudioState.Playing && playing) {
+                if (clock.hasEstimate && clock.hostTime(now()) < anchorAtHost) {
+                    // pré-carga pronta antes da hora de começar: espera a hora, em vez de pular o começo
+                    holdingStart = true
+                    audio.setPaused(true)
+                    com.boomlistener.core.common.DiagnosticLog.log("party", "controle: áudio pronto, segurando o começo por ${anchorAtHost - clock.hostTime(now())} ms")
+                    return
+                }
                 val expected = expected()
                 com.boomlistener.core.common.DiagnosticLog.log("party", "controle: o áudio começou; esperado=$expected ms, áudio na posição ${audio.positionMs()} ms")
                 expected?.let { audio.skipBefore(it) }
