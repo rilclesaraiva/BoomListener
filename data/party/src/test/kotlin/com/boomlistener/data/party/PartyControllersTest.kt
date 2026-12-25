@@ -42,7 +42,7 @@ private class FakeAudio : PartyAudioOut {
 
 class PartyControllersTest {
     private fun host(clock: Clock, transport: FakeTransport, launches: MutableList<Launch>) =
-        PartyHostController("host", clock::now, transport) { k, s, id -> Launch(k, s, id).also { launches += it } }
+        PartyHostController("host", clock::now, transport, launcher = { k, s, id -> Launch(k, s, id).also { launches += it } })
 
     // ---- anfitrião ----
 
