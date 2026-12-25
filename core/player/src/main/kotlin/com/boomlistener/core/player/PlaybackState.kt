@@ -14,6 +14,8 @@ data class NowPlayingItem(
     val album: String?,
     /** Na sala de ouvir junto: o nome de quem tem a música (nulo fora da sala). */
     val owner: String? = null,
+    /** Na sala: votos para pular esta música, como "1/2" (nulo = sem votação). */
+    val skipVotes: String? = null,
 )
 
 /**

@@ -24,6 +24,7 @@ class PartyMessageTest {
         roundTrip(PartyMessage.MoveQueued(2, 0))
         roundTrip(PartyMessage.RemoveQueued(3))
         roundTrip(PartyMessage.Settings(true))
+        roundTrip(PartyMessage.SkipVotes(1, 2))
         roundTrip(PartyMessage.Settings(false))
         roundTrip(PartyMessage.NeedCover("content://x/1"))
         roundTrip(PartyMessage.Cover("ana", "content://x/1", byteArrayOf(0, 1, 2, -1, 127)))

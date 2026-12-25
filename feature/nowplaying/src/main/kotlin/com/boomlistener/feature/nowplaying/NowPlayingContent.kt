@@ -156,6 +156,14 @@ internal fun NowPlayingContent(
                     Spacer(Modifier.weight(1f))
                     // Sala de ouvir junto aberta: o ícone avisa e leva até ela.
                     if (partyActive) {
+                        // Votação para pular em andamento: quantos votos há e quantos faltam.
+                        item?.skipVotes?.let { votes ->
+                            Text(
+                                stringResource(R.string.feature_nowplaying_skip_votes, votes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         IconButton(onClick = onOpenParty) {
                             Icon(
                                 BoomIcons.Group,

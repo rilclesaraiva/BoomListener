@@ -57,6 +57,15 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
     }.combine(engine.localPaused) { room, localPaused -> room.copy(isPlaying = room.isPlaying && !localPaused) }
         // Com o interruptor do anfitrião, todos controlam; o convidado também mexe na barra e pausa para todos.
         .combine(engine.guestControl) { room, everyone -> if (room.active && everyone) room.copy(canControl = true) else room }
+        // Votação para pular: aparece no player (o "1/2" da música que toca).
+        .combine(engine.skipVotes) { room, votes ->
+            if (votes.count > 0 && room.items.isNotEmpty()) {
+                room.copy(
+                    skipVotes = votes.count, skipNeeded = votes.needed,
+                    items = room.items.mapIndexed { i, it -> if (i == 0) it.copy(item = it.item.copy(skipVotes = "${votes.count}/${votes.needed}")) else it },
+                )
+            } else room
+        }
         // Capas de outras pessoas chegam depois da música: entram na notificação quando chegam.
         .combine(com.boomlistener.core.common.RoomArtwork.version) { st, _ ->
             st.copy(items = st.items.map { item ->

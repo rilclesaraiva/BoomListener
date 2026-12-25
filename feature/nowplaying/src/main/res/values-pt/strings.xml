@@ -94,4 +94,5 @@
     <string name="feature_nowplaying_sleep_back">Voltar</string>
     <string name="feature_nowplaying_sleep_preset">%d min</string>
     <string name="feature_nowplaying_party">Ouvindo junto</string>
+    <string name="feature_nowplaying_skip_votes">Votos para pular: %1$s</string>
 </resources>

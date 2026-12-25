@@ -93,6 +93,7 @@ class PartyHostController(
     private val queue = mutableListOf<QueueItem>()
     private var roster: List<RosterEntry> = emptyList()
     private val skipVotes = SkipVotes()
+    private var votesShown = 0
 
     /** Interruptor do anfitrião: todos controlam a sala (ver [controlDecision]). */
     @Volatile private var guestControl = false
@@ -157,7 +158,7 @@ class PartyHostController(
     }
 
     private fun playFromLocked(ownerId: String, key: String, positionMs: Long) {
-        skipVotes.reset()
+        skipVotes.reset(); publishVotes()
         this.trackKey = key
         owner = ownerId
         beginStart(positionMs)
@@ -199,7 +200,7 @@ class PartyHostController(
     }
 
     private fun stopLocked() {
-        skipVotes.reset()
+        skipVotes.reset(); publishVotes()
         starting = false
         handle?.close(); handle = null
         trackKey = null; playing = false
@@ -260,7 +261,7 @@ class PartyHostController(
             if (!present.remove(guest)) return
             catalogs.remove(guest)
             queue.removeAll { it.ownerId == guest }
-            skipVotes.remove(guest)
+            skipVotes.remove(guest); publishVotes()
             readyFrom.remove(guest)
             publishCatalog()
             if (trackKey != null && owner == guest) { handle = null; advance() } else publishQueue()
@@ -308,9 +309,17 @@ class PartyHostController(
                     ControlAction.SKIP -> advance()
                     ControlAction.MOVE, ControlAction.REMOVE -> Unit // a fila vem em MoveQueued e RemoveQueued
                 }
-                ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance()
+                ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance() else publishVotes()
             }
         }
+    }
+
+    /** Avisa a sala quando o número de votos para pular muda (o convidado mostra "1/2"). */
+    private fun publishVotes() {
+        val count = skipVotes.count
+        if (count == votesShown) return
+        votesShown = count
+        transport.broadcast(PartyMessage.SkipVotes(count, if (count == 0) 0 else skipVotesNeeded(present.size)).toJson().toByteArray())
     }
 
     /** Muda a ordem da fila: a música na posição [from] (sem contar a que toca) vai para [to]. */
@@ -453,6 +462,8 @@ class PartyGuestController(
     private val onRoster: (List<RosterEntry>) -> Unit = {},
     /** O anfitrião mudou se todos controlam a sala. */
     private val onSettings: (guestControl: Boolean) -> Unit = {},
+    /** Votos para pular a faixa: [count] de [needed] (0 = nenhuma votação). */
+    private val onSkipVotes: (count: Int, needed: Int) -> Unit = { _, _ -> },
     /** O anfitrião pediu a capa de uma faixa minha: o app lê e devolve por [sendCover]. */
     private val onNeedCover: (trackKey: String) -> Unit = {},
     /** Chegou a capa de uma faixa de outra pessoa. */
@@ -515,6 +526,7 @@ class PartyGuestController(
             is PartyMessage.RoomCode -> onRoomCode(m.code)
             is PartyMessage.Roster -> onRoster(m.people)
             is PartyMessage.Settings -> onSettings(m.guestControl)
+            is PartyMessage.SkipVotes -> onSkipVotes(m.count, m.needed)
             is PartyMessage.Source -> synchronized(lock) {
                 sourceHandle?.close()
                 sourceHandle = launcher?.launch(m.trackKey, m.startMs, m.stream)

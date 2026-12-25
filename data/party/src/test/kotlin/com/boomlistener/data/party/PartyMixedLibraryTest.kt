@@ -287,6 +287,18 @@ class PartyMixedLibraryTest {
         assertEquals(listOf("a2"), lastQueue(r)) // de volta à regra: 3 pessoas, só o anfitrião
     }
 
+    @Test
+    fun votosParaPularSaoAvisadosEZeramQuandoAFaixaMuda() {
+        val r = room()
+        r.host.request("ana", "a1"); r.host.request("bia", "b1")
+        fromGuest(r.host, "ana", PartyMessage.Control(ControlAction.SKIP))
+        assertEquals(PartyMessage.SkipVotes(1, 2), r.to(null).filterIsInstance<PartyMessage.SkipVotes>().last())
+        fromGuest(r.host, "ana", PartyMessage.Control(ControlAction.SKIP)) // o mesmo voto não conta de novo
+        assertEquals(1, r.to(null).filterIsInstance<PartyMessage.SkipVotes>().size)
+        fromGuest(r.host, "bia", PartyMessage.Control(ControlAction.SKIP)) // maioria: pula e zera
+        assertEquals(PartyMessage.SkipVotes(0, 0), r.to(null).filterIsInstance<PartyMessage.SkipVotes>().last())
+    }
+
     // ---- capas ----
 
     @Test

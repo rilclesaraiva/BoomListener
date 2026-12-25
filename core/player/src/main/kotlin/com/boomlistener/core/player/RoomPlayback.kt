@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 /** Chave, nos extras do item do Media3, do nome de quem tem a música na sala. */
 internal const val ROOM_OWNER_KEY = "room_owner"
 
+/** Idem, dos votos para pular ("1/2") da música que toca. */
+internal const val ROOM_VOTES_KEY = "room_votes"
+
 /** Uma música da sala vista pelo player. [durationMs] 0 = não se sabe. */
 data class RoomItem(val item: NowPlayingItem, val durationMs: Long, val artwork: ByteArray? = null)
 
@@ -27,6 +30,9 @@ data class RoomPlayerState(
     val canSkip: Boolean = false,
     /** Pausar e retomar só para este aparelho (convidado que não pausa a sala toda); a barra e o resto seguem travados. */
     val canPauseLocally: Boolean = false,
+    /** Votação para pular a música que toca: [skipVotes] de [skipNeeded] (0 = não há). */
+    val skipVotes: Int = 0,
+    val skipNeeded: Int = 0,
 )
 
 /**

@@ -74,6 +74,11 @@ class PartyEngine(
     /** Nome de cada pessoa da sala, pelo mesmo id que aparece como dono das músicas. */
     val roster: StateFlow<Map<String, String>> = _roster.asStateFlow()
 
+    private val _skipVotes = MutableStateFlow(SkipVoteStatus(0, 0))
+
+    /** Votação para pular a faixa que toca (0 votos = não há votação). */
+    val skipVotes: StateFlow<SkipVoteStatus> = _skipVotes.asStateFlow()
+
     private val _guestControl = MutableStateFlow(false)
 
     /** Todos controlam a sala (interruptor do anfitrião); o convidado fica sabendo pelo anfitrião. */
@@ -130,7 +135,7 @@ class PartyEngine(
             onCover = ::onCoverReceived,
         )
         // O que o convidado "de volta para casa" fala (hoje só o "pronto") vai direto ao anfitrião.
-        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player)
+        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player, onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) })
         // O relógio do anfitrião é o próprio: uma medida com ida e volta zero basta.
         val t = now()
         loopback.onMessage(PartyMessage.Pong(HOST_ID, t, t).toJson().toByteArray())
@@ -181,6 +186,7 @@ class PartyEngine(
             onNowPlaying = { _nowPlaying.value = it },
             onRoster = { people -> _roster.value = people.associate { it.id to it.name } },
             onSettings = { _guestControl.value = it },
+            onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) },
             onNeedCover = { key -> scope.launch { coverProvider(key)?.let { guest?.sendCover(key, it) } } },
             onCover = ::onCoverReceived,
         )
@@ -241,7 +247,7 @@ class PartyEngine(
         guest?.close(); guest = null
         audio?.release(); audio = null
         _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
-        _localPaused.value = false; _guestControl.value = false
+        _localPaused.value = false; _guestControl.value = false; _skipVotes.value = SkipVoteStatus(0, 0)
         com.boomlistener.core.common.RoomArtwork.clear()
     }
 

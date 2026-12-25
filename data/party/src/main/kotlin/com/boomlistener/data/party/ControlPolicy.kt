@@ -32,6 +32,9 @@ fun controlDecision(action: ControlAction, people: Int, guestControl: Boolean = 
 /** Votos para pular: mais da metade da sala (quem pediu conta como um voto). */
 fun skipVotesNeeded(people: Int): Int = people / 2 + 1
 
+/** Votação em curso para pular a faixa: [count] votos de [needed]. */
+data class SkipVoteStatus(val count: Int, val needed: Int)
+
 /** Votos de pular a faixa atual; zera a cada faixa nova. Cada pessoa conta uma vez. */
 class SkipVotes {
     private val voters = mutableSetOf<String>()
