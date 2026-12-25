@@ -1,0 +1,164 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import android.content.Context
+import com.boomlistener.core.common.OfflineMode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import org.webrtc.DataChannel
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpReceiver
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import java.nio.ByteBuffer
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private const val CHANNEL_LABEL = "party"
+private const val GATHER_TIMEOUT_MS = 6_000L
+
+private val STUN_SERVERS = listOf(
+    PeerConnection.IceServer.builder(listOf("stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478")).createIceServer(),
+)
+
+/**
+ * Fábrica de conexões WebRTC só com canal de dados (nada de áudio nem vídeo do
+ * WebRTC: a música vai em pedaços AAC por esse canal). Usar os servidores STUN
+ * públicos é uma chamada de rede, então o modo offline a bloqueia.
+ */
+fun webRtcPartyPeerFactory(context: Context): PartyPeerFactory {
+    val appContext = context.applicationContext
+    val factory by lazy {
+        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions())
+        PeerConnectionFactory.builder().createPeerConnectionFactory()
+    }
+    return PartyPeerFactory { events ->
+        OfflineMode.requireOnline()
+        WebRtcPartyPeer(factory, events)
+    }
+}
+
+internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val events: PartyPeerEvents) : PartyPeer {
+    private val gathered = CompletableDeferred<Unit>()
+    @Volatile private var channel: DataChannel? = null
+    @Volatile private var closed = false
+    private var connectedSent = false
+    private var disconnectedSent = false
+
+    private val connection: PeerConnection = factory.createPeerConnection(
+        PeerConnection.RTCConfiguration(STUN_SERVERS).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
+        },
+        object : PeerConnection.Observer {
+            override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> markConnected()
+                    PeerConnection.IceConnectionState.FAILED, PeerConnection.IceConnectionState.CLOSED -> markDisconnected()
+                    else -> Unit
+                }
+            }
+            override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
+                if (state == PeerConnection.IceGatheringState.COMPLETE) gathered.complete(Unit)
+            }
+            override fun onIceCandidate(candidate: IceCandidate) = Unit
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
+            override fun onAddStream(stream: MediaStream) = Unit
+            override fun onRemoveStream(stream: MediaStream) = Unit
+            override fun onDataChannel(dc: DataChannel) = attach(dc)
+            override fun onRenegotiationNeeded() = Unit
+            override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) = Unit
+        },
+    ) ?: throw IllegalStateException("WebRTC: não foi possível criar a conexão")
+
+    private fun markConnected() {
+        val first = synchronized(this) { if (connectedSent || closed) false else { connectedSent = true; true } }
+        if (first) events.onConnected()
+    }
+
+    private fun markDisconnected() {
+        val first = synchronized(this) { if (disconnectedSent) false else { disconnectedSent = true; true } }
+        if (first) events.onDisconnected()
+    }
+
+    private fun attach(dc: DataChannel) {
+        channel = dc
+        dc.registerObserver(object : DataChannel.Observer {
+            override fun onBufferedAmountChange(previousAmount: Long) = Unit
+            override fun onStateChange() {
+                if (dc.state() == DataChannel.State.CLOSED) markDisconnected()
+            }
+            override fun onMessage(buffer: DataChannel.Buffer) {
+                val bytes = ByteArray(buffer.data.remaining())
+                buffer.data.get(bytes)
+                events.onMessage(bytes)
+            }
+        })
+    }
+
+    override suspend fun createOffer(): String {
+        attach(connection.createDataChannel(CHANNEL_LABEL, DataChannel.Init().apply { ordered = true })!!)
+        val offer = create { connection.createOffer(it, MediaConstraints()) }
+        set { connection.setLocalDescription(it, offer) }
+        return waitForCandidates()
+    }
+
+    override suspend fun acceptOffer(offerSdp: String): String {
+        set { connection.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offerSdp)) }
+        val answer = create { connection.createAnswer(it, MediaConstraints()) }
+        set { connection.setLocalDescription(it, answer) }
+        return waitForCandidates()
+    }
+
+    override suspend fun acceptAnswer(answerSdp: String) {
+        set { connection.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answerSdp)) }
+    }
+
+    override fun send(data: ByteArray): Boolean {
+        val dc = channel ?: return false
+        if (dc.state() != DataChannel.State.OPEN) return false
+        return dc.send(DataChannel.Buffer(ByteBuffer.wrap(data), true))
+    }
+
+    override val bufferedBytes: Long get() = channel?.bufferedAmount() ?: 0L
+
+    override fun close() {
+        synchronized(this) { if (closed) return; closed = true }
+        channel?.close()
+        connection.close()
+        markDisconnected()
+    }
+
+    /** Espera a coleta de endereços (no máximo 6 s) e devolve o SDP com todos eles. */
+    private suspend fun waitForCandidates(): String {
+        withTimeoutOrNull(GATHER_TIMEOUT_MS) { gathered.await() }
+        return connection.localDescription.description
+    }
+
+    private suspend fun create(block: (SdpObserver) -> Unit): SessionDescription = suspendCancellableCoroutine { cont ->
+        block(object : SdpObserver {
+            override fun onCreateSuccess(description: SessionDescription) = cont.resume(description)
+            override fun onCreateFailure(error: String?) = cont.resumeWithException(IllegalStateException("WebRTC: $error"))
+            override fun onSetSuccess() = Unit
+            override fun onSetFailure(error: String?) = Unit
+        })
+    }
+
+    private suspend fun set(block: (SdpObserver) -> Unit) = suspendCancellableCoroutine<Unit> { cont ->
+        block(object : SdpObserver {
+            override fun onCreateSuccess(description: SessionDescription) = Unit
+            override fun onCreateFailure(error: String?) = Unit
+            override fun onSetSuccess() = cont.resume(Unit)
+            override fun onSetFailure(error: String?) = cont.resumeWithException(IllegalStateException("WebRTC: $error"))
+        })
+    }
+}

@@ -1,0 +1,238 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.security.SecureRandom
+
+const val SIGNAL_RETRY_MS = 3_000L
+const val HOST_GIVE_UP_MS = 45_000L
+const val GUEST_FIND_ROOM_MS = 60_000L
+const val GUEST_CONNECT_MS = 30_000L
+const val MAX_GUESTS = 4
+
+private fun randomGuestId(random: SecureRandom): String {
+    val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+    return String(CharArray(8) { alphabet[random.nextInt(alphabet.length)] })
+}
+
+interface HostListener {
+    fun onGuestConnected(guest: String)
+    fun onGuestMessage(guest: String, data: ByteArray)
+    /** O convidado saiu ou a conexão acabou depois de conectada. */
+    fun onGuestLeft(guest: String)
+    /** O convidado entrou na sala mas não chegou a conectar. */
+    fun onGuestFailed(guest: String)
+}
+
+/**
+ * Lado do anfitrião: quando alguém entra na sala ("join"), cria uma conexão só
+ * para aquele convidado, manda a oferta (repetindo a cada 3 s, pois o ponto de
+ * encontro não garante entrega) e conecta quando a resposta chega. Aguenta
+ * até [MAX_GUESTS] convidados.
+ *
+ * [open] recebe a função que o ponto de encontro chama a cada mensagem
+ * recebida e devolve o canal para responder.
+ */
+class HostSession(
+    private val scope: CoroutineScope,
+    private val peers: PartyPeerFactory,
+    private val open: (onSignal: (SignalMessage) -> Unit) -> SignalChannel,
+    private val listener: HostListener,
+    private val maxGuests: Int = MAX_GUESTS,
+) {
+    private class Guest(val id: String) {
+        lateinit var peer: PartyPeer
+        var offer: String? = null
+        var answered = false
+        @Volatile var connected = false
+        @Volatile var job: Job? = null
+
+    }
+
+    private val lock = Any()
+    private val guests = mutableMapOf<String, Guest>()
+    private var channel: SignalChannel? = null
+    private var stopped = false
+
+    fun start() {
+        channel = open(::onSignal)
+    }
+
+    fun stop() {
+        val all = synchronized(lock) { stopped = true; guests.values.toList().also { guests.clear() } }
+        for (g in all) { g.job?.cancel(); g.peer.close() }
+    }
+
+    /** Manda a todos os convidados conectados; devolve para quantos foi. */
+    fun broadcast(data: ByteArray): Int {
+        val connected = synchronized(lock) { guests.values.filter { it.connected } }
+        return connected.count { it.peer.send(data) }
+    }
+
+    fun sendTo(guest: String, data: ByteArray): Boolean {
+        val g = synchronized(lock) { guests[guest]?.takeIf { it.connected } } ?: return false
+        return g.peer.send(data)
+    }
+
+    val connectedGuests: List<String> get() = synchronized(lock) { guests.values.filter { it.connected }.map { it.id } }
+
+    private fun onSignal(message: SignalMessage) {
+        if (message.from != "guest") return
+        when (message.type) {
+            "join" -> onJoin(message.guest)
+            "answer" -> message.sdp?.let { onAnswer(message.guest, it) }
+        }
+    }
+
+    private fun onJoin(id: String) {
+        val guest = synchronized(lock) {
+            if (stopped || guests.containsKey(id) || guests.size >= maxGuests) return
+            Guest(id).also { guests[id] = it }
+        }
+        guest.peer = peers.create(object : PartyPeerEvents {
+            override fun onConnected() {
+                val first = synchronized(lock) { if (guest.connected) false else { guest.connected = true; true } }
+                if (first) listener.onGuestConnected(id)
+            }
+
+            override fun onMessage(data: ByteArray) = listener.onGuestMessage(id, data)
+
+            override fun onDisconnected() {
+                val (known, wasConnected) = synchronized(lock) { (guests.remove(id) != null) to guest.connected }
+                guest.job?.cancel()
+                if (!known) return // já tratado (desistência ou parada da sala)
+                if (wasConnected) listener.onGuestLeft(id) else listener.onGuestFailed(id)
+            }
+        })
+        guest.job = scope.launch {
+            val sdp = try { guest.peer.createOffer() } catch (e: Exception) { giveUp(guest); return@launch }
+            guest.offer = sdp
+            var waited = 0L
+            while (isActive && !guest.connected && waited < HOST_GIVE_UP_MS) {
+                channel?.send("offer", id, sdp)
+                delay(SIGNAL_RETRY_MS)
+                waited += SIGNAL_RETRY_MS
+            }
+            if (!guest.connected) giveUp(guest)
+        }
+    }
+
+    private fun giveUp(guest: Guest) {
+        val removed = synchronized(lock) { guests.remove(guest.id) != null }
+        guest.peer.close()
+        if (removed) listener.onGuestFailed(guest.id)
+    }
+
+    private fun onAnswer(id: String, sdp: String) {
+        val guest = synchronized(lock) {
+            val g = guests[id] ?: return
+            if (g.offer == null || g.answered) return
+            g.answered = true
+            g
+        }
+        scope.launch {
+            try { guest.peer.acceptAnswer(sdp) } catch (e: Exception) { giveUp(guest) }
+        }
+    }
+}
+
+interface GuestListener {
+    fun onConnected()
+    fun onMessage(data: ByteArray)
+    /** Caiu depois de conectado. */
+    fun onDisconnected()
+    /** Não achou a sala ou não conseguiu conectar. */
+    fun onFailed(roomNotFound: Boolean)
+}
+
+/**
+ * Lado do convidado: pede para entrar ("join", repetindo a cada 3 s até a
+ * oferta chegar), responde a oferta (repetindo até conectar) e fica ligado ao
+ * anfitrião.
+ */
+class GuestSession(
+    private val scope: CoroutineScope,
+    private val peers: PartyPeerFactory,
+    private val open: (onSignal: (SignalMessage) -> Unit) -> SignalChannel,
+    private val listener: GuestListener,
+    random: SecureRandom = SecureRandom(),
+    val id: String = randomGuestId(random),
+) {
+    private val lock = Any()
+    private var channel: SignalChannel? = null
+    private var peer: PartyPeer? = null
+    @Volatile private var offerSdp: String? = null
+    @Volatile private var connected = false
+    @Volatile private var finished = false
+    private var job: Job? = null
+
+    fun start() {
+        val created = peers.create(object : PartyPeerEvents {
+            override fun onConnected() {
+                val first = synchronized(lock) { if (connected || finished) false else { connected = true; true } }
+                if (first) listener.onConnected()
+            }
+
+            override fun onMessage(data: ByteArray) = listener.onMessage(data)
+
+            override fun onDisconnected() {
+                val (alreadyFinished, wasConnected) = synchronized(lock) { val done = finished; val was = connected; finished = true; done to was }
+                job?.cancel()
+                if (alreadyFinished) return // parada pedida ou falha já avisada
+                if (wasConnected) listener.onDisconnected() else listener.onFailed(roomNotFound = false)
+            }
+        })
+        synchronized(lock) { peer = created }
+        channel = open(::onSignal)
+        job = scope.launch {
+            var waited = 0L
+            while (isActive && offerSdp == null && waited < GUEST_FIND_ROOM_MS) {
+                channel?.send("join", id)
+                delay(SIGNAL_RETRY_MS)
+                waited += SIGNAL_RETRY_MS
+            }
+            if (offerSdp == null) fail(roomNotFound = true)
+        }
+    }
+
+    fun send(data: ByteArray): Boolean = peer?.send(data) ?: false
+
+    fun stop() {
+        val p = synchronized(lock) { finished = true; peer }
+        job?.cancel()
+        p?.close()
+    }
+
+    private fun onSignal(message: SignalMessage) {
+        if (message.from != "host" || message.type != "offer" || message.guest != id) return
+        val sdp = message.sdp ?: return
+        val p = synchronized(lock) {
+            if (offerSdp != null || finished) return
+            offerSdp = sdp
+            peer
+        } ?: return
+        job?.cancel() // para de pedir para entrar
+        job = scope.launch {
+            val answer = try { p.acceptOffer(sdp) } catch (e: Exception) { fail(roomNotFound = false); return@launch }
+            var waited = 0L
+            while (isActive && !connected && waited < GUEST_CONNECT_MS) {
+                channel?.send("answer", id, answer)
+                delay(SIGNAL_RETRY_MS)
+                waited += SIGNAL_RETRY_MS
+            }
+            if (!connected) fail(roomNotFound = false)
+        }
+    }
+
+    private fun fail(roomNotFound: Boolean) {
+        val p = synchronized(lock) { if (finished) return; finished = true; peer }
+        p?.close()
+        listener.onFailed(roomNotFound)
+    }
+}

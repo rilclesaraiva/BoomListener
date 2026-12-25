@@ -12,6 +12,9 @@ android {
 dependencies {
     implementation(project(":core:common"))
     implementation(libs.okhttp)
+    implementation(libs.webrtc)
+    implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.org.json)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -36,7 +36,7 @@ class RoomSignaling(
     private val onMessage: (SignalMessage) -> Unit,
     /** (brokers prontos, total de brokers). */
     private val onStatus: (Int, Int) -> Unit = { _, _ -> },
-) {
+) : SignalChannel {
     private val topic = roomTopic(code)
     private val filter = SignalFilter(role)
     private val lock = Any()
@@ -103,7 +103,7 @@ class RoomSignaling(
     }
 
     /** Publica uma mensagem em todos os brokers prontos. */
-    fun send(type: String, guest: String, sdp: String? = null) {
+    override fun send(type: String, guest: String, sdp: String?) {
         val message = SignalMessage(role, randomId(), type, guest, sdp)
         val payload = sealMessage(key, message.toJson(), random).toByteArray(Charsets.UTF_8)
         val packet = mqttPublish(topic, payload)
