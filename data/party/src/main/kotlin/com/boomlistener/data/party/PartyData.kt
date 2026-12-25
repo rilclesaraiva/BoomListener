@@ -8,6 +8,10 @@ import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -25,6 +29,11 @@ object PartyData {
     @Volatile
     private var tracks: Map<String, PartyTrack> = emptyMap()
 
+    private val _active = MutableStateFlow(false)
+
+    /** Há uma sala aberta (criada, entrando ou dentro): a barra de cima mostra um aviso. */
+    val active: StateFlow<Boolean> = _active.asStateFlow()
+
     /** As músicas que esta pessoa oferece à sala. Chame antes de criar ou entrar (e de novo quando mudar). */
     fun setTracks(list: List<PartyTrack>) {
         tracks = list.associateBy { it.key }
@@ -38,8 +47,9 @@ object PartyData {
     private fun createEngine(context: Context): PartyEngine {
         val sockets = okHttpPartySocketFactory()
         val streamer = HostAudioStreamer(context)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         return PartyEngine(
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            scope = scope,
             peers = webRtcPartyPeerFactory(context),
             signaling = { code, role, onSignal ->
                 RoomSignaling(code = code, role = role, sockets = sockets, onMessage = onSignal).also { it.start() }
@@ -61,6 +71,8 @@ object PartyData {
                     AutoCloseable { active.set(false) }
                 }
             },
-        )
+        ).also { engine ->
+            scope.launch { engine.state.collect { _active.value = it is RoomState.Hosting || it is RoomState.Joining || it is RoomState.InRoom } }
+        }
     }
 }

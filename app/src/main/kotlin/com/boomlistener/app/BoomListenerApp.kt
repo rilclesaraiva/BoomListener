@@ -111,6 +111,8 @@ import com.boomlistener.feature.tageditor.navigateToAutoCards
 import com.boomlistener.feature.tageditor.navigateToTagAudit
 import com.boomlistener.feature.tageditor.tageditorScreen
 import com.boomlistener.feature.history.navigateToHistory
+import com.boomlistener.core.designsystem.component.LocalPartyActive
+import com.boomlistener.data.party.PartyData
 import com.boomlistener.feature.party.navigateToParty
 import com.boomlistener.feature.party.partyScreen
 import com.boomlistener.feature.settings.navigateToSettings
@@ -478,7 +480,9 @@ fun BoomListenerApp() {
             Box(Modifier.fillMaxSize()) {
                 // As abas guardam a folga da barra embaixo por conta própria (BoomNavScreen):
                 // esconder a barra nas telas de dentro não muda o tamanho da lista da aba.
+                val partyActive by PartyData.active.collectAsStateWithLifecycle()
                 CompositionLocalProvider(
+                    LocalPartyActive provides partyActive,
                     LocalBottomOverlay provides miniPlayerHeight,
                     LocalTabBarInset provides (navBarMeasured ?: innerPadding.calculateBottomPadding()),
                 ) {

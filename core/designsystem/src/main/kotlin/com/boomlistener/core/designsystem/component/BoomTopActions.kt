@@ -3,11 +3,17 @@
 
 package com.boomlistener.core.designsystem.component
 
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.res.stringResource
 import com.boomlistener.core.designsystem.R
+
+/** Há uma sala de ouvir junto aberta (o :app informa): o botão ganha uma bolinha de aviso. */
+val LocalPartyActive = compositionLocalOf { false }
 
 /**
  * Os botões do canto superior direito das abas principais, iguais em todas:
@@ -24,7 +30,12 @@ fun BoomTopActions(
 ) {
     if (onOpenParty != null) {
         IconButton(onClick = onOpenParty) {
-            Icon(BoomIcons.Group, contentDescription = stringResource(R.string.core_designsystem_party))
+            val description = stringResource(R.string.core_designsystem_party)
+            if (LocalPartyActive.current) {
+                BadgedBox(badge = { Badge() }) { Icon(BoomIcons.Group, contentDescription = description) }
+            } else {
+                Icon(BoomIcons.Group, contentDescription = description)
+            }
         }
     }
     IconButton(onClick = onOpenDiscover) {
