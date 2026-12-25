@@ -83,6 +83,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
                     .setTitle(entry.item.title)
                     .setArtist(entry.item.artist)
                     .setAlbumTitle(entry.item.album)
+                    .apply { entry.item.owner?.let { setExtras(android.os.Bundle().apply { putString(ROOM_OWNER_KEY, it) }) } }
                     .apply { entry.artwork?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) } }
                     .setIsPlayable(true)
                     .setIsBrowsable(false)

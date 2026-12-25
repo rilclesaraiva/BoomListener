@@ -332,11 +332,11 @@ private fun QueueRow(
         headlineContent = { Text(entry.item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(
-                text = if (isCurrent) {
+                text = (if (isCurrent) {
                     stringResource(R.string.feature_nowplaying_playing) + " • " + (entry.item.artist ?: unknownArtist)
                 } else {
                     entry.item.artist ?: unknownArtist
-                },
+                }) + (entry.item.owner?.let { " • $it" } ?: ""),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

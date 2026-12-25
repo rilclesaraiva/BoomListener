@@ -6,6 +6,9 @@ package com.boomlistener.core.player
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Chave, nos extras do item do Media3, do nome de quem tem a música na sala. */
+internal const val ROOM_OWNER_KEY = "room_owner"
+
 /** Uma música da sala vista pelo player. [durationMs] 0 = não se sabe. */
 data class RoomItem(val item: NowPlayingItem, val durationMs: Long, val artwork: ByteArray? = null)
 

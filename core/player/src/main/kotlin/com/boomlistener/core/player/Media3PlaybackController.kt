@@ -317,6 +317,7 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
                     title = metadata.title?.toString() ?: "",
                     artist = metadata.artist?.toString(),
                     album = metadata.albumTitle?.toString(),
+                    owner = metadata.extras?.getString(ROOM_OWNER_KEY),
                 )
             },
             isPlaying = player.isPlaying,
@@ -376,6 +377,7 @@ private fun MediaItem.toNowPlayingItem(): NowPlayingItem = NowPlayingItem(
     title = mediaMetadata.title?.toString() ?: "",
     artist = mediaMetadata.artist?.toString(),
     album = mediaMetadata.albumTitle?.toString(),
+    owner = mediaMetadata.extras?.getString(ROOM_OWNER_KEY),
 )
 
 /** A música vira um item do Media3. O mediaId é o próprio endereço do arquivo. */

@@ -43,7 +43,7 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
         val items = roomTracks(playing, queue, catalog, engine.selfId).map { t ->
             // Faixa de outra pessoa: o endereço dela não vale neste aparelho (poderia cair noutra música daqui).
             val uri = if (t.own) t.trackKey else "party:${t.ownerId}:${t.trackKey}"
-            RoomItem(NowPlayingItem(uri, t.title, t.artist, t.album), t.durationMs)
+            RoomItem(NowPlayingItem(uri, t.title, t.artist, t.album, owner = roster[t.ownerId]?.takeIf { it.isNotBlank() }), t.durationMs)
         }
         RoomPlayerState(
             active = inRoom || reconnecting,
