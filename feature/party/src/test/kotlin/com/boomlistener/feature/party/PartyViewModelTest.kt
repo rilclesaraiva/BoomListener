@@ -100,6 +100,14 @@ class PartyViewModelTest {
     private class PreparedWrong : Exception()
 
     @Test
+    fun diagnosticoDireto() = runTest {
+        val rig = Rig(this)
+        rig.engine.create()
+        runCurrent()
+        rig.engine.leave()
+    }
+
+    @Test
     fun diagnostico() = runTest {
         val rig = Rig(this)
         rig.vm.create()
