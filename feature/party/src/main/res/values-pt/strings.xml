@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_party_title">Ouvir junto</string>
+    <string name="feature_party_experimental">Experimental. Os celulares conectam direto, sem servidor nosso. Nada conecta até você criar ou entrar numa sala.</string>
+    <string name="feature_party_tab_create">Criar</string>
+    <string name="feature_party_tab_join">Entrar</string>
+    <string name="feature_party_name">Seu nome</string>
+    <string name="feature_party_name_hint">Aparece para os outros na sala</string>
+    <string name="feature_party_code">Código da sala</string>
+    <string name="feature_party_create_action">Criar sala</string>
+    <string name="feature_party_join_action">Entrar na sala</string>
+    <string name="feature_party_how_title">Como funciona</string>
+    <string name="feature_party_how_text">Crie uma sala e passe o código, ou digite um código que recebeu. As músicas de todos se misturam numa fila só, e cada celular toca a própria música para os outros. Nenhum arquivo é enviado.</string>
+    <string name="feature_party_err_bad_code">Esse código não é válido. Ele tem 6 letras e números.</string>
+    <string name="feature_party_err_not_found">Nenhuma sala respondeu com esse código.</string>
+    <string name="feature_party_err_denied">O anfitrião não deixou você entrar, ou a sala está cheia.</string>
+    <string name="feature_party_err_no_connection">Achou a sala, mas não conseguiu conectar direto.</string>
+    <string name="feature_party_err_dropped">Você foi desconectado da sala.</string>
+    <string name="feature_party_err_dismiss">OK</string>
+    <string name="feature_party_host_code">Código da sala</string>
+    <string name="feature_party_copy">Copiar código</string>
+    <string name="feature_party_people">Pessoas</string>
+    <string name="feature_party_nobody">Esperando as pessoas entrarem…</string>
+    <string name="feature_party_connecting">Conectando…</string>
+    <string name="feature_party_connected">Conectado</string>
+    <string name="feature_party_remove">Remover %1$s da sala</string>
+    <string name="feature_party_requests">Pedidos para entrar</string>
+    <string name="feature_party_accept">Aceitar</string>
+    <string name="feature_party_decline">Recusar</string>
+    <string name="feature_party_auto_accept">Aceitar entradas sozinho</string>
+    <string name="feature_party_auto_accept_summary">Quem tem o código entra. Desligue para aprovar cada pessoa.</string>
+    <string name="feature_party_reset_code">Redefinir código</string>
+    <string name="feature_party_suggest_new_code">Alguém foi removido. Essa pessoa pode voltar com o mesmo código: redefina para só entrar quem receber o código novo.</string>
+    <string name="feature_party_leave">Sair da sala</string>
+    <string name="feature_party_joining">Procurando a sala %1$s…</string>
+    <string name="feature_party_cancel">Cancelar</string>
+    <string name="feature_party_in_room">Você está na sala %1$s</string>
+    <string name="feature_party_in_room_note">O celular do anfitrião mantém a sala. Se ele sair, a sala acaba.</string>
+</resources>

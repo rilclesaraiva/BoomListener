@@ -35,6 +35,9 @@ interface HostListener {
      */
     fun onJoinRequest(guest: String, name: String) {}
 
+    /** [guest] foi aceito (sozinho ou por aprovação) e a conexão começou; [name] é o que ele mandou. */
+    fun onJoinAdmitted(guest: String, name: String) {}
+
     /** O pedido pendente caducou (a pessoa desistiu ou não foi respondida a tempo). */
     fun onJoinExpired(guest: String) {}
 }
@@ -67,6 +70,7 @@ class HostSession(
     private val lock = Any()
     private val guests = mutableMapOf<String, Guest>()
     private val pending = mutableMapOf<String, String>() // id -> nome, esperando aprovação
+    private val names = mutableMapOf<String, String>() // id -> nome informado no pedido
     private var channel: SignalChannel? = null
     private var stopped = false
 
@@ -154,6 +158,7 @@ class HostSession(
 
     /** "join" leva o nome da pessoa no campo [SignalMessage.sdp] (não há SDP nele). */
     private fun onJoinRequest(id: String, name: String) {
+        synchronized(lock) { if (!guests.containsKey(id)) names[id] = name }
         if (autoAccept) { admit(id); return }
         val isNew = synchronized(lock) {
             if (stopped || guests.containsKey(id) || pending.containsKey(id)) return
@@ -175,6 +180,7 @@ class HostSession(
             if (guests.size >= maxGuests) { channel?.send("deny", id); return }
             Guest(id).also { guests[id] = it }
         }
+        listener.onJoinAdmitted(id, synchronized(lock) { names.remove(id) }.orEmpty())
         guest.peer = peers.create(object : PartyPeerEvents {
             override fun onConnected() {
                 val first = synchronized(lock) { if (guest.connected) false else { guest.connected = true; true } }

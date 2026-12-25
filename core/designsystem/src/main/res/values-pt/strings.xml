@@ -18,6 +18,7 @@
     <string name="core_designsystem_details_sample_rate">Taxa de amostragem</string>
     <string name="core_designsystem_details_hz">%1$d Hz</string>
     <string name="core_designsystem_details_modified">Modificado em</string>
+    <string name="core_designsystem_party">Ouvir junto</string>
     <string name="core_designsystem_discover">Descobrir</string>
     <string name="core_designsystem_releases">Lançamentos</string>
     <string name="core_designsystem_artists_title">Artistas desta música</string>

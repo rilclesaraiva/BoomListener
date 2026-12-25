@@ -6,6 +6,9 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+### Added
+- **Listen together (experimental):** a new button at the top of the main tabs opens rooms where phones connect directly, with no server of ours and nothing connecting until you create or join one. Create a room to get a code like `K7M-2QX`, or type a code you received. By default anyone with the code joins; turn that off to approve each request, remove someone from the room, or reset the code (the people already inside stay). This first version only forms the room: playing together comes next.
+
 ### Changed
 - **Visualizer bars adapt to the music:** loud, heavily compressed songs no longer turn the bars into a wall of equal height; the strength is now measured against what the song has been doing (the loudest and weakest bands of the moment), and quiet songs grow instead of staying low. Each bar also changes color with its strength, from weak to strong, using the theme colors.
 - **Artist page tabs follow your finger:** Songs and Discography are now real pages, so dragging shows part of the other one; the tab indicator moves along with the drag and settles with a spring.

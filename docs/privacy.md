@@ -4,7 +4,7 @@ title: Privacy Policy
 
 # Privacy Policy — BoomListener
 
-_Last updated: December 11, 2026_
+_Last updated: December 25, 2026_
 
 BoomListener ("the app") is a free, open-source music player for Android that plays the music files stored on your phone. This policy explains what the app does with information, based on what its [source code](https://github.com/rilclesaraiva/BoomListener) actually does.
 
@@ -40,6 +40,7 @@ Each request goes directly from your phone to the service. Like any internet req
 | **MusicBrainz** and **Cover Art Archive** | When Deezer doesn't know an artist or song, when fixing tags (to read the song's genres), and in Discover → For you when Deezer has no similar artists (to find the artist's MusicBrainz ID) | Artist names, song title, artist and length, and MusicBrainz IDs of the song, its release and its artist |
 | **ListenBrainz** (api.listenbrainz.org, MetaBrainz) | **Only if you turn it on** in Settings → Sharing by pasting your ListenBrainz token. Then, each time you listen to a song for 30 seconds or more. If there is no connection, the songs wait on your phone (up to 500) and are sent later; disconnecting deletes the token and the waiting list | Your token, and for each song: artist, title, album and the time you listened |
 | **ListenBrainz Labs** (labs.api.listenbrainz.org, MetaBrainz) | In Discover → For you, when Deezer has no similar artists for one of the artists you listen to most. This needs no account or token | The MusicBrainz ID of that artist (found by its name through MusicBrainz) |
+| **Listen together** (STUN servers of Google and Cloudflare, and public MQTT servers: EMQX, HiveMQ and Mosquitto) | **Only when you create or join a room** in Listen together. The phones connect directly to each other. The public servers are used only to find each other: your phone publishes the room's *meeting messages*, encrypted with a key made from the room code, and that is all they pass along; the STUN servers only tell your phone its own public address. Nothing connects before you create or join a room, and leaving the room closes everything | Encrypted meeting messages (your name and the connection details, which include your IP address), and the usual requests to a STUN server. **The people in your room see your IP address and your name**, and they hear the music your phone plays for them (a stream of at most ~128 kbps, never the file itself). The room code has 6 characters, so anyone who learns it can ask to join (you can turn on approval for each person) and the operator of a public server could try to guess it: don't share it with people you don't trust |
 | **LRCLIB** | When you open the lyrics of a song, pick "Lyrics" for the share banner, or tap "Find synced lyrics" in the tag editor | Song title, artist, album and length |
 | **GitHub** | When the app opens (new version check) and in Settings → About (the developer's photo: usually once a week; if it couldn't be downloaded, it tries again when you open About, at most every 10 minutes) | Only a request for the latest release and for the photo |
 

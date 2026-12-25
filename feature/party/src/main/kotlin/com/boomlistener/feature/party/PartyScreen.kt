@@ -1,0 +1,256 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.feature.party
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.boomlistener.core.designsystem.component.BoomIcons
+import com.boomlistener.core.designsystem.component.BoomPageTitle
+import com.boomlistener.core.designsystem.component.BoomScreenScaffold
+import com.boomlistener.data.party.RoomFailure
+import com.boomlistener.data.party.RoomPerson
+import com.boomlistener.data.party.RoomRequest
+import com.boomlistener.data.party.RoomState
+
+/** Ouvir junto: criar ou entrar numa sala, ver quem está nela e moderar. */
+@Composable
+internal fun PartyScreen(viewModel: PartyViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val form by viewModel.form.collectAsStateWithLifecycle()
+
+    BoomScreenScaffold(
+        title = stringResource(R.string.feature_party_title),
+        onBack = onBack,
+        modifier = modifier,
+        topBar = {},
+    ) { padding ->
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+            BoomPageTitle(stringResource(R.string.feature_party_title), hasBack = true)
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                when (val current = state) {
+                    RoomState.Idle -> EntryContent(viewModel, form, failure = null)
+                    is RoomState.Failed -> EntryContent(viewModel, form, failure = current.reason)
+                    is RoomState.Joining -> JoiningContent(current.code, onCancel = viewModel::leave)
+                    is RoomState.InRoom -> InRoomContent(current.code, onLeave = viewModel::leave)
+                    is RoomState.Hosting -> HostingContent(current, viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExperimentalNote() {
+    Text(
+        stringResource(R.string.feature_party_experimental),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun EntryContent(viewModel: PartyViewModel, form: PartyForm, failure: RoomFailure?) {
+    ExperimentalNote()
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        PartyTab.entries.forEachIndexed { index, tab ->
+            SegmentedButton(
+                selected = form.tab == tab,
+                onClick = { viewModel.selectTab(tab) },
+                shape = SegmentedButtonDefaults.itemShape(index, PartyTab.entries.size),
+            ) {
+                Text(stringResource(if (tab == PartyTab.Create) R.string.feature_party_tab_create else R.string.feature_party_tab_join))
+            }
+        }
+    }
+    OutlinedTextField(
+        value = form.name,
+        onValueChange = viewModel::setName,
+        label = { Text(stringResource(R.string.feature_party_name)) },
+        supportingText = { Text(stringResource(R.string.feature_party_name_hint)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (form.tab == PartyTab.Join) {
+        OutlinedTextField(
+            value = form.code,
+            onValueChange = viewModel::setCode,
+            label = { Text(stringResource(R.string.feature_party_code)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+            isError = failure == RoomFailure.BadCode,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (failure != null) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+            Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp)) {
+                Text(
+                    stringResource(failureText(failure)),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                )
+                TextButton(onClick = viewModel::dismissFailure) { Text(stringResource(R.string.feature_party_err_dismiss)) }
+            }
+        }
+    }
+    Button(
+        onClick = { if (form.tab == PartyTab.Create) viewModel.create() else viewModel.join() },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(if (form.tab == PartyTab.Create) R.string.feature_party_create_action else R.string.feature_party_join_action))
+    }
+    Text(stringResource(R.string.feature_party_how_title), style = MaterialTheme.typography.titleSmall)
+    Text(
+        stringResource(R.string.feature_party_how_text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private fun failureText(failure: RoomFailure): Int = when (failure) {
+    RoomFailure.BadCode -> R.string.feature_party_err_bad_code
+    RoomFailure.NotFound -> R.string.feature_party_err_not_found
+    RoomFailure.Denied -> R.string.feature_party_err_denied
+    RoomFailure.NoConnection -> R.string.feature_party_err_no_connection
+    RoomFailure.Dropped -> R.string.feature_party_err_dropped
+}
+
+@Composable
+private fun JoiningContent(code: String, onCancel: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        CircularProgressIndicator()
+        Text(stringResource(R.string.feature_party_joining, code), style = MaterialTheme.typography.bodyLarge)
+    }
+    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_cancel)) }
+}
+
+@Composable
+private fun InRoomContent(code: String, onLeave: () -> Unit) {
+    Text(stringResource(R.string.feature_party_in_room, code), style = MaterialTheme.typography.titleMedium)
+    Text(
+        stringResource(R.string.feature_party_in_room_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
+}
+
+@Composable
+private fun HostingContent(room: RoomState.Hosting, viewModel: PartyViewModel) {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.feature_party_host_code),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(room.code, style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { copyCode(context, room.code) }) { Text(stringResource(R.string.feature_party_copy)) }
+                OutlinedButton(onClick = viewModel::resetCode) { Text(stringResource(R.string.feature_party_reset_code)) }
+            }
+        }
+    }
+    if (room.suggestNewCode) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+            Text(
+                stringResource(R.string.feature_party_suggest_new_code),
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+    if (room.requests.isNotEmpty()) {
+        Text(stringResource(R.string.feature_party_requests), style = MaterialTheme.typography.titleSmall)
+        room.requests.forEach { RequestRow(it, onAccept = { viewModel.approve(it.id) }, onDecline = { viewModel.deny(it.id) }) }
+    }
+    Text(stringResource(R.string.feature_party_people), style = MaterialTheme.typography.titleSmall)
+    if (room.people.isEmpty()) {
+        Text(
+            stringResource(R.string.feature_party_nobody),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        room.people.forEach { PersonRow(it, onRemove = { viewModel.kick(it.id) }) }
+    }
+    HorizontalDivider()
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.feature_party_auto_accept)) },
+        supportingContent = { Text(stringResource(R.string.feature_party_auto_accept_summary)) },
+        trailingContent = { Switch(checked = room.autoAccept, onCheckedChange = viewModel::setAutoAccept) },
+    )
+    OutlinedButton(onClick = viewModel::leave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
+}
+
+@Composable
+private fun RequestRow(request: RoomRequest, onAccept: () -> Unit, onDecline: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(request.name.ifEmpty { request.id }) },
+        trailingContent = {
+            Row {
+                TextButton(onClick = onDecline) { Text(stringResource(R.string.feature_party_decline)) }
+                Button(onClick = onAccept) { Text(stringResource(R.string.feature_party_accept)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun PersonRow(person: RoomPerson, onRemove: () -> Unit) {
+    val name = person.name.ifEmpty { person.id }
+    ListItem(
+        headlineContent = { Text(name) },
+        supportingContent = {
+            Text(stringResource(if (person.connected) R.string.feature_party_connected else R.string.feature_party_connecting))
+        },
+        trailingContent = {
+            IconButton(onClick = onRemove) {
+                Icon(BoomIcons.Close, contentDescription = stringResource(R.string.feature_party_remove, name))
+            }
+        },
+    )
+}
+
+private fun copyCode(context: Context, code: String) {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    manager.setPrimaryClip(ClipData.newPlainText("room-code", code))
+}

@@ -24,6 +24,8 @@ BoomListener is free software, licensed under the **GNU General Public License v
 | Reorderable | Calvin Liang | Apache License 2.0 |
 | TagLib | TagLib team | LGPL 2.1 / MPL 1.1 |
 | TagLib for Android | Kyant | Apache License 2.0 |
+| OkHttp | Square | Apache License 2.0 |
+| WebRTC for Android (webrtc-sdk build) | LiveKit and the WebRTC project authors | BSD 3-Clause (the project page also says MIT; both are compatible with GPL-3.0) |
 
 ## Services
 
@@ -36,5 +38,7 @@ The app uses these services only for information. It never plays or streams musi
 | MusicBrainz (MetaBrainz Foundation) | Song and artist data | CC0 |
 | ListenBrainz (MetaBrainz Foundation) | Optional sending of your listening history, with your own token | Open source service |
 | Cover Art Archive (MetaBrainz Foundation and Internet Archive) | Album covers | |
+| STUN servers (Google, Cloudflare) | Listen together: finding your own public address | Only when you create or join a room |
+| Public MQTT servers (EMQX, HiveMQ, Eclipse Mosquitto) | Listen together: phones finding each other (encrypted messages only) | Only when you create or join a room |
 
 All trademarks belong to their owners. The app is not affiliated with or endorsed by any of these services.

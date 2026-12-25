@@ -111,6 +111,8 @@ import com.boomlistener.feature.tageditor.navigateToAutoCards
 import com.boomlistener.feature.tageditor.navigateToTagAudit
 import com.boomlistener.feature.tageditor.tageditorScreen
 import com.boomlistener.feature.history.navigateToHistory
+import com.boomlistener.feature.party.navigateToParty
+import com.boomlistener.feature.party.partyScreen
 import com.boomlistener.feature.settings.navigateToSettings
 import com.boomlistener.feature.library.AddToPlaylistPage
 import androidx.compose.runtime.mutableStateOf
@@ -349,6 +351,7 @@ fun BoomListenerApp() {
                 onOpenDiscover = openDiscover,
                 onOpenReleases = openReleases,
                 onOpenSettings = openSettings,
+                onOpenParty = { navController.navigateToParty() },
             )
             profileScreen(
                 onOpenArtist = openSongArtist,
@@ -397,6 +400,7 @@ fun BoomListenerApp() {
                 onOpenTagAudit = navController::navigateToTagAudit,
                 onTestReleaseAlert = { index -> ReleaseAlerts.sendTest(context, index) },
             )
+            partyScreen(onBack = back)
             historyScreen(
                 onBack = back,
                 songMenu = HistorySongMenu(

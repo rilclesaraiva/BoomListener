@@ -15,7 +15,18 @@ import com.boomlistener.core.designsystem.R
  * fica dentro do seu perfil (aba Perfil).
  */
 @Composable
-fun BoomTopActions(onOpenDiscover: () -> Unit, onOpenReleases: () -> Unit, onOpenSettings: () -> Unit) {
+fun BoomTopActions(
+    onOpenDiscover: () -> Unit,
+    onOpenReleases: () -> Unit,
+    onOpenSettings: () -> Unit,
+    /** Ouvir junto (a party); sem ele o botão não aparece. */
+    onOpenParty: (() -> Unit)? = null,
+) {
+    if (onOpenParty != null) {
+        IconButton(onClick = onOpenParty) {
+            Icon(BoomIcons.Group, contentDescription = stringResource(R.string.core_designsystem_party))
+        }
+    }
     IconButton(onClick = onOpenDiscover) {
         Icon(BoomIcons.Discover, contentDescription = stringResource(R.string.core_designsystem_discover))
     }
