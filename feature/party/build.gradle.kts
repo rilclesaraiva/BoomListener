@@ -11,6 +11,7 @@ android {
 
 dependencies {
     implementation(project(":data:party"))
+    implementation(project(":data:library"))
 
     testImplementation(libs.kotlinx.coroutines.test)
 }

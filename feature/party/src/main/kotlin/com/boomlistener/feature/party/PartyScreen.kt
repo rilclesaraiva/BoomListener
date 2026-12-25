@@ -6,6 +6,7 @@ package com.boomlistener.feature.party
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.boomlistener.core.designsystem.component.BoomIcons
 import com.boomlistener.core.designsystem.component.BoomPageTitle
 import com.boomlistener.core.designsystem.component.BoomScreenScaffold
+import com.boomlistener.core.designsystem.component.BoomSearchField
 import com.boomlistener.data.party.RoomFailure
 import com.boomlistener.data.party.RoomPerson
 import com.boomlistener.data.party.RoomRequest
@@ -66,7 +68,7 @@ internal fun PartyScreen(viewModel: PartyViewModel, onBack: () -> Unit, modifier
                     RoomState.Idle -> EntryContent(viewModel, form, failure = null)
                     is RoomState.Failed -> EntryContent(viewModel, form, failure = current.reason)
                     is RoomState.Joining -> JoiningContent(current.code, onCancel = viewModel::leave)
-                    is RoomState.InRoom -> InRoomContent(current.code, onLeave = viewModel::leave)
+                    is RoomState.InRoom -> InRoomContent(current.code, viewModel, onLeave = viewModel::leave)
                     is RoomState.Hosting -> HostingContent(current, viewModel)
                 }
             }
@@ -161,13 +163,14 @@ private fun JoiningContent(code: String, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun InRoomContent(code: String, onLeave: () -> Unit) {
+private fun InRoomContent(code: String, viewModel: PartyViewModel, onLeave: () -> Unit) {
     Text(stringResource(R.string.feature_party_in_room, code), style = MaterialTheme.typography.titleMedium)
     Text(
         stringResource(R.string.feature_party_in_room_note),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    MusicSection(viewModel, canControl = false)
     OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feature_party_leave)) }
 }
 
@@ -212,6 +215,7 @@ private fun HostingContent(room: RoomState.Hosting, viewModel: PartyViewModel) {
     } else {
         room.people.forEach { PersonRow(it, onRemove = { viewModel.kick(it.id) }) }
     }
+    MusicSection(viewModel, canControl = true)
     HorizontalDivider()
     ListItem(
         headlineContent = { Text(stringResource(R.string.feature_party_auto_accept)) },
@@ -253,4 +257,68 @@ private fun PersonRow(person: RoomPerson, onRemove: () -> Unit) {
 private fun copyCode(context: Context, code: String) {
     val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     manager.setPrimaryClip(ClipData.newPlainText("room-code", code))
+}
+
+/** O que toca, a fila e as músicas de todos na sala; tocar numa música põe na fila. Só o anfitrião controla. */
+@Composable
+private fun MusicSection(viewModel: PartyViewModel, canControl: Boolean) {
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+    val queue by viewModel.queue.collectAsStateWithLifecycle()
+    val now by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val form by viewModel.form.collectAsStateWithLifecycle()
+
+    HorizontalDivider()
+    Text(stringResource(R.string.feature_party_music_title), style = MaterialTheme.typography.titleSmall)
+    val current = now?.let { n -> catalog.firstOrNull { it.ownerId == n.ownerId && it.trackKey == n.trackKey } }
+    if (current != null) {
+        ListItem(
+            headlineContent = { Text(current.title) },
+            supportingContent = { Text(current.artist) },
+            overlineContent = { Text(stringResource(R.string.feature_party_now_playing)) },
+            trailingContent = if (canControl) {
+                {
+                    Row {
+                        IconButton(onClick = { if (now?.playing == true) viewModel.pause() else viewModel.resume() }) {
+                            val playing = now?.playing == true
+                            Icon(
+                                if (playing) BoomIcons.Pause else BoomIcons.Play,
+                                contentDescription = stringResource(if (playing) R.string.feature_party_pause else R.string.feature_party_resume),
+                            )
+                        }
+                        IconButton(onClick = viewModel::skip) {
+                            Icon(BoomIcons.SkipNext, contentDescription = stringResource(R.string.feature_party_skip))
+                        }
+                    }
+                }
+            } else null,
+        )
+    }
+    if (queue.isNotEmpty()) {
+        Text(
+            stringResource(R.string.feature_party_queue_count, queue.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    BoomSearchField(
+        query = form.search,
+        onQueryChange = viewModel::setSearch,
+        placeholder = stringResource(R.string.feature_party_search_hint),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    val shown = viewModel.matches(catalog, form.search)
+    if (shown.isEmpty()) {
+        Text(
+            stringResource(R.string.feature_party_catalog_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    shown.forEach { entry ->
+        ListItem(
+            headlineContent = { Text(entry.title, maxLines = 1) },
+            supportingContent = { Text(entry.artist, maxLines = 1) },
+            modifier = Modifier.clickable { viewModel.request(entry) },
+        )
+    }
 }

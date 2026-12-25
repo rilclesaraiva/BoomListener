@@ -36,4 +36,12 @@
     <string name="feature_party_cancel">Cancelar</string>
     <string name="feature_party_in_room">Você está na sala %1$s</string>
     <string name="feature_party_in_room_note">O celular do anfitrião mantém a sala. Se ele sair, a sala acaba.</string>
+    <string name="feature_party_music_title">Músicas da sala</string>
+    <string name="feature_party_now_playing">Tocando agora</string>
+    <string name="feature_party_pause">Pausar</string>
+    <string name="feature_party_resume">Tocar</string>
+    <string name="feature_party_skip">Próxima música</string>
+    <string name="feature_party_queue_count">%1$d na fila</string>
+    <string name="feature_party_search_hint">Buscar nas músicas da sala</string>
+    <string name="feature_party_catalog_empty">Nenhuma música ainda. Toque numa música para pôr na fila.</string>
 </resources>

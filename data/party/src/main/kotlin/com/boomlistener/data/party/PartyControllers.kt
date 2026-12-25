@@ -5,6 +5,9 @@ package com.boomlistener.data.party
 
 enum class AudioState { Idle, Buffering, Playing, Ended }
 
+/** O que está tocando na sala e se está tocando ou pausado. */
+data class NowPlaying(val ownerId: String, val trackKey: String, val playing: Boolean)
+
 /** O que o convidado precisa do motor de áudio (o [GuestAudioPlayer]; trocado por um falso nos testes). */
 interface PartyAudioOut {
     val state: AudioState
@@ -14,6 +17,9 @@ interface PartyAudioOut {
     fun skipBefore(positionMs: Long)
     fun setSpeed(speed: Float)
     fun setPaused(paused: Boolean)
+
+    /** Fim da sala: libera o motor de áudio. */
+    fun release() {}
 }
 
 /** Como o anfitrião fala com os convidados. */
@@ -48,6 +54,7 @@ class PartyHostController(
     private val launcher: AudioStreamLauncher,
     private val onCatalogChanged: (List<CatalogEntry>) -> Unit = {},
     private val onQueueChanged: (List<QueueItem>) -> Unit = {},
+    private val onNowPlaying: (NowPlaying?) -> Unit = {},
 ) {
     private val lock = Any()
     private var stream = 0
@@ -130,6 +137,7 @@ class PartyHostController(
             if (trackKey == null) return
             anchor(positionMs, false)
             transport.broadcast(PartyMessage.Pause(positionMs, anchorAt).toJson().toByteArray())
+            onNowPlaying(NowPlaying(owner, trackKey!!, false))
         }
     }
 
@@ -158,6 +166,7 @@ class PartyHostController(
     private fun stopLocked() {
         handle?.close(); handle = null
         trackKey = null; playing = false
+        onNowPlaying(null)
     }
 
     // ---- gente ----
@@ -238,6 +247,7 @@ class PartyHostController(
 
     private fun sendPlay() {
         transport.broadcast(PartyMessage.Play(owner, trackKey!!, anchorPos, anchorAt, stream).toJson().toByteArray())
+        onNowPlaying(NowPlaying(owner, trackKey!!, true))
     }
 
     private fun publishCatalog() {
@@ -267,9 +277,11 @@ class PartyGuestController(
     private val onCatalog: (List<CatalogEntry>) -> Unit = {},
     private val onQueue: (List<QueueItem>) -> Unit = {},
     private val onRoomCode: (String) -> Unit = {},
+    private val onNowPlaying: (NowPlaying?) -> Unit = {},
 ) {
     private val lock = Any()
     private val clock = ClockSync()
+    private var nowOwner = ""
     private val roomCatalog = CatalogStore()
     private var sourceHandle: AutoCloseable? = null
     private var stream = -1
@@ -297,6 +309,7 @@ class PartyGuestController(
             is PartyMessage.Pause -> synchronized(lock) {
                 anchorPos = m.positionMs; anchorAtHost = m.atHostMs; playing = false
                 audio.setPaused(true)
+                trackKey?.let { onNowPlaying(NowPlaying(nowOwner, it, false)) }
             }
             is PartyMessage.Seek -> synchronized(lock) {
                 anchorPos = m.positionMs; anchorAtHost = m.atHostMs
@@ -343,7 +356,9 @@ class PartyGuestController(
                 stream = m.stream; trackKey = m.trackKey
                 audio.startStream(m.stream, m.positionMs)
             }
+            nowOwner = m.ownerId
             audio.setPaused(false)
+            onNowPlaying(NowPlaying(m.ownerId, m.trackKey, true))
         }
     }
 

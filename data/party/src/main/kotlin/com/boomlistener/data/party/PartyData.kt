@@ -4,30 +4,62 @@
 package com.boomlistener.data.party
 
 import android.content.Context
+import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/** Uma música do aparelho que pode ir para o catálogo da sala. [key] é o endereço dela; só o aparelho dono o conhece. */
+data class PartyTrack(val key: String, val title: String, val artist: String, val album: String, val durationMs: Long)
 
 /**
  * A única sala do app. Nada conecta até a pessoa criar ou entrar numa sala; a
- * sala continua quando ela sai da tela e acaba em [PartyRoom.leave].
+ * sala continua quando ela sai da tela e acaba em [PartyEngine.leave].
  */
 object PartyData {
     @Volatile
-    private var instance: PartyRoom? = null
+    private var instance: PartyEngine? = null
 
-    fun room(context: Context): PartyRoom =
+    @Volatile
+    private var tracks: Map<String, PartyTrack> = emptyMap()
+
+    /** As músicas que esta pessoa oferece à sala. Chame antes de criar ou entrar (e de novo quando mudar). */
+    fun setTracks(list: List<PartyTrack>) {
+        tracks = list.associateBy { it.key }
+    }
+
+    fun engine(context: Context): PartyEngine =
         instance ?: synchronized(this) {
-            instance ?: createRoom(context.applicationContext).also { instance = it }
+            instance ?: createEngine(context.applicationContext).also { instance = it }
         }
 
-    private fun createRoom(context: Context): PartyRoom {
+    private fun createEngine(context: Context): PartyEngine {
         val sockets = okHttpPartySocketFactory()
-        return PartyRoom(
+        val streamer = HostAudioStreamer(context)
+        return PartyEngine(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             peers = webRtcPartyPeerFactory(context),
             signaling = { code, role, onSignal ->
                 RoomSignaling(code = code, role = role, sockets = sockets, onMessage = onSignal).also { it.start() }
+            },
+            ownCatalog = { tracks.values.map { CatalogEntry("", it.key, it.title, it.artist, it.album, it.durationMs) } },
+            audioFactory = { onState -> GuestAudioPlayer(onStateChange = onState).also { it.start() } },
+            launcherFactory = { sink, playhead ->
+                AudioStreamLauncher { key, startMs, streamId ->
+                    val active = AtomicBoolean(true)
+                    if (tracks.containsKey(key)) {
+                        thread(name = "party-send") {
+                            try {
+                                streamer.stream(Uri.parse(key), startMs, streamId, sink, playhead) { active.get() }
+                            } catch (e: Exception) {
+                                // formato que o codificador não aceita ou arquivo sumiu: a faixa fica muda
+                            }
+                        }
+                    }
+                    AutoCloseable { active.set(false) }
+                }
             },
         )
     }

@@ -16,7 +16,7 @@ const val GUEST_FIND_ROOM_MS = 60_000L
 const val GUEST_CONNECT_MS = 30_000L
 const val MAX_GUESTS = 4
 
-private fun randomGuestId(random: SecureRandom): String {
+internal fun randomGuestId(random: SecureRandom): String {
     val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
     return String(CharArray(8) { alphabet[random.nextInt(alphabet.length)] })
 }
@@ -145,6 +145,9 @@ class HostSession(
         val g = synchronized(lock) { guests[guest]?.takeIf { it.connected } } ?: return false
         return g.peer.send(data)
     }
+
+    /** Bytes ainda na fila de envio do convidado mais atrasado (o ritmo do envio de áudio olha isto). */
+    fun maxBufferedBytes(): Long = synchronized(lock) { guests.values.filter { it.connected }.maxOfOrNull { it.peer.bufferedBytes } ?: 0L }
 
     val connectedGuests: List<String> get() = synchronized(lock) { guests.values.filter { it.connected }.map { it.id } }
 
@@ -293,6 +296,8 @@ class GuestSession(
     }
 
     fun send(data: ByteArray): Boolean = peer?.send(data) ?: false
+
+    val bufferedBytes: Long get() = peer?.bufferedBytes ?: 0L
 
     fun stop() {
         val p = synchronized(lock) { finished = true; peer }

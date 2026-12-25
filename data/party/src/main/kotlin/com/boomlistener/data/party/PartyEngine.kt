@@ -1,0 +1,242 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+private const val HOST_ID = "host"
+private const val LOCAL_ID = "host-local"
+private const val TICK_MS = 500L
+private const val FAST_PING_MS = 2_000L
+private const val SLOW_PING_MS = 10_000L
+private const val FAST_PINGS = 5
+
+/**
+ * Tudo da party junto: a sala ([PartyRoom]), os controladores de quem toca e de
+ * quem segue, o áudio e a biblioteca misturada. A tela só olha os fluxos e
+ * chama os métodos.
+ *
+ * **O anfitrião também ouve pelo caminho dos convidados** (um convidado "de
+ * volta para casa", [LOCAL_ID]): o áudio que ele manda a todos também entra no
+ * próprio motor de áudio, então todos, inclusive ele, ouvem o mesmo fluxo e
+ * no mesmo compasso. O player normal do app não toca enquanto a sala toca.
+ *
+ * Só o anfitrião controla (tocar, pausar, pular); qualquer um pede músicas
+ * para a fila. O catálogo que cada pessoa oferece é o que [ownCatalog] devolve.
+ */
+class PartyEngine(
+    private val scope: CoroutineScope,
+    peers: PartyPeerFactory,
+    signaling: (code: String, role: String, onSignal: (SignalMessage) -> Unit) -> SignalChannel,
+    newCode: () -> String = { generateRoomCode() },
+    /** As músicas que esta pessoa oferece à sala (só dados, nunca arquivo). */
+    private val ownCatalog: () -> List<CatalogEntry>,
+    /** Cria o motor de áudio já ligado; [onState] avisa Buffering/Playing/Ended. */
+    private val audioFactory: (onState: (AudioState) -> Unit) -> PartyAudioOut,
+    /** Como transmitir uma faixa minha: lê o arquivo e manda quadros para o [AudioSink], no ritmo de [playheadMs]. */
+    private val launcherFactory: (sink: AudioSink, playheadMs: () -> Long) -> AudioStreamLauncher,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
+    private val room: PartyRoom = PartyRoom(
+        scope = scope,
+        peers = peers,
+        signaling = signaling,
+        newCode = newCode,
+        onHostMessage = { guest, data -> host?.onGuestMessage(guest, data) },
+        onGuestMessage = { data -> guest?.onMessage(data) },
+        onHostGuestConnected = { id -> host?.onGuestConnected(id) },
+        onHostGuestLeft = { id -> host?.onGuestLeft(id) },
+        onGuestConnected = ::onGuestConnected,
+        onGuestEnded = ::endGuest,
+    )
+
+    val state: StateFlow<RoomState> get() = room.state
+
+    private val _catalog = MutableStateFlow<List<CatalogEntry>>(emptyList())
+    /** Todas as músicas da sala (de todos), com o dono de cada uma. */
+    val catalog: StateFlow<List<CatalogEntry>> = _catalog.asStateFlow()
+
+    private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
+    val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
+
+    private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
+
+    @Volatile private var host: PartyHostController? = null
+    @Volatile private var local: PartyGuestController? = null
+    @Volatile private var guest: PartyGuestController? = null
+    @Volatile private var audio: PartyAudioOut? = null
+    private var loops: Job? = null
+
+    // ---- sala ----
+
+    /** Cria a sala e devolve o código na forma de tela. */
+    fun create(autoAccept: Boolean = true): String {
+        reset()
+        val player = audioFactory(::onHostAudioState)
+        audio = player
+        val transport = object : HostTransport {
+            override fun broadcast(data: ByteArray): Int {
+                val sent = room.hostSession?.broadcast(data) ?: 0
+                local?.onMessage(data)
+                return sent
+            }
+
+            override fun sendTo(guest: String, data: ByteArray): Boolean = room.hostSession?.sendTo(guest, data) ?: false
+        }
+        val sink = object : AudioSink {
+            override fun queuedBytes(): Long = room.hostSession?.maxBufferedBytes() ?: 0L
+            override fun send(packet: ByteArray) { transport.broadcast(packet) }
+        }
+        lateinit var controller: PartyHostController
+        controller = PartyHostController(
+            selfId = HOST_ID,
+            now = now,
+            transport = transport,
+            launcher = launcherFactory(sink) { controller.positionMs() },
+            onCatalogChanged = { _catalog.value = it },
+            onQueueChanged = { _queue.value = it },
+            onNowPlaying = { _nowPlaying.value = it },
+        )
+        val loopback = PartyGuestController(LOCAL_ID, "", now, send = { true }, audio = player)
+        // O relógio do anfitrião é o próprio: uma medida com ida e volta zero basta.
+        val t = now()
+        loopback.onMessage(PartyMessage.Pong(HOST_ID, t, t).toJson().toByteArray())
+        host = controller
+        local = loopback
+        val code = room.create(autoAccept)
+        controller.setOwnCatalog(ownCatalog())
+        loops = scope.launch {
+            while (isActive) { loopback.tick(); delay(TICK_MS) }
+        }
+        return code
+    }
+
+    /** Entra numa sala pelo código digitado. */
+    fun join(input: String, name: String) {
+        reset()
+        val player = audioFactory(::onGuestAudioState)
+        audio = player
+        lateinit var controller: PartyGuestController
+        val guestId = randomGuestId(java.security.SecureRandom())
+        val sink = object : AudioSink {
+            override fun queuedBytes(): Long = room.guestSession?.bufferedBytes ?: 0L
+            override fun send(packet: ByteArray) { room.guestSession?.send(packet) }
+        }
+        controller = PartyGuestController(
+            selfId = guestId,
+            name = name,
+            now = now,
+            send = { room.guestSession?.send(it) ?: false },
+            audio = player,
+            launcher = launcherFactory(sink) { controller.hostPositionMs() },
+            onCatalog = { _catalog.value = it },
+            onQueue = { _queue.value = it },
+            onRoomCode = room::updateCode,
+            onNowPlaying = { _nowPlaying.value = it },
+        )
+        guest = controller
+        room.join(input, name, guestId)
+        if (room.state.value is RoomState.Failed) reset() // código inválido: nada a manter
+    }
+
+    /** Sai da sala (ou desiste de entrar) e solta tudo. */
+    fun leave() {
+        reset()
+        room.leave()
+    }
+
+    private fun onGuestConnected() {
+        val controller = guest ?: return
+        controller.onConnected()
+        controller.publishCatalog(ownCatalog())
+        loops = scope.launch {
+            var pings = 0
+            var nextPing = 0L
+            while (isActive) {
+                controller.tick()
+                if (now() >= nextPing) {
+                    controller.ping()
+                    pings++
+                    nextPing = now() + if (pings < FAST_PINGS) FAST_PING_MS else SLOW_PING_MS
+                }
+                delay(TICK_MS)
+            }
+        }
+    }
+
+    /** A conexão do convidado acabou (caiu, falhou ou foi recusado): para de transmitir e solta o áudio. */
+    private fun endGuest() {
+        reset()
+    }
+
+    private fun reset() {
+        loops?.cancel(); loops = null
+        host?.stop(); host = null
+        local = null
+        guest?.close(); guest = null
+        audio?.release(); audio = null
+        _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null
+    }
+
+    private fun onHostAudioState(state: AudioState) {
+        when (state) {
+            AudioState.Playing -> local?.onAudioState(state)
+            AudioState.Ended -> host?.onTrackEnded()
+            else -> Unit
+        }
+    }
+
+    private fun onGuestAudioState(state: AudioState) {
+        guest?.onAudioState(state)
+    }
+
+    // ---- moderação (anfitrião) ----
+
+    fun approve(id: String) = room.approve(id)
+    fun deny(id: String) = room.deny(id)
+    fun setAutoAccept(on: Boolean) = room.setAutoAccept(on)
+    fun kick(id: String) = room.kick(id)
+
+    /** Código novo; quem está dentro recebe o novo. */
+    fun resetCode(): String? {
+        val code = room.resetCode() ?: return null
+        host?.announceCode(code)
+        return code
+    }
+
+    // ---- ouvir ----
+
+    /** Pede uma música à fila (de qualquer dono presente). */
+    fun request(ownerId: String, trackKey: String) {
+        host?.let { it.request(ownerId, trackKey); return }
+        guest?.request(ownerId, trackKey)
+    }
+
+    /** Só o anfitrião: pausa para todos. */
+    fun pause() { host?.pause(audio?.positionMs() ?: 0L) }
+
+    fun resume() { host?.resume(audio?.positionMs() ?: 0L) }
+
+    fun seek(positionMs: Long) { host?.seek(positionMs) }
+
+    /** Só o anfitrião: pula para a próxima da fila. */
+    fun skip() { host?.onTrackEnded() }
+
+    /** Oferece de novo as músicas desta pessoa (a biblioteca mudou). */
+    fun refreshLibrary() {
+        host?.setOwnCatalog(ownCatalog())
+        guest?.publishCatalog(ownCatalog())
+    }
+
+    /** Para as telas: o anfitrião ou o convidado pedem pausar etc.? */
+    val isHost: Boolean get() = host != null
+}

@@ -76,6 +76,8 @@ class PartyRoom(
     private val onHostGuestConnected: (guest: String) -> Unit = {},
     private val onHostGuestLeft: (guest: String) -> Unit = {},
     private val onGuestConnected: () -> Unit = {},
+    /** O convidado deixou de estar na sala (caiu, falhou ou foi recusado). */
+    private val onGuestEnded: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow<RoomState>(RoomState.Idle)
     val state: StateFlow<RoomState> = _state.asStateFlow()
@@ -103,12 +105,12 @@ class PartyRoom(
     }
 
     /** Entra numa sala pelo código que a pessoa digitou ou colou. */
-    fun join(input: String, name: String) {
+    fun join(input: String, name: String, id: String = randomGuestId(java.security.SecureRandom())) {
         leave()
         val raw = normalizeRoomCode(input)
         if (raw == null) { _state.value = RoomState.Failed(RoomFailure.BadCode); return }
         _state.value = RoomState.Joining(formatRoomCode(raw))
-        val session = GuestSession(scope, peers, { cb -> signaling(raw, "guest", cb) }, GuestEvents(raw), name = name)
+        val session = GuestSession(scope, peers, { cb -> signaling(raw, "guest", cb) }, GuestEvents(raw), id = id, name = name)
         synchronized(lock) { guest = session }
         session.start()
     }
@@ -139,6 +141,12 @@ class PartyRoom(
         session.rekey { cb -> signaling(raw, "host", cb) }
         updateHosting { it.copy(code = formatRoomCode(raw), suggestNewCode = false, requests = emptyList()) }
         return formatRoomCode(raw)
+    }
+
+    /** Quem está dentro soube do código novo (o anfitrião redefiniu). */
+    fun updateCode(code: String) {
+        val raw = normalizeRoomCode(code) ?: return
+        _state.update { if (it is RoomState.InRoom) RoomState.InRoom(formatRoomCode(raw)) else it }
     }
 
     fun leave() {
@@ -190,12 +198,13 @@ class PartyRoom(
 
         override fun onMessage(data: ByteArray) = onGuestMessage(data)
 
-        override fun onDisconnected() { _state.value = RoomState.Failed(RoomFailure.Dropped) }
+        override fun onDisconnected() { _state.value = RoomState.Failed(RoomFailure.Dropped); onGuestEnded() }
 
         override fun onFailed(roomNotFound: Boolean) {
             _state.value = RoomState.Failed(if (roomNotFound) RoomFailure.NotFound else RoomFailure.NoConnection)
+            onGuestEnded()
         }
 
-        override fun onDenied() { _state.value = RoomState.Failed(RoomFailure.Denied) }
+        override fun onDenied() { _state.value = RoomState.Failed(RoomFailure.Denied); onGuestEnded() }
     }
 }

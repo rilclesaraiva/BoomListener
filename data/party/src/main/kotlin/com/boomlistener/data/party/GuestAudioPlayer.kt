@@ -52,6 +52,8 @@ class GuestAudioPlayer(
         thread = Thread(::loop, "party-guest-audio").also { it.start() }
     }
 
+    override fun release() = stop()
+
     fun stop() {
         running = false
         thread?.join(2_000)

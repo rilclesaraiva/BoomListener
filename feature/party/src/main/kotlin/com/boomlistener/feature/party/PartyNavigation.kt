@@ -11,7 +11,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.boomlistener.core.common.navigateOnce
 import com.boomlistener.core.designsystem.component.BoomNavScreen
+import com.boomlistener.data.library.LibraryData
 import com.boomlistener.data.party.PartyData
+import com.boomlistener.data.party.PartyTrack
 
 const val PARTY_ROUTE = "party"
 
@@ -20,7 +22,18 @@ fun NavController.navigateToParty() = navigateOnce(PARTY_ROUTE) { launchSingleTo
 fun NavGraphBuilder.partyScreen(onBack: () -> Unit) {
     composable(PARTY_ROUTE) {
         val context = LocalContext.current.applicationContext
-        val viewModel = viewModel { PartyViewModel(PartyData.room(context), defaultName = Build.MODEL.orEmpty()) }
+        val viewModel = viewModel {
+            val library = LibraryData.repository(context)
+            PartyViewModel(
+                engine = PartyData.engine(context),
+                defaultName = Build.MODEL.orEmpty(),
+                prepare = {
+                    PartyData.setTracks(
+                        library.getTracks().map { PartyTrack(it.uri, it.title, it.artist.orEmpty(), it.album.orEmpty(), it.durationMs) },
+                    )
+                },
+            )
+        }
         BoomNavScreen(this) {
             PartyScreen(viewModel = viewModel, onBack = onBack)
         }

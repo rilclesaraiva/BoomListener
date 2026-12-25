@@ -4,32 +4,43 @@
 package com.boomlistener.feature.party
 
 import androidx.lifecycle.ViewModel
-import com.boomlistener.data.party.PartyRoom
+import androidx.lifecycle.viewModelScope
+import com.boomlistener.data.party.CatalogEntry
+import com.boomlistener.data.party.NowPlaying
+import com.boomlistener.data.party.PartyEngine
+import com.boomlistener.data.party.QueueItem
 import com.boomlistener.data.party.RoomState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 internal enum class PartyTab { Create, Join }
 
-/** O que a pessoa digitou na tela de entrada. */
+/** O que a pessoa digitou na tela de entrada e na busca da biblioteca da sala. */
 internal data class PartyForm(
     val tab: PartyTab = PartyTab.Create,
     val name: String = "",
     val code: String = "",
+    val search: String = "",
 )
 
 /**
- * Tela da party: guarda só o formulário; a sala em si ([PartyRoom]) vive fora
+ * Tela da party: guarda só o formulário; a sala em si ([PartyEngine]) vive fora
  * da tela e continua quando a pessoa sai dela.
  */
 internal class PartyViewModel(
-    private val room: PartyRoom,
+    private val engine: PartyEngine,
     /** Nome usado quando a pessoa não escreve um (o modelo do aparelho). */
     private val defaultName: String,
+    /** Entrega ao motor as músicas do aparelho antes de criar ou entrar. */
+    private val prepare: suspend () -> Unit = {},
 ) : ViewModel() {
-    val state: StateFlow<RoomState> = room.state
+    val state: StateFlow<RoomState> = engine.state
+    val catalog: StateFlow<List<CatalogEntry>> = engine.catalog
+    val queue: StateFlow<List<QueueItem>> = engine.queue
+    val nowPlaying: StateFlow<NowPlaying?> = engine.nowPlaying
 
     private val _form = MutableStateFlow(PartyForm())
     val form: StateFlow<PartyForm> = _form.asStateFlow()
@@ -40,31 +51,62 @@ internal class PartyViewModel(
 
     fun setCode(code: String) = _form.update { it.copy(code = code.take(MAX_CODE_INPUT)) }
 
+    fun setSearch(text: String) = _form.update { it.copy(search = text) }
+
     /** Nome a mostrar aos outros: o digitado, ou o do aparelho. */
     fun effectiveName(): String = _form.value.name.trim().ifEmpty { defaultName }
 
-    /** Cria a sala; o nome do anfitrião aparece para quem entrar. */
-    fun create() { room.create() }
+    /** Cria a sala; antes, entrega as músicas do aparelho ao motor. */
+    fun create() {
+        viewModelScope.launch {
+            prepare()
+            engine.create()
+        }
+    }
 
-    fun join() = room.join(_form.value.code, effectiveName())
+    fun join() {
+        viewModelScope.launch {
+            prepare()
+            engine.join(_form.value.code, effectiveName())
+        }
+    }
 
     /** Fecha o aviso de erro e volta para a entrada. */
-    fun dismissFailure() { if (state.value is RoomState.Failed) room.leave() }
+    fun dismissFailure() { if (state.value is RoomState.Failed) engine.leave() }
 
-    fun leave() = room.leave()
+    fun leave() = engine.leave()
 
-    fun approve(id: String) = room.approve(id)
+    fun approve(id: String) = engine.approve(id)
 
-    fun deny(id: String) = room.deny(id)
+    fun deny(id: String) = engine.deny(id)
 
-    fun setAutoAccept(on: Boolean) = room.setAutoAccept(on)
+    fun setAutoAccept(on: Boolean) = engine.setAutoAccept(on)
 
-    fun kick(id: String) = room.kick(id)
+    fun kick(id: String) = engine.kick(id)
 
-    fun resetCode() { room.resetCode() }
+    fun resetCode() { engine.resetCode() }
+
+    /** Põe a música na fila da sala. */
+    fun request(entry: CatalogEntry) = engine.request(entry.ownerId, entry.trackKey)
+
+    fun pause() = engine.pause()
+
+    fun resume() = engine.resume()
+
+    fun skip() = engine.skip()
+
+    /** Músicas da sala que combinam com a busca (limitadas, para a lista não pesar). */
+    fun matches(all: List<CatalogEntry>, query: String): List<CatalogEntry> {
+        val q = query.trim().lowercase()
+        val found = if (q.isEmpty()) all else all.filter {
+            it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q)
+        }
+        return found.take(MAX_LISTED)
+    }
 
     private companion object {
         const val MAX_NAME = 24
         const val MAX_CODE_INPUT = 12
+        const val MAX_LISTED = 60
     }
 }
