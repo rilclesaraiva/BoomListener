@@ -48,6 +48,8 @@ internal fun rememberArtwork(viewModel: NowPlayingViewModel, uri: String?, sizeP
     val artwork by produceState<ImageBitmap?>(initialValue = uri?.let { ArtworkMemory.get(cacheKey) }, uri, sizePx, version) {
         val cached = uri?.let { ArtworkMemory.get(cacheKey) }
         value = cached ?: uri?.let { viewModel.artwork(it, sizePx)?.asImageBitmap() }?.also { ArtworkMemory.put(cacheKey, it) }
+        // TEMPORÁRIO (sai antes de qualquer release): por que a capa da música atual some ao apertar Mix na sala.
+        if (cached == null) com.boomlistener.core.common.DiagnosticLog.log("capa", "carregou ${uri?.takeLast(20)} tam=$sizePx versão=$version -> ${if (value == null) "SEM CAPA" else "ok"}")
     }
     return artwork
 }

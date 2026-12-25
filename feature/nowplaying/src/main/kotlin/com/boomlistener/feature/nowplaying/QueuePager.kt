@@ -48,6 +48,7 @@ internal fun QueuePager(
     val current = entries.indexOfFirst { it.index == state.queueIndex }
     // Fila ainda não chegou (ou só uma música): sem carrossel.
     if (current < 0 || entries.size < 2) {
+        remember(entries.size, current) { com.boomlistener.core.common.DiagnosticLog.log("capa", "sem carrossel: fila=${entries.size} atual=$current item=${state.item?.uri?.takeLast(20)}") }
         state.item?.let { page(it) }
         return
     }
@@ -55,6 +56,8 @@ internal fun QueuePager(
     // parado na música atual. Antes, o mesmo carrossel corria da posição velha
     // até a nova, e as capas do caminho passavam piscando na tela.
     val order = remember(entries) { entries.map { it.key } }
+    // TEMPORÁRIO (sai antes de qualquer release): quantas vezes o carrossel é refeito e com que fila.
+    remember(order) { com.boomlistener.core.common.DiagnosticLog.log("capa", "carrossel refeito: fila=${entries.size} atual=$current índice=${state.queueIndex} item=${state.item?.uri?.takeLast(20)}") }
     key(order) {
         val pagerState = rememberPagerState(initialPage = current) { entries.size }
         val latestCurrent by rememberUpdatedState(current)
