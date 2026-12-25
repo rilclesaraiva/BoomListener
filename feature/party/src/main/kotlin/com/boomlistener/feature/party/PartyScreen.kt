@@ -8,6 +8,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -266,6 +271,9 @@ private fun MusicSection(viewModel: PartyViewModel, canControl: Boolean) {
     val queue by viewModel.queue.collectAsStateWithLifecycle()
     val now by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
+    val roster by viewModel.roster.collectAsStateWithLifecycle()
+    val you = stringResource(R.string.feature_party_you)
+    val ownerName: (String) -> String = { id -> if (id == viewModel.selfId) you else roster[id].orEmpty() }
 
     HorizontalDivider()
     Text(stringResource(R.string.feature_party_music_title), style = MaterialTheme.typography.titleSmall)
@@ -274,6 +282,7 @@ private fun MusicSection(viewModel: PartyViewModel, canControl: Boolean) {
         ListItem(
             headlineContent = { Text(current.title) },
             supportingContent = { Text(current.artist) },
+            leadingContent = { OwnerDot(ownerName(current.ownerId).ifEmpty { current.ownerId }, current.ownerId) },
             overlineContent = { Text(stringResource(R.string.feature_party_now_playing)) },
             trailingContent = if (canControl) {
                 {
@@ -318,7 +327,24 @@ private fun MusicSection(viewModel: PartyViewModel, canControl: Boolean) {
         ListItem(
             headlineContent = { Text(entry.title, maxLines = 1) },
             supportingContent = { Text(entry.artist, maxLines = 1) },
+            leadingContent = { OwnerDot(ownerName(entry.ownerId).ifEmpty { entry.ownerId }, entry.ownerId) },
             modifier = Modifier.clickable { viewModel.request(entry) },
         )
+    }
+}
+
+/** Bolinha de quem tem a música: a inicial do nome, numa cor que depende da pessoa. */
+@Composable
+private fun OwnerDot(name: String, id: String) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content) = when ((id.hashCode() and Int.MAX_VALUE) % 3) {
+        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+    }
+    Surface(shape = CircleShape, color = container, contentColor = content, modifier = Modifier.size(32.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
+        }
     }
 }

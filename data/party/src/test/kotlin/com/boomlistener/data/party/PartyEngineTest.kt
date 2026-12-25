@@ -166,6 +166,36 @@ class PartyEngineTest {
     }
 
     @Test
+    fun listaDeNomesChegaAoAnfitriaoEAosConvidados() = runTest {
+        val rig = Rig(this, emptyList())
+        rig.engine.create(name = "Pixel")
+        rig.join("g1", "Ana"); runCurrent()
+        val peer = rig.peers.created.single()
+        assertEquals(mapOf("host" to "Pixel"), rig.engine.roster.value) // ainda não conectou
+        peer.events.onConnected(); runCurrent()
+        assertEquals(mapOf("host" to "Pixel", "g1" to "Ana"), rig.engine.roster.value)
+        val roster = peer.messages().filterIsInstance<PartyMessage.Roster>().last()
+        assertEquals(listOf(RosterEntry("host", "Pixel"), RosterEntry("g1", "Ana")), roster.people)
+        assertEquals("host", rig.engine.selfId)
+        rig.engine.leave()
+        assertTrue(rig.engine.roster.value.isEmpty())
+    }
+
+    @Test
+    fun convidadoRecebeANomesEConheceOProprioId() = runTest {
+        val rig = Rig(this, emptyList())
+        rig.engine.join("K7M-2QX", "Ana"); runCurrent()
+        val guestId = rig.channels.single().sent.first { it.type == "join" }.guest
+        assertEquals(guestId, rig.engine.selfId)
+        rig.channels.single().deliver(SignalMessage("host", "o1", "offer", guestId, "offer-x")); runCurrent()
+        val peer = rig.peers.created.single()
+        peer.events.onConnected()
+        peer.events.onMessage(PartyMessage.Roster(listOf(RosterEntry("host", "Pixel"), RosterEntry(guestId, "Ana"))).toJson().toByteArray())
+        assertEquals(mapOf("host" to "Pixel", guestId to "Ana"), rig.engine.roster.value)
+        rig.engine.leave()
+    }
+
+    @Test
     fun sairSoltaOAudioELimpaTudo() = runTest {
         val rig = Rig(this, listOf(entry("a")))
         rig.engine.create()

@@ -68,6 +68,7 @@ class PartyHostController(
     private val present = mutableSetOf(selfId)
     private val catalogs = mutableMapOf<String, CatalogStore>()
     private val queue = mutableListOf<QueueItem>()
+    private var roster: List<RosterEntry> = emptyList()
 
     /** Onde o anfitrião está na faixa agora (o ritmo do envio acompanha isto). */
     fun positionMs(): Long = synchronized(lock) { expectedPositionMs(anchorPos, anchorAt, now(), playing) }
@@ -171,6 +172,15 @@ class PartyHostController(
 
     // ---- gente ----
 
+    /** Quem está na sala (nome de cada um); avisa todos e quem entrar depois. */
+    fun setRoster(people: List<RosterEntry>) {
+        synchronized(lock) {
+            if (people == roster) return
+            roster = people
+            transport.broadcast(PartyMessage.Roster(people).toJson().toByteArray())
+        }
+    }
+
     /** Avisa quem está na sala do código novo (depois de [HostSession.rekey]). */
     fun announceCode(code: String) {
         transport.broadcast(PartyMessage.RoomCode(code).toJson().toByteArray())
@@ -181,6 +191,7 @@ class PartyHostController(
             present += guest
             publishCatalog()
             publishQueue()
+            if (roster.isNotEmpty()) transport.sendTo(guest, PartyMessage.Roster(roster).toJson().toByteArray())
             if (trackKey == null) return
             // um convidado novo precisa do fluxo desde a posição de agora; os outros refazem a pré-carga
             val pos = expectedPositionMs(anchorPos, anchorAt, now(), playing)
@@ -278,6 +289,7 @@ class PartyGuestController(
     private val onQueue: (List<QueueItem>) -> Unit = {},
     private val onRoomCode: (String) -> Unit = {},
     private val onNowPlaying: (NowPlaying?) -> Unit = {},
+    private val onRoster: (List<RosterEntry>) -> Unit = {},
 ) {
     private val lock = Any()
     private val clock = ClockSync()
@@ -322,6 +334,7 @@ class PartyGuestController(
             }
             is PartyMessage.Queue -> onQueue(m.items)
             is PartyMessage.RoomCode -> onRoomCode(m.code)
+            is PartyMessage.Roster -> onRoster(m.people)
             is PartyMessage.Source -> synchronized(lock) {
                 sourceHandle?.close()
                 sourceHandle = launcher?.launch(m.trackKey, m.startMs, m.stream)

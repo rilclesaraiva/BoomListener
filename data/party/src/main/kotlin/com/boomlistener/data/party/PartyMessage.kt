@@ -19,6 +19,9 @@ data class CatalogEntry(
 
 data class QueueItem(val ownerId: String, val trackKey: String)
 
+/** Uma pessoa na sala, como o anfitrião a conhece ([id] é o mesmo que aparece como dono das músicas). */
+data class RosterEntry(val id: String, val name: String)
+
 /** O que os celulares trocam pelo canal da sala. */
 sealed interface PartyMessage {
     data class Hello(val id: String, val name: String) : PartyMessage
@@ -43,6 +46,9 @@ sealed interface PartyMessage {
     /** O anfitrião redefiniu o código da sala: quem já está dentro fica sabendo o novo (para convidar outros ou voltar depois de cair). */
     data class RoomCode(val code: String) : PartyMessage
 
+    /** Quem está na sala (o anfitrião manda a cada mudança), para mostrar o nome do dono de cada música. */
+    data class Roster(val people: List<RosterEntry>) : PartyMessage
+
     /** A fila da sala, na ordem. */
     data class Queue(val items: List<QueueItem>) : PartyMessage
 }
@@ -58,6 +64,10 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
     PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
     is PartyMessage.RoomCode -> JSONObject().put("t", "code").put("c", code)
+    is PartyMessage.Roster -> JSONObject().put("t", "roster").put(
+        "p",
+        JSONArray().apply { people.forEach { put(JSONObject().put("i", it.id).put("n", it.name)) } },
+    )
     is PartyMessage.Queue -> JSONObject().put("t", "queue").put(
         "q",
         JSONArray().apply { items.forEach { put(JSONObject().put("o", it.ownerId).put("k", it.trackKey)) } },
@@ -89,6 +99,9 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
         "srcstop" -> PartyMessage.SourceStop
         "code" -> PartyMessage.RoomCode(o.getString("c"))
+        "roster" -> PartyMessage.Roster(
+            o.getJSONArray("p").let { arr -> (0 until arr.length()).map { RosterEntry(arr.getJSONObject(it).getString("i"), arr.getJSONObject(it).getString("n")) } },
+        )
         "queue" -> PartyMessage.Queue(
             o.getJSONArray("q").let { arr -> (0 until arr.length()).map { QueueItem(arr.getJSONObject(it).getString("o"), arr.getJSONObject(it).getString("k")) } },
         )

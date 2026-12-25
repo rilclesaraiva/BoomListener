@@ -192,6 +192,12 @@
     <string name="feature_settings_library_manage_media">Delete without the system prompt</string>
     <string name="feature_settings_library_manage_media_on">On: deleting songs no longer shows the Android confirmation</string>
     <string name="feature_settings_library_manage_media_off">Off: Android asks every time. Tap to allow “Media management apps”</string>
+    <string name="feature_settings_party_section">Listen together</string>
+    <string name="feature_settings_party_hint">Rooms where phones connect directly and listen together. These choices apply when you create a room.</string>
+    <string name="feature_settings_party_name">Your name</string>
+    <string name="feature_settings_party_name_hint">Shown to the others in the room. Empty uses your phone model.</string>
+    <string name="feature_settings_party_auto_accept">Accept entries automatically</string>
+    <string name="feature_settings_party_auto_accept_summary">Anyone with the room code joins. Turn off to approve each person.</string>
     <string name="feature_settings_lb_section">ListenBrainz</string>
     <string name="feature_settings_lb_hint">Optional. Sends each song you listen to for 30 seconds or more (artist, title, album and time) to your ListenBrainz account, a free and open service. Off until you paste your token.</string>
     <string name="feature_settings_lb_token">User token</string>

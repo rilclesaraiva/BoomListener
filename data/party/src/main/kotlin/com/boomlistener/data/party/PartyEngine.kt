@@ -67,6 +67,14 @@ class PartyEngine(
     private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
     val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
 
+    private val _roster = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Nome de cada pessoa da sala, pelo mesmo id que aparece como dono das músicas. */
+    val roster: StateFlow<Map<String, String>> = _roster.asStateFlow()
+
+    @Volatile private var myId: String = HOST_ID
+    /** O id desta pessoa na sala ("host" para o anfitrião). */
+    val selfId: String get() = myId
+
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
 
@@ -75,12 +83,14 @@ class PartyEngine(
     @Volatile private var guest: PartyGuestController? = null
     @Volatile private var audio: PartyAudioOut? = null
     private var loops: Job? = null
+    private var rosterJob: Job? = null
 
     // ---- sala ----
 
     /** Cria a sala e devolve o código na forma de tela. */
-    fun create(autoAccept: Boolean = true): String {
+    fun create(autoAccept: Boolean = true, name: String = ""): String {
         reset()
+        myId = HOST_ID
         val player = audioFactory(::onHostAudioState)
         audio = player
         val transport = object : HostTransport {
@@ -117,6 +127,14 @@ class PartyEngine(
         loops = scope.launch {
             while (isActive) { loopback.tick(); delay(TICK_MS) }
         }
+        rosterJob = scope.launch {
+            room.state.collect { st ->
+                if (st !is RoomState.Hosting) return@collect
+                val people = listOf(RosterEntry(HOST_ID, name)) + st.people.filter { it.connected }.map { RosterEntry(it.id, it.name) }
+                _roster.value = people.associate { it.id to it.name }
+                controller.setRoster(people)
+            }
+        }
         return code
     }
 
@@ -127,6 +145,7 @@ class PartyEngine(
         audio = player
         lateinit var controller: PartyGuestController
         val guestId = randomGuestId(java.security.SecureRandom())
+        myId = guestId
         val sink = object : AudioSink {
             override fun queuedBytes(): Long = room.guestSession?.bufferedBytes ?: 0L
             override fun send(packet: ByteArray) { room.guestSession?.send(packet) }
@@ -142,6 +161,7 @@ class PartyEngine(
             onQueue = { _queue.value = it },
             onRoomCode = room::updateCode,
             onNowPlaying = { _nowPlaying.value = it },
+            onRoster = { people -> _roster.value = people.associate { it.id to it.name } },
         )
         guest = controller
         room.join(input, name, guestId)
@@ -180,11 +200,12 @@ class PartyEngine(
 
     private fun reset() {
         loops?.cancel(); loops = null
+        rosterJob?.cancel(); rosterJob = null
         host?.stop(); host = null
         local = null
         guest?.close(); guest = null
         audio?.release(); audio = null
-        _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null
+        _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
     }
 
     private fun onHostAudioState(state: AudioState) {

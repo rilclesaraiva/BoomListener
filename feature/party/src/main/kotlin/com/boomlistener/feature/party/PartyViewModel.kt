@@ -36,13 +36,21 @@ internal class PartyViewModel(
     private val defaultName: String,
     /** Entrega ao motor as músicas do aparelho antes de criar ou entrar. */
     private val prepare: suspend () -> Unit = {},
+    /** O nome guardado em Ajustes (vazio = usar [defaultName]). */
+    savedName: String = "",
+    /** Aceitar entradas sozinho, como está em Ajustes. */
+    private val autoAccept: () -> Boolean = { true },
 ) : ViewModel() {
     val state: StateFlow<RoomState> = engine.state
     val catalog: StateFlow<List<CatalogEntry>> = engine.catalog
     val queue: StateFlow<List<QueueItem>> = engine.queue
     val nowPlaying: StateFlow<NowPlaying?> = engine.nowPlaying
+    val roster: StateFlow<Map<String, String>> = engine.roster
 
-    private val _form = MutableStateFlow(PartyForm())
+    /** O id desta pessoa na sala, para a lista dizer "você" nas músicas dela. */
+    val selfId: String get() = engine.selfId
+
+    private val _form = MutableStateFlow(PartyForm(name = savedName))
     val form: StateFlow<PartyForm> = _form.asStateFlow()
 
     fun selectTab(tab: PartyTab) = _form.update { it.copy(tab = tab) }
@@ -60,7 +68,7 @@ internal class PartyViewModel(
     fun create() {
         viewModelScope.launch {
             prepare()
-            engine.create()
+            engine.create(autoAccept = autoAccept(), name = effectiveName())
         }
     }
 

@@ -44,4 +44,5 @@
     <string name="feature_party_queue_count">%1$d en la cola</string>
     <string name="feature_party_search_hint">Buscar en las canciones de la sala</string>
     <string name="feature_party_catalog_empty">Aún no hay canciones. Toca una canción para añadirla a la cola.</string>
+    <string name="feature_party_you">Tú</string>
 </resources>

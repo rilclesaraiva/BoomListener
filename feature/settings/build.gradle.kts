@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":data:library"))
     implementation(project(":data:wellbeing"))
     implementation(project(":data:listenbrainz"))
+    implementation(project(":data:party"))
     implementation(project(":core:player"))
     // Escolher onde salvar / qual backup abrir (seletor de arquivos do sistema).
     implementation(libs.androidx.activity.compose)

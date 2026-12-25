@@ -40,6 +40,8 @@ import com.boomlistener.core.designsystem.component.BoomSettingsPanel
 import com.boomlistener.core.designsystem.component.BoomSettingsSection
 import com.boomlistener.data.listenbrainz.ConnectResult
 import com.boomlistener.data.listenbrainz.ListenBrainzData
+import com.boomlistener.data.party.PartyPrefs
+import androidx.compose.material3.Switch
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
@@ -83,6 +85,7 @@ internal fun ShareSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifi
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
+            item(key = "party") { PartySection() }
             item(key = "listenbrainz") { ListenBrainzSection() }
             item(key = "package") {
                 BoomSettingsSection(title = stringResource(R.string.feature_settings_share_by_package)) {
@@ -155,6 +158,46 @@ internal fun ShareSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifi
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+}
+
+/** Ouvir junto: o nome que os outros veem na sala e se quem tem o código entra sozinho. */
+@Composable
+private fun PartySection() {
+    val context = LocalContext.current.applicationContext
+    val savedName by PartyPrefs.name(context).collectAsStateWithLifecycle()
+    val autoAccept by PartyPrefs.autoAccept(context).collectAsStateWithLifecycle()
+    var name by remember(savedName) { mutableStateOf(savedName) }
+
+    BoomSettingsSection(title = stringResource(R.string.feature_settings_party_section)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(R.string.feature_settings_party_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it.take(PartyPrefs.MAX_NAME)
+                        PartyPrefs.setName(context, name.trim())
+                    },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.feature_settings_party_name)) },
+                    supportingText = { Text(stringResource(R.string.feature_settings_party_name_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        BoomSettingsItem(
+            icon = null,
+            title = stringResource(R.string.feature_settings_party_auto_accept),
+            subtitle = stringResource(R.string.feature_settings_party_auto_accept_summary),
+            onClick = { PartyPrefs.setAutoAccept(context, !autoAccept) },
+            trailing = { Switch(checked = autoAccept, onCheckedChange = { PartyPrefs.setAutoAccept(context, it) }) },
+        )
     }
 }
 

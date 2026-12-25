@@ -33,6 +33,9 @@ class PartyMessageTest {
     }
 
     @Test
+    fun listaDeNomes() = roundTrip(PartyMessage.Roster(listOf(RosterEntry("host", "Pixel 9"), RosterEntry("g1", "Ana"))))
+
+    @Test
     fun codigoDaSala() = roundTrip(PartyMessage.RoomCode("K7M-2QX"))
 
     @Test

@@ -44,4 +44,5 @@
     <string name="feature_party_queue_count">%1$d na fila</string>
     <string name="feature_party_search_hint">Buscar nas músicas da sala</string>
     <string name="feature_party_catalog_empty">Nenhuma música ainda. Toque numa música para pôr na fila.</string>
+    <string name="feature_party_you">Você</string>
 </resources>

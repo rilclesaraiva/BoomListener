@@ -13,6 +13,7 @@ import com.boomlistener.core.common.navigateOnce
 import com.boomlistener.core.designsystem.component.BoomNavScreen
 import com.boomlistener.data.library.LibraryData
 import com.boomlistener.data.party.PartyData
+import com.boomlistener.data.party.PartyPrefs
 import com.boomlistener.data.party.PartyTrack
 
 const val PARTY_ROUTE = "party"
@@ -27,6 +28,8 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit) {
             PartyViewModel(
                 engine = PartyData.engine(context),
                 defaultName = Build.MODEL.orEmpty(),
+                savedName = PartyPrefs.name(context).value,
+                autoAccept = { PartyPrefs.autoAccept(context).value },
                 prepare = {
                     PartyData.setTracks(
                         library.getTracks().map { PartyTrack(it.uri, it.title, it.artist.orEmpty(), it.album.orEmpty(), it.durationMs) },

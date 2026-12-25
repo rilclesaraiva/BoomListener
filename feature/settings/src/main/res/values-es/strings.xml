@@ -191,6 +191,12 @@
     <string name="feature_settings_library_manage_media">Borrar sin el aviso del sistema</string>
     <string name="feature_settings_library_manage_media_on">Activado: borrar canciones ya no muestra la confirmación de Android</string>
     <string name="feature_settings_library_manage_media_off">Desactivado: Android pregunta cada vez. Toca para permitir «Apps de administración de medios»</string>
+    <string name="feature_settings_party_section">Escuchar juntos</string>
+    <string name="feature_settings_party_hint">Salas donde los teléfonos se conectan directamente y escuchan juntos. Estas opciones valen cuando creas una sala.</string>
+    <string name="feature_settings_party_name">Tu nombre</string>
+    <string name="feature_settings_party_name_hint">Lo ven los demás en la sala. Vacío usa el modelo de tu teléfono.</string>
+    <string name="feature_settings_party_auto_accept">Aceptar entradas automáticamente</string>
+    <string name="feature_settings_party_auto_accept_summary">Quien tiene el código de la sala entra. Desactívalo para aprobar a cada persona.</string>
     <string name="feature_settings_lb_section">ListenBrainz</string>
     <string name="feature_settings_lb_hint">Opcional. Envía cada canción que escuchas durante 30 segundos o más (artista, título, álbum y hora) a tu cuenta de ListenBrainz, un servicio gratuito y abierto. Queda apagado hasta que pegues tu token.</string>
     <string name="feature_settings_lb_token">Token de usuario</string>
