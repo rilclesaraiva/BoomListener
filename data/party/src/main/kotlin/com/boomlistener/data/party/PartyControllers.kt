@@ -390,6 +390,7 @@ class PartyGuestController(
                 DriftAction.Keep -> audio.setSpeed(1f)
                 is DriftAction.Rate -> audio.setSpeed(action.speed)
                 is DriftAction.Seek -> {
+                    com.boomlistener.core.common.DiagnosticLog.log("party", "controle: deriva grande, áudio=${audio.positionMs()} ms, esperado=$expected ms")
                     if (action.positionMs > audio.positionMs()) { audio.skipBefore(action.positionMs); audio.setSpeed(1f) }
                     else audio.setSpeed(1f - DRIFT_MAX_RATE) // adiantado demais: não dá para voltar, só esperar
                 }
@@ -400,7 +401,11 @@ class PartyGuestController(
     /** O motor de áudio começou a tocar (fim da pré-carga ou da recarga): pula o que o anfitrião já passou. */
     fun onAudioState(state: AudioState) {
         synchronized(lock) {
-            if (state == AudioState.Playing && playing) expected()?.let { audio.skipBefore(it) }
+            if (state == AudioState.Playing && playing) {
+                val expected = expected()
+                com.boomlistener.core.common.DiagnosticLog.log("party", "controle: o áudio começou; esperado=$expected ms, áudio na posição ${audio.positionMs()} ms")
+                expected?.let { audio.skipBefore(it) }
+            }
         }
     }
 }

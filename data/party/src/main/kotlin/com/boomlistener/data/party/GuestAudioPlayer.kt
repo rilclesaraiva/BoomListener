@@ -39,6 +39,7 @@ class GuestAudioPlayer(
     @Volatile private var paused = false
     private var pausedApplied = false
     private var pendingSpeed = 1f
+    private var streamStartedAtNs = 0L // só para o registro temporário
 
     // só a thread do player mexe nestes
     private var track: AudioTrack? = null
@@ -70,7 +71,9 @@ class GuestAudioPlayer(
             baseMs = positionMs
             rebase = true
             needFlush = true
+            streamStartedAtNs = System.nanoTime()
         }
+        com.boomlistener.core.common.DiagnosticLog.log("party", "áudio: fluxo $id começa em $positionMs ms")
         setState(AudioState.Buffering)
     }
 
@@ -99,7 +102,9 @@ class GuestAudioPlayer(
     /** Descarta o que já ficou para trás de [positionMs] (alcançar o anfitrião depois de uma pausa). */
     override fun skipBefore(positionMs: Long) {
         synchronized(lock) {
-            if (buffer.dropBefore(positionMs) > 0) {
+            val dropped = buffer.dropBefore(positionMs)
+            com.boomlistener.core.common.DiagnosticLog.log("party", "áudio: pulo até $positionMs ms descartou $dropped quadros")
+            if (dropped > 0) {
                 baseMs = buffer.nextPositionMs ?: positionMs
                 rebase = true
                 needFlush = true
@@ -144,7 +149,13 @@ class GuestAudioPlayer(
                     track?.apply { pause(); flush() }
                 }
                 when (decision) {
-                    GateDecision.Start -> { track?.play(); setState(AudioState.Playing) }
+                    GateDecision.Start -> {
+                        com.boomlistener.core.common.DiagnosticLog.log(
+                            "party",
+                            "áudio: pré-carga completa ${(System.nanoTime() - streamStartedAtNs) / 1_000_000} ms depois do começo do fluxo, guardado=${bufferedMs()} ms",
+                        )
+                        track?.play(); setState(AudioState.Playing)
+                    }
                     GateDecision.Stall -> { track?.pause(); setState(AudioState.Buffering) }
                     GateDecision.Nothing -> Unit
                 }
