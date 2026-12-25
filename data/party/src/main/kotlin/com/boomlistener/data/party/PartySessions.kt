@@ -65,8 +65,33 @@ class HostSession(
     }
 
     fun stop() {
+        channel?.close()
         val all = synchronized(lock) { stopped = true; guests.values.toList().also { guests.clear() } }
         for (g in all) { g.job?.cancel(); g.peer.close() }
+    }
+
+    /**
+     * Tira um convidado da sala: fecha a conexão dele. Quem já estava na sala
+     * continua. Sozinho isso não impede a volta (com o mesmo código ele entra de
+     * novo): para isso, [rekey].
+     */
+    fun kick(guest: String) {
+        val g = synchronized(lock) { guests.remove(guest) } ?: return
+        g.job?.cancel()
+        g.peer.close()
+        if (g.connected) listener.onGuestLeft(guest) else listener.onGuestFailed(guest)
+    }
+
+    /**
+     * Troca o ponto de encontro (código novo): o antigo é fechado e só quem
+     * conhece o código novo consegue entrar. **Quem já está conectado fica**:
+     * a conexão direta já existe e não depende mais do código. Quem estava no
+     * meio da entrada com o código antigo falha por tempo.
+     */
+    fun rekey(newOpen: (onSignal: (SignalMessage) -> Unit) -> SignalChannel) {
+        val old = channel
+        channel = newOpen(::onSignal)
+        old?.close()
     }
 
     /** Manda a todos os convidados conectados; devolve para quantos foi. */

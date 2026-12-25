@@ -40,4 +40,7 @@ fun interface PartyPeerFactory {
 /** Para o que as sessões precisam de um ponto de encontro. */
 interface SignalChannel {
     fun send(type: String, guest: String, sdp: String? = null)
+
+    /** Para de ouvir e de falar neste ponto de encontro (trocar de código ou fechar a sala). */
+    fun close() {}
 }

@@ -36,6 +36,8 @@ private class FakePeers : PartyPeerFactory {
 }
 
 private class FakeChannel : SignalChannel {
+    var closed = false
+    override fun close() { closed = true }
     val sent = mutableListOf<SignalMessage>()
     override fun send(type: String, guest: String, sdp: String?) { sent += SignalMessage("x", "id${sent.size}", type, guest, sdp) }
     fun count(type: String, guest: String? = null) = sent.count { it.type == type && (guest == null || it.guest == guest) }
@@ -207,6 +209,55 @@ class PartySessionsTest {
         assertEquals(listOf("connected:a"), rig.events.log) // sem "left" por causa do stop
         rig.deliver(fromGuest("join", "z")); runCurrent()
         assertEquals(1, rig.peers.created.size)
+    }
+
+    @Test
+    fun removerFechaAConexaoEAvisaEQuemFicaContinua() = runTest {
+        val rig = HostRig(this)
+        rig.deliver(fromGuest("join", "a")); rig.deliver(fromGuest("join", "b")); runCurrent()
+        rig.peers.created[0].events.onConnected(); rig.peers.created[1].events.onConnected()
+        rig.session.kick("a")
+        assertTrue(rig.peers.created[0].closed); assertFalse(rig.peers.created[1].closed)
+        assertEquals(listOf("connected:a", "connected:b", "left:a"), rig.events.log)
+        assertEquals(listOf("b"), rig.session.connectedGuests)
+        rig.session.kick("a") // de novo: nada
+        assertEquals(3, rig.events.log.size)
+        // com o mesmo código ele consegue pedir de novo (por isso existe o rekey)
+        rig.deliver(fromGuest("join", "a")); runCurrent()
+        assertEquals(3, rig.peers.created.size)
+        rig.session.stop()
+    }
+
+    @Test
+    fun removerQuemAindaNaoConectouVira_failed() = runTest {
+        val rig = HostRig(this)
+        rig.deliver(fromGuest("join", "a")); runCurrent()
+        rig.session.kick("a")
+        assertEquals(listOf("failed:a"), rig.events.log)
+        rig.session.stop()
+    }
+
+    @Test
+    fun redefinirCodigoFechaOPontoAntigoEMantemOsConectados() = runTest {
+        val old = FakeChannel(); val novo = FakeChannel()
+        val peers = FakePeers(); val events = HostEvents()
+        lateinit var deliverOld: (SignalMessage) -> Unit
+        lateinit var deliverNew: (SignalMessage) -> Unit
+        val s = HostSession(this, peers, { cb -> deliverOld = cb; old }, events)
+        s.start()
+        deliverOld(fromGuest("join", "a")); runCurrent()
+        peers.created[0].events.onConnected()
+
+        s.rekey { cb -> deliverNew = cb; novo }
+        assertTrue(old.closed); assertFalse(novo.closed)
+        assertFalse(peers.created[0].closed) // quem já estava dentro fica
+        assertEquals(listOf("a"), s.connectedGuests)
+
+        deliverNew(fromGuest("join", "c")); runCurrent() // o código novo funciona
+        assertEquals(2, peers.created.size)
+        assertEquals(1, novo.count("offer", "c"))
+        s.stop()
+        assertTrue(novo.closed)
     }
 
     // ---- convidado ----

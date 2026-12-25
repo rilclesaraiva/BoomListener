@@ -103,6 +103,8 @@ class RoomSignaling(
     }
 
     /** Publica uma mensagem em todos os brokers prontos. */
+    override fun close() = stop()
+
     override fun send(type: String, guest: String, sdp: String?) {
         val message = SignalMessage(role, randomId(), type, guest, sdp)
         val payload = sealMessage(key, message.toJson(), random).toByteArray(Charsets.UTF_8)

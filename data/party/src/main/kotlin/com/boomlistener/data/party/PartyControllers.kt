@@ -162,6 +162,11 @@ class PartyHostController(
 
     // ---- gente ----
 
+    /** Avisa quem está na sala do código novo (depois de [HostSession.rekey]). */
+    fun announceCode(code: String) {
+        transport.broadcast(PartyMessage.RoomCode(code).toJson().toByteArray())
+    }
+
     fun onGuestConnected(guest: String) {
         synchronized(lock) {
             present += guest
@@ -261,6 +266,7 @@ class PartyGuestController(
     private val launcher: AudioStreamLauncher? = null,
     private val onCatalog: (List<CatalogEntry>) -> Unit = {},
     private val onQueue: (List<QueueItem>) -> Unit = {},
+    private val onRoomCode: (String) -> Unit = {},
 ) {
     private val lock = Any()
     private val clock = ClockSync()
@@ -302,6 +308,7 @@ class PartyGuestController(
                 onCatalog(roomCatalog.entries)
             }
             is PartyMessage.Queue -> onQueue(m.items)
+            is PartyMessage.RoomCode -> onRoomCode(m.code)
             is PartyMessage.Source -> synchronized(lock) {
                 sourceHandle?.close()
                 sourceHandle = launcher?.launch(m.trackKey, m.startMs, m.stream)

@@ -40,6 +40,9 @@ sealed interface PartyMessage {
     data class Source(val trackKey: String, val startMs: Long, val stream: Int) : PartyMessage
     data object SourceStop : PartyMessage
 
+    /** O anfitrião redefiniu o código da sala: quem já está dentro fica sabendo o novo (para convidar outros ou voltar depois de cair). */
+    data class RoomCode(val code: String) : PartyMessage
+
     /** A fila da sala, na ordem. */
     data class Queue(val items: List<QueueItem>) : PartyMessage
 }
@@ -54,6 +57,7 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey)
     is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
     PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
+    is PartyMessage.RoomCode -> JSONObject().put("t", "code").put("c", code)
     is PartyMessage.Queue -> JSONObject().put("t", "queue").put(
         "q",
         JSONArray().apply { items.forEach { put(JSONObject().put("o", it.ownerId).put("k", it.trackKey)) } },
@@ -84,6 +88,7 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"))
         "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
         "srcstop" -> PartyMessage.SourceStop
+        "code" -> PartyMessage.RoomCode(o.getString("c"))
         "queue" -> PartyMessage.Queue(
             o.getJSONArray("q").let { arr -> (0 until arr.length()).map { QueueItem(arr.getJSONObject(it).getString("o"), arr.getJSONObject(it).getString("k")) } },
         )

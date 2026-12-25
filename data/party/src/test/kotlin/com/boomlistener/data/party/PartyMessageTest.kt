@@ -33,6 +33,9 @@ class PartyMessageTest {
     }
 
     @Test
+    fun codigoDaSala() = roundTrip(PartyMessage.RoomCode("K7M-2QX"))
+
+    @Test
     fun catalogoVazio() = roundTrip(PartyMessage.Catalog(emptyList()))
 
     @Test
