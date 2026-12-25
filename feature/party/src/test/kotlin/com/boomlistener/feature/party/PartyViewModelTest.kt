@@ -92,37 +92,6 @@ class PartyViewModelTest {
         assertEquals(12, vm.form.value.code.length)
     }
 
-    private class SawIdle : Exception()
-    private class SawJoining : Exception()
-    private class SawFailed : Exception()
-    private class SawInRoom : Exception()
-    private class SawHostingOther : Exception()
-    private class PreparedWrong : Exception()
-
-    @Test
-    fun diagnosticoDireto() = runTest {
-        val rig = Rig(this)
-        rig.engine.create()
-        runCurrent()
-        rig.engine.leave()
-    }
-
-    @Test
-    fun diagnostico() = runTest {
-        val rig = Rig(this)
-        rig.vm.create()
-        runCurrent()
-        if (rig.prepared != 1) throw PreparedWrong()
-        when (val st = rig.vm.state.value) {
-            RoomState.Idle -> throw SawIdle()
-            is RoomState.Joining -> throw SawJoining()
-            is RoomState.Failed -> throw SawFailed()
-            is RoomState.InRoom -> throw SawInRoom()
-            is RoomState.Hosting -> if (st != RoomState.Hosting("K7M-2QX")) throw SawHostingOther()
-        }
-        rig.vm.leave()
-    }
-
     @Test
     fun criarEntregaAsMusicasAoMotorEAbreASala() = runTest {
         val rig = Rig(this)

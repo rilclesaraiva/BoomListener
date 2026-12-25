@@ -14,4 +14,6 @@ dependencies {
     implementation(project(":data:library"))
 
     testImplementation(libs.kotlinx.coroutines.test)
+    // As mensagens da sala usam org.json: nos testes de JVM o do Android é só um esqueleto.
+    testImplementation(libs.org.json)
 }
