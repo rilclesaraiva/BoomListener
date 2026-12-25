@@ -96,6 +96,7 @@ class PartyViewModelTest {
     fun criarEntregaAsMusicasAoMotorEAbreASala() = runTest {
         val rig = Rig(this)
         rig.vm.create()
+        runCurrent()
         assertEquals(1, rig.prepared)
         assertEquals("K7M-2QX", (rig.vm.state.value as RoomState.Hosting).code)
         assertEquals("host", rig.channels.single().role)
@@ -121,6 +122,7 @@ class PartyViewModelTest {
         val rig = Rig(this)
         rig.vm.setCode("abc")
         rig.vm.join()
+        runCurrent()
         assertEquals(RoomState.Failed(RoomFailure.BadCode), rig.vm.state.value)
         rig.vm.dismissFailure()
         assertEquals(RoomState.Idle, rig.vm.state.value)
@@ -130,6 +132,7 @@ class PartyViewModelTest {
     fun fecharAvisoForaDeFalhaNaoMexeNaSala() = runTest {
         val rig = Rig(this)
         rig.vm.create()
+        runCurrent()
         rig.vm.dismissFailure()
         assertTrue(rig.vm.state.value is RoomState.Hosting)
         rig.vm.leave()
