@@ -91,6 +91,7 @@ class RoomSignaling(
     }
 
     fun start() {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "signaling: start $role")
         val created = synchronized(lock) {
             if (stopped || links.isNotEmpty()) return
             brokers.map { BrokerLink(it) }.also { links += it }

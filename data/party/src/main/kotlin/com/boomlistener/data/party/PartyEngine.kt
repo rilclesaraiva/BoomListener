@@ -89,9 +89,11 @@ class PartyEngine(
 
     /** Cria a sala e devolve o código na forma de tela. */
     fun create(autoAccept: Boolean = true, name: String = ""): String {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: começo")
         reset()
         myId = HOST_ID
         val player = audioFactory(::onHostAudioState)
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: áudio criado")
         audio = player
         val transport = object : HostTransport {
             override fun broadcast(data: ByteArray): Int {
@@ -122,7 +124,9 @@ class PartyEngine(
         loopback.onMessage(PartyMessage.Pong(HOST_ID, t, t).toJson().toByteArray())
         host = controller
         local = loopback
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: antes de room.create")
         val code = room.create(autoAccept)
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: sala criada")
         controller.setOwnCatalog(ownCatalog())
         loops = scope.launch {
             while (isActive) { loopback.tick(); delay(TICK_MS) }
@@ -140,8 +144,10 @@ class PartyEngine(
 
     /** Entra numa sala pelo código digitado. */
     fun join(input: String, name: String) {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: começo")
         reset()
         val player = audioFactory(::onGuestAudioState)
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: áudio criado")
         audio = player
         lateinit var controller: PartyGuestController
         val guestId = randomGuestId(java.security.SecureRandom())
@@ -164,7 +170,9 @@ class PartyEngine(
             onRoster = { people -> _roster.value = people.associate { it.id to it.name } },
         )
         guest = controller
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: antes de room.join")
         room.join(input, name, guestId)
+        com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: depois de room.join, estado=${room.state.value::class.simpleName}")
         if (room.state.value is RoomState.Failed) reset() // código inválido: nada a manter
     }
 

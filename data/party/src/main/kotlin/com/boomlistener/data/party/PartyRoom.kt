@@ -110,9 +110,12 @@ class PartyRoom(
         val raw = normalizeRoomCode(input)
         if (raw == null) { _state.value = RoomState.Failed(RoomFailure.BadCode); return }
         _state.value = RoomState.Joining(formatRoomCode(raw))
+        com.boomlistener.core.common.DiagnosticLog.log("party", "room.join: código ok, criando sessão")
         val session = GuestSession(scope, peers, { cb -> signaling(raw, "guest", cb) }, GuestEvents(raw), id = id, name = name)
         synchronized(lock) { guest = session }
+        com.boomlistener.core.common.DiagnosticLog.log("party", "room.join: antes de session.start")
         session.start()
+        com.boomlistener.core.common.DiagnosticLog.log("party", "room.join: depois de session.start")
     }
 
     fun approve(id: String) { host?.approve(id) }

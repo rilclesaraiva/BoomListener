@@ -272,6 +272,7 @@ class GuestSession(
     private var job: Job? = null
 
     fun start() {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "guest.start: criando conexão")
         val created = try { peers.create(object : PartyPeerEvents {
             override fun onConnected() {
                 val first = synchronized(lock) { if (connected || finished) false else { connected = true; true } }
@@ -293,7 +294,9 @@ class GuestSession(
             return
         }
         synchronized(lock) { peer = created }
+        com.boomlistener.core.common.DiagnosticLog.log("party", "guest.start: conexão criada, abrindo ponto de encontro")
         channel = open(::onSignal)
+        com.boomlistener.core.common.DiagnosticLog.log("party", "guest.start: ponto de encontro aberto")
         job = scope.launch {
             var waited = 0L
             while (isActive && offerSdp == null && waited < GUEST_FIND_ROOM_MS) {

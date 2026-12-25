@@ -36,12 +36,15 @@ private val STUN_SERVERS = listOf(
 fun webRtcPartyPeerFactory(context: Context): PartyPeerFactory {
     val appContext = context.applicationContext
     val factory by lazy {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: initialize")
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions())
-        PeerConnectionFactory.builder().createPeerConnectionFactory()
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: initialize ok, criando fábrica")
+        PeerConnectionFactory.builder().createPeerConnectionFactory().also { com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: fábrica criada") }
     }
     return PartyPeerFactory { events ->
         OfflineMode.requireOnline()
-        WebRtcPartyPeer(factory, events)
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: pedindo conexão")
+        WebRtcPartyPeer(factory, events).also { com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: conexão criada") }
     }
 }
 
@@ -106,6 +109,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
     }
 
     override suspend fun createOffer(): String {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: createOffer")
         attach(connection.createDataChannel(CHANNEL_LABEL, DataChannel.Init().apply { ordered = true })!!)
         val offer = create { connection.createOffer(it, MediaConstraints()) }
         set { connection.setLocalDescription(it, offer) }
@@ -113,6 +117,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
     }
 
     override suspend fun acceptOffer(offerSdp: String): String {
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: acceptOffer")
         set { connection.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offerSdp)) }
         val answer = create { connection.createAnswer(it, MediaConstraints()) }
         set { connection.setLocalDescription(it, answer) }
@@ -133,6 +138,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
 
     override fun close() {
         synchronized(this) { if (closed) return; closed = true }
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: close")
         channel?.close()
         connection.close()
         markDisconnected()
