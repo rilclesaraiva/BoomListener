@@ -29,7 +29,7 @@ private const val FAST_PINGS = 5
  * próprio motor de áudio, então todos, inclusive ele, ouvem o mesmo fluxo e
  * no mesmo compasso. O player normal do app não toca enquanto a sala toca.
  *
- * Só o anfitrião controla (tocar, pausar, pular); qualquer um pede músicas
+ * Quem controla segue [controlDecision] (2 pessoas: qualquer uma; 3+: pular por maioria, o resto só o anfitrião); qualquer um pede músicas
  * para a fila. O catálogo que cada pessoa oferece é o que [ownCatalog] devolve.
  */
 class PartyEngine(
@@ -253,15 +253,15 @@ class PartyEngine(
     /** Onde a música da sala está agora, pelo áudio que esta pessoa ouve. */
     fun positionMs(): Long = audio?.positionMs() ?: 0L
 
-    /** Só o anfitrião: pausa para todos. */
-    fun pause() { host?.pause(audio?.positionMs() ?: 0L) }
+    /** Pausa para todos (convidado pede ao anfitrião; ver [controlDecision]). */
+    fun pause() { host?.pause(audio?.positionMs() ?: 0L) ?: guest?.control(ControlAction.PAUSE) }
 
-    fun resume() { host?.resume(audio?.positionMs() ?: 0L) }
+    fun resume() { host?.resume(audio?.positionMs() ?: 0L) ?: guest?.control(ControlAction.RESUME) }
 
-    fun seek(positionMs: Long) { host?.seek(positionMs) }
+    fun seek(positionMs: Long) { host?.seek(positionMs) ?: guest?.control(ControlAction.SEEK, positionMs) }
 
-    /** Só o anfitrião: pula para a próxima da fila. */
-    fun skip() { host?.onTrackEnded() }
+    /** Pula para a próxima da fila: o anfitrião na hora; convidado pede (2 pessoas: vale; 3+: precisa de maioria). */
+    fun skip() { host?.onTrackEnded() ?: guest?.control(ControlAction.SKIP) }
 
     /** Oferece de novo as músicas desta pessoa (a biblioteca mudou). */
     fun refreshLibrary() {

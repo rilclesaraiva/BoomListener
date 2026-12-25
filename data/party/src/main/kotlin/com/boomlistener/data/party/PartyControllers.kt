@@ -72,6 +72,7 @@ class PartyHostController(
     private val catalogs = mutableMapOf<String, CatalogStore>()
     private val queue = mutableListOf<QueueItem>()
     private var roster: List<RosterEntry> = emptyList()
+    private val skipVotes = SkipVotes()
 
     /** Onde o anfitrião está na faixa agora (o ritmo do envio acompanha isto). */
     fun positionMs(): Long = synchronized(lock) { expectedPositionMs(anchorPos, anchorAt, now(), playing) }
@@ -129,6 +130,7 @@ class PartyHostController(
     }
 
     private fun playFromLocked(ownerId: String, key: String, positionMs: Long) {
+        skipVotes.reset()
         this.trackKey = key
         owner = ownerId
         anchor(positionMs, true, START_LEAD_MS)
@@ -168,6 +170,7 @@ class PartyHostController(
     }
 
     private fun stopLocked() {
+        skipVotes.reset()
         handle?.close(); handle = null
         trackKey = null; playing = false
         onNowPlaying(null)
@@ -211,6 +214,7 @@ class PartyHostController(
             if (!present.remove(guest)) return
             catalogs.remove(guest)
             queue.removeAll { it.ownerId == guest }
+            skipVotes.remove(guest)
             publishCatalog()
             if (trackKey != null && owner == guest) { handle = null; advance() } else publishQueue()
         }
@@ -228,7 +232,25 @@ class PartyHostController(
                 publishCatalog()
             }
             is PartyMessage.Request -> request(message.ownerId, message.trackKey)
+            is PartyMessage.Control -> onControl(guest, message)
             else -> Unit
+        }
+    }
+
+    /** Pedido de controle de um convidado: vale pela regra de [controlDecision] (2 pessoas: tudo; 3+: só pular, por maioria). */
+    private fun onControl(guest: String, m: PartyMessage.Control) {
+        synchronized(lock) {
+            if (guest !in present || trackKey == null) return
+            when (controlDecision(m.action, present.size)) {
+                ControlDecision.Reject -> Unit
+                ControlDecision.Do -> when (m.action) {
+                    ControlAction.PAUSE -> pause(positionMs())
+                    ControlAction.RESUME -> resume(positionMs())
+                    ControlAction.SEEK -> seek(m.positionMs.coerceAtLeast(0L))
+                    ControlAction.SKIP -> advance()
+                }
+                ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance()
+            }
         }
     }
 
@@ -358,6 +380,11 @@ class PartyGuestController(
     /** Oferece à sala as minhas faixas (só dados de catálogo, nunca o arquivo). */
     fun publishCatalog(entries: List<CatalogEntry>) {
         chunkCatalog(entries.map { it.copy(ownerId = selfId) }).forEach { send(it.toJson().toByteArray()) }
+    }
+
+    /** Pede ao anfitrião para pausar, retomar, mexer na barra ou pular (ele decide pela regra da sala). */
+    fun control(action: ControlAction, positionMs: Long = 0L) {
+        send(PartyMessage.Control(action, positionMs).toJson().toByteArray())
     }
 
     /** Pede uma faixa (minha ou de outra pessoa) para a fila da sala. */

@@ -7,8 +7,11 @@ import com.boomlistener.core.player.NowPlayingItem
 import com.boomlistener.core.player.RoomItem
 import com.boomlistener.core.player.RoomPlayback
 import com.boomlistener.core.player.RoomPlayerState
+import com.boomlistener.data.party.ControlAction
+import com.boomlistener.data.party.ControlDecision
 import com.boomlistener.data.party.PartyEngine
 import com.boomlistener.data.party.RoomState
+import com.boomlistener.data.party.controlDecision
 import com.boomlistener.data.party.roomTracks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,12 +21,12 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * Mostra a sala da party no player do app (mini player, player cheio e
- * notificação de mídia). Na etapa 1 só o anfitrião controla; convidados veem.
+ * notificação de mídia). Quem controla segue `controlDecision`.
  */
 internal class PartyRoomPlayback(private val engine: PartyEngine, scope: CoroutineScope) : RoomPlayback {
     override val state: StateFlow<RoomPlayerState> = combine(
-        engine.state, engine.nowPlaying, engine.queue, engine.catalog,
-    ) { room, playing, queue, catalog ->
+        engine.state, engine.nowPlaying, engine.queue, engine.catalog, engine.roster,
+    ) { room, playing, queue, catalog, roster ->
         val inRoom = room is RoomState.Hosting || room is RoomState.InRoom
         val items = roomTracks(playing, queue, catalog, engine.selfId).map { t ->
             // Faixa de outra pessoa: o endereço dela não vale neste aparelho (poderia cair noutra música daqui).
@@ -34,7 +37,9 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
             active = inRoom,
             items = items,
             isPlaying = playing?.playing == true,
-            canControl = room is RoomState.Hosting,
+            // 2 pessoas: qualquer uma controla; 3+: pausar/barra só o anfitrião e pular é por votação (ver controlDecision)
+            canControl = room is RoomState.Hosting || (inRoom && controlDecision(ControlAction.PAUSE, roster.size) == ControlDecision.Do),
+            canSkip = inRoom,
         )
     }.stateIn(scope, SharingStarted.Eagerly, RoomPlayerState())
 

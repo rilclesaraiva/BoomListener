@@ -39,6 +39,9 @@ sealed interface PartyMessage {
     /** Alguém pede para tocar uma faixa (de qualquer dono presente) na fila da sala. */
     data class Request(val ownerId: String, val trackKey: String) : PartyMessage
 
+    /** Um convidado pede ao anfitrião para pausar, retomar, mexer na barra ou pular ([positionMs] só vale para [ControlAction.SEEK]). */
+    data class Control(val action: ControlAction, val positionMs: Long = 0L) : PartyMessage
+
     /** O anfitrião manda o dono da faixa transmiti-la desde [startMs] como fluxo [stream]. */
     data class Source(val trackKey: String, val startMs: Long, val stream: Int) : PartyMessage
     data object SourceStop : PartyMessage
@@ -61,6 +64,7 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Pause -> JSONObject().put("t", "pause").put("p", positionMs).put("a", atHostMs)
     is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey)
+    is PartyMessage.Control -> JSONObject().put("t", "ctl").put("a", action.name.lowercase()).put("p", positionMs)
     is PartyMessage.Source -> JSONObject().put("t", "src").put("k", trackKey).put("p", startMs).put("s", stream)
     PartyMessage.SourceStop -> JSONObject().put("t", "srcstop")
     is PartyMessage.RoomCode -> JSONObject().put("t", "code").put("c", code)
@@ -96,6 +100,7 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "pause" -> PartyMessage.Pause(o.getLong("p"), o.getLong("a"))
         "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"))
+        "ctl" -> PartyMessage.Control(ControlAction.valueOf(o.getString("a").uppercase()), o.optLong("p", 0L))
         "src" -> PartyMessage.Source(o.getString("k"), o.getLong("p"), o.getInt("s"))
         "srcstop" -> PartyMessage.SourceStop
         "code" -> PartyMessage.RoomCode(o.getString("c"))

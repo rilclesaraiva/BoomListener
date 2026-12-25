@@ -46,6 +46,49 @@ class PartyControllersTest {
 
     // ---- anfitrião ----
 
+    private fun ctl(h: PartyHostController, who: String, a: ControlAction, pos: Long = 0) =
+        h.onGuestMessage(who, PartyMessage.Control(a, pos).toJson().toByteArray())
+
+    @Test
+    fun comDuasPessoasOConvidadoPausaERetoma() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.onGuestConnected("g1"); h.play("k1", 0)
+        c.t += 10_000
+        ctl(h, "g1", ControlAction.PAUSE)
+        assertTrue(tr.broadcasts.last() is PartyMessage.Pause)
+        ctl(h, "g1", ControlAction.RESUME)
+        assertTrue(tr.broadcasts.last() is PartyMessage.Play)
+        ctl(h, "g1", ControlAction.SEEK, 50_000)
+        assertEquals(50_000L, (tr.broadcasts.last() as PartyMessage.Seek).positionMs)
+    }
+
+    @Test
+    fun comTresPessoasPausarEhRecusadoEPularPedeMaioria() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.onGuestConnected("g1"); h.onGuestConnected("g2"); h.play("k1", 0)
+        val before = tr.broadcasts.size
+        ctl(h, "g1", ControlAction.PAUSE)
+        assertEquals(before, tr.broadcasts.size)
+        ctl(h, "g1", ControlAction.SKIP); ctl(h, "g1", ControlAction.SKIP) // o mesmo voto não conta duas vezes
+        assertTrue(!ls[0].closed)
+        ctl(h, "g2", ControlAction.SKIP) // 2 de 3: maioria
+        assertTrue(ls[0].closed)
+    }
+
+    @Test
+    fun votoDeQuemSaiNaoContaEPedidoDeForaDaSalaEhIgnorado() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.onGuestConnected("g1"); h.onGuestConnected("g2"); h.onGuestConnected("g3"); h.play("k1", 0)
+        ctl(h, "g1", ControlAction.SKIP)
+        h.onGuestLeft("g1")
+        ctl(h, "g2", ControlAction.SKIP) // 3 pessoas: precisa de 2, e o voto de g1 saiu junto
+        assertTrue(!ls[0].closed)
+        ctl(h, "intruso", ControlAction.SKIP)
+        assertTrue(!ls[0].closed)
+        ctl(h, "g3", ControlAction.SKIP)
+        assertTrue(ls[0].closed)
+    }
+
     @Test
     fun tocarComecaFluxoEAvisa() {
         val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()

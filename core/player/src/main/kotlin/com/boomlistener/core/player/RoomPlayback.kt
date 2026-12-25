@@ -18,8 +18,10 @@ data class RoomPlayerState(
     val active: Boolean = false,
     val items: List<RoomItem> = emptyList(),
     val isPlaying: Boolean = false,
-    /** Pausar, pular e mexer na barra por este aparelho. */
+    /** Pausar, retomar e mexer na barra por este aparelho. */
     val canControl: Boolean = false,
+    /** Pedir para pular (o anfitrião pula; convidado pede, e com 3+ pessoas a sala vota). */
+    val canSkip: Boolean = false,
 )
 
 /**

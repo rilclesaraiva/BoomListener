@@ -18,6 +18,8 @@ class PartyMessageTest {
         roundTrip(PartyMessage.Play("a1", "k9", 61_000, 999_000, 4))
         roundTrip(PartyMessage.Pause(61_000, 999_000))
         roundTrip(PartyMessage.Seek(10_000, 999_000, 5))
+        roundTrip(PartyMessage.Control(ControlAction.SEEK, 42_000))
+        roundTrip(PartyMessage.Control(ControlAction.SKIP))
     }
 
     @Test

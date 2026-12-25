@@ -43,6 +43,9 @@ fun webRtcPartyPeerFactory(context: Context): PartyPeerFactory {
     }
     return PartyPeerFactory { events ->
         OfflineMode.requireOnline()
+        // só para o registro de teste: operadora em que o celular está registrado (não pede permissão)
+        val operator = runCatching { appContext.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName }.getOrNull()
+        com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: operadora=${operator?.ifBlank { "-" } ?: "?"}")
         com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: pedindo conexão")
         WebRtcPartyPeer(factory, events).also { com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: conexão criada") }
     }
@@ -78,7 +81,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
             override fun onIceCandidate(candidate: IceCandidate) {
                 // só o tipo (host/srflx/relay) e o protocolo, nunca o endereço
                 val m = Regex(""" (udp|tcp) .* typ (\w+)""", RegexOption.IGNORE_CASE).find(candidate.sdp)
-                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: candidato local ${m?.groupValues?.get(2) ?: "?"} ${m?.groupValues?.get(1) ?: "?"}")
+                com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: candidato local ${m?.groupValues?.get(2) ?: "?"} ${m?.groupValues?.get(1) ?: "?"} rede=${candidate.adapterType} stun=${candidate.serverUrl.ifEmpty { "-" }}")
             }
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
             override fun onAddStream(stream: MediaStream) = Unit
