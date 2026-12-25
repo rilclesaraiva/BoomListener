@@ -376,6 +376,9 @@ class PartyGuestController(
     /** O áudio já está pronto, mas o começo marcado pelo anfitrião ainda não chegou: segura até lá. */
     private var holdingStart = false
 
+    /** Pausei só para mim: a sala segue, e ao voltar eu pulo para onde ela está. */
+    private var localPaused = false
+
     fun onConnected() {
         send(PartyMessage.Hello(selfId, name).toJson().toByteArray())
         ping()
@@ -405,7 +408,7 @@ class PartyGuestController(
                 anchorPos = m.positionMs; anchorAtHost = m.atHostMs
                 holdingStart = false
                 if (m.stream != stream) { stream = m.stream; audio.startStream(m.stream, m.positionMs) }
-                audio.setPaused(!playing)
+                audio.setPaused(!playing || localPaused)
             }
             is PartyMessage.Catalog -> synchronized(lock) {
                 roomCatalog.apply(m)
@@ -441,6 +444,24 @@ class PartyGuestController(
     /** Onde o anfitrião está na faixa (o ritmo do meu envio, quando eu sou a origem, acompanha isto). */
     fun hostPositionMs(): Long = synchronized(lock) { expected() ?: 0L }
 
+    /** Pausa só para esta pessoa (a sala não é afetada). */
+    fun pauseLocal() {
+        synchronized(lock) { localPaused = true; audio.setPaused(true) }
+    }
+
+    /** Volta a ouvir na posição em que a sala está agora, não onde parei. */
+    fun resumeLocal() {
+        synchronized(lock) {
+            localPaused = false
+            if (!playing || holdingStart) return // o começo marcado solta o som (tick)
+            audio.setPaused(false)
+            expected()?.let { if (it > audio.positionMs()) audio.skipBefore(it) }
+            audio.setSpeed(1f)
+        }
+    }
+
+    val isLocallyPaused: Boolean get() = synchronized(lock) { localPaused }
+
     /** A conexão caiu e vou tentar voltar: para de transmitir e segura o áudio até o anfitrião mandar de novo. */
     fun dropped() {
         synchronized(lock) { sourceHandle?.close(); sourceHandle = null; holdingStart = false; audio.setPaused(true) }
@@ -460,7 +481,7 @@ class PartyGuestController(
                 audio.startStream(m.stream, m.positionMs)
             }
             nowOwner = m.ownerId
-            audio.setPaused(false)
+            audio.setPaused(localPaused)
             onNowPlaying(NowPlaying(m.ownerId, m.trackKey, true))
         }
     }
@@ -477,9 +498,9 @@ class PartyGuestController(
             if (holdingStart) {
                 if (clock.hostTime(now()) < anchorAtHost) return
                 holdingStart = false
-                audio.setPaused(false)
+                audio.setPaused(localPaused)
             }
-            if (!playing || audio.state != AudioState.Playing) return
+            if (!playing || localPaused || audio.state != AudioState.Playing) return
             val expected = expected() ?: return
             when (val action = correctDrift(audio.positionMs() - expected, expected)) {
                 DriftAction.Keep -> audio.setSpeed(1f)

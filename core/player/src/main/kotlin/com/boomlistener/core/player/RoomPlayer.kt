@@ -43,6 +43,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
                 Player.COMMAND_CHANGE_MEDIA_ITEMS,
             )
             .apply {
+                if (s.canPauseLocally && hasItem) addAll(Player.COMMAND_PLAY_PAUSE)
                 if (s.canControl && hasItem) {
                     addAll(
                         Player.COMMAND_PLAY_PAUSE,

@@ -349,6 +349,42 @@ class PartyControllersTest {
     }
 
     @Test
+    fun pausarSoParaMimSegueASalaEAoVoltarPulaParaAPosicaoDela() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 0, r.hostTime(), 1))
+        r.audio.state = AudioState.Playing
+        r.g.tick(); r.audio.position = 0
+        r.g.pauseLocal()
+        assertTrue(r.audio.pausedNow); assertTrue(r.g.isLocallyPaused)
+        r.clock.t += 20_000; r.g.tick()
+        assertTrue(r.audio.pausedNow); assertTrue(r.audio.skips.isEmpty()) // pausado: nada de corrigir deriva
+        r.g.resumeLocal()
+        assertFalse(r.audio.pausedNow); assertFalse(r.g.isLocallyPaused)
+        assertEquals(1, r.audio.skips.size)
+        assertTrue(r.audio.skips.single() in 19_000L..21_000L)
+    }
+
+    @Test
+    fun pausaLocalSobreviveAoPlayDaSalaEAoPulo() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 0, r.hostTime(), 1))
+        r.audio.state = AudioState.Playing
+        r.g.pauseLocal()
+        r.deliver(PartyMessage.Play("host", "k2", 0, r.hostTime(), 2)) // a sala passou para a próxima
+        assertTrue(r.audio.pausedNow)
+        r.deliver(PartyMessage.Seek(30_000, r.hostTime(), 2))
+        assertTrue(r.audio.pausedNow)
+    }
+
+    @Test
+    fun pausaDaSalaNaoMudaOEstadoLocal() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 0, r.hostTime(), 1))
+        r.deliver(PartyMessage.Pause(5_000, r.hostTime()))
+        assertTrue(r.audio.pausedNow); assertFalse(r.g.isLocallyPaused)
+    }
+
+    @Test
     fun audioProntoAntesDaHoraSegura_eSoltaNaHoraSemPular() {
         val r = GuestRig(); r.syncClock()
         r.deliver(PartyMessage.Play("host", "k1", 0, r.hostTime() + 5_000, 1)) // começa daqui a 5 s

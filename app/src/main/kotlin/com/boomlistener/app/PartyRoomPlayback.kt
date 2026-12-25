@@ -41,12 +41,14 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, scope: Corouti
             // 2 pessoas: qualquer uma controla; 3+: pausar/barra só o anfitrião e pular é por votação (ver controlDecision)
             canControl = room is RoomState.Hosting || (inRoom && controlDecision(ControlAction.PAUSE, roster.size) == ControlDecision.Do),
             canSkip = inRoom,
+            canPauseLocally = room is RoomState.InRoom,
         )
-    }.stateIn(scope, SharingStarted.Eagerly, RoomPlayerState())
+    }.combine(engine.localPaused) { room, localPaused -> room.copy(isPlaying = room.isPlaying && !localPaused) }
+        .stateIn(scope, SharingStarted.Eagerly, RoomPlayerState())
 
     override fun positionMs(): Long = engine.positionMs()
 
-    override fun setPlaying(playing: Boolean) { if (playing) engine.resume() else engine.pause() }
+    override fun setPlaying(playing: Boolean) = engine.setPlaying(playing)
 
     override fun seekTo(positionMs: Long) = engine.seek(positionMs)
 

@@ -224,6 +224,7 @@ class PartyEngine(
         guest?.close(); guest = null
         audio?.release(); audio = null
         _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
+        _localPaused.value = false
     }
 
     private fun onHostAudioState(state: AudioState) {
@@ -262,6 +263,25 @@ class PartyEngine(
 
     /** Onde a música da sala está agora, pelo áudio que esta pessoa ouve. */
     fun positionMs(): Long = audio?.positionMs() ?: 0L
+
+    private val _localPaused = MutableStateFlow(false)
+
+    /** Este aparelho pausou só para si (convidado); a sala segue tocando para os outros. */
+    val localPaused: StateFlow<Boolean> = _localPaused.asStateFlow()
+
+    /**
+     * O botão de tocar/pausar do player. O anfitrião pausa e retoma para todos; o convidado, quando a regra da sala
+     * deixa (2 pessoas), também; quando não deixa (3 ou mais), pausa só para si e ao voltar entra na posição da sala.
+     */
+    fun setPlaying(play: Boolean) {
+        if (host != null || pausesForEveryone()) { if (play) resume() else pause(); return }
+        val g = guest ?: return
+        if (play) g.resumeLocal() else g.pauseLocal()
+        _localPaused.value = !play
+    }
+
+    /** Neste aparelho, pausar mexe na sala toda? */
+    fun pausesForEveryone(): Boolean = host != null || controlDecision(ControlAction.PAUSE, _roster.value.size) == ControlDecision.Do
 
     /** Pausa para todos (convidado pede ao anfitrião; ver [controlDecision]). */
     fun pause() { host?.pause(audio?.positionMs() ?: 0L) ?: guest?.control(ControlAction.PAUSE) }

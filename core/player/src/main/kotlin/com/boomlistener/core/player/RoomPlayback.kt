@@ -22,6 +22,8 @@ data class RoomPlayerState(
     val canControl: Boolean = false,
     /** Pedir para pular (o anfitrião pula; convidado pede, e com 3+ pessoas a sala vota). */
     val canSkip: Boolean = false,
+    /** Pausar e retomar só para este aparelho (convidado que não pausa a sala toda); a barra e o resto seguem travados. */
+    val canPauseLocally: Boolean = false,
 )
 
 /**
