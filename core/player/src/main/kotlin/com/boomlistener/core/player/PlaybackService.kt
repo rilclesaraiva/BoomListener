@@ -254,6 +254,7 @@ class PlaybackService : MediaSessionService() {
 
     /** Aponta a sessão para a sala enquanto ela está aberta, e de volta ao player normal quando fecha. */
     private fun applyRoom(state: RoomPlayerState) {
+        trackRoomListening(state)
         val session = mediaSession ?: return
         if (state.active) {
             val source = RoomPlaybackHooks.source.value ?: return
@@ -267,6 +268,52 @@ class PlaybackService : MediaSessionService() {
             roomPlayer = null
             normalPlayer?.let { session.player = it }
         }
+    }
+
+    // Escuta na sala: o som da sala não passa pelo ExoPlayer, então as reproduções dele são contadas aqui, com as mesmas
+    // regras do solo (PlayCountTracker). Só músicas desta biblioteca (a das outras pessoas não existe aqui).
+    private val roomCounter = PlayCountTracker()
+    private var roomPlay: CountedPlay? = null
+    private var roomKey: String? = null
+    private var roomPlaying = false
+    private val roomTick = object : Runnable {
+        override fun run() {
+            reportRoom()
+            if (roomPlaying) tickHandler.postDelayed(this, 1_000)
+        }
+    }
+
+    private fun trackRoomListening(state: RoomPlayerState) {
+        val first = state.items.firstOrNull()
+        val key = first?.item?.uri?.takeIf { state.active && !it.startsWith("party:") }
+        val playing = key != null && state.isPlaying && !state.buffering
+        val now = SystemClock.elapsedRealtime()
+        if (key != roomKey) {
+            reportRoom(minListenedMs = 1) // o que faltava da música que saiu
+            roomKey = key
+            roomPlay = if (key != null && first != null) {
+                CountedPlay(key, first.item.title, first.item.artist, first.item.album, System.currentTimeMillis())
+            } else null
+            if (key != null && first != null) {
+                roomCounter.start(key, first.durationMs, chosen = true, shuffle = false, isPlaying = playing, nowMs = now)
+            }
+        }
+        if (key != null) roomCounter.setPlaying(playing, now)
+        if (playing != roomPlaying) {
+            roomPlaying = playing
+            tickHandler.removeCallbacks(roomTick)
+            if (playing) tickHandler.post(roomTick) else reportRoom(minListenedMs = 1)
+        }
+    }
+
+    private fun reportRoom(minListenedMs: Long = LISTENED_TIME_STEP_MS) {
+        val play = roomPlay ?: return
+        val now = SystemClock.elapsedRealtime()
+        val wall = System.currentTimeMillis()
+        roomCounter.checkListened(now)?.let { PlaybackHooks.onListened?.invoke(play.copy(timestampMs = wall)) }
+        roomCounter.check(now)?.let { PlaybackHooks.onPlayCounted?.invoke(play.copy(timestampMs = wall)) }
+        val ms = roomCounter.takeListenedMs(now, minListenedMs)
+        if (ms > 0) PlaybackHooks.onListenedTime?.invoke(ListenedTime(play, ms, wall))
     }
 
     private fun reportIfCounted(minListenedMs: Long = LISTENED_TIME_STEP_MS) {
@@ -429,7 +476,9 @@ class PlaybackService : MediaSessionService() {
         tickHandler.removeCallbacks(transitionTick)
         tickHandler.removeCallbacks(tick)
         tickHandler.removeCallbacks(saveSoon)
+        tickHandler.removeCallbacks(roomTick)
         reportIfCounted(minListenedMs = 1)
+        reportRoom(minListenedMs = 1)
         saveSnapshot()
         normalPlayer?.release()
         roomPlayer?.release()

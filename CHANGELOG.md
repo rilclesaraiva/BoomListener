@@ -44,6 +44,8 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- **Listen together: songs now count as plays.** Songs from your own library that you hear in a room now go to the history, "most played", the stats (listening time included) and the ListenBrainz scrobble, with the same rules as the normal player (30 s listened, once per play). Other people's songs are not counted, because they are not in your library.
+- **Listen together: the mini player cover no longer flickers on "Mix".** The room's queue now reaches the player once it settles, instead of hundreds of times in a row (each one rebuilt the cover carousel).
 - **Listen together: the bar starts at the beginning on a new song and stops showing the wrong place after a jump.** On "next", "previous" or a jump of the bar, the bar kept counting from the old song's played time (the chosen point plus several seconds, different each time). It now stays on the new start/point until the new sound arrives.
 - **Listen together: the "Mix" no longer flashes covers on the mini player.** It now goes straight to the room's queue, like adding one song.
 - **Listen together: better sync between phones.** The room's clock stopped while a phone slept (screen off), so after a while the two phones disagreed on where the song should be (seconds, in our logs) and the sound jumped or ran ahead. It now keeps counting while the phone sleeps.

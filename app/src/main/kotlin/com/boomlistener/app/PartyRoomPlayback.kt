@@ -21,12 +21,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 
 /**
  * Mostra a sala da party no player do app (mini player, player cheio e
  * notificação de mídia). Quem controla segue `controlDecision`.
  */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 internal class PartyRoomPlayback(private val engine: PartyEngine, private val scope: CoroutineScope) : RoomPlayback {
     /** Posição pedida na barra, mostrada (parada, como "carregando") até o som chegar nela. */
     private val seeking = MutableStateFlow(false)
@@ -38,7 +40,9 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
     private var lastLog = ""
 
     override val state: StateFlow<RoomPlayerState> = combine(
-        engine.state, engine.nowPlaying, engine.queue, engine.catalog, engine.roster,
+        // A fila chega aos poucos (o Mix manda centenas de mudanças); o player só vê a fila quando ela sossega, senão
+        // o carrossel do mini player era refeito a cada mudança e as capas piscavam.
+        engine.state, engine.nowPlaying, engine.queue.debounce(QUEUE_SETTLE_MS), engine.catalog, engine.roster,
     ) { room, playing, queue, catalog, roster ->
         val reconnecting = room is RoomState.Reconnecting // a sala segue no player enquanto o app tenta voltar
         val inRoom = room is RoomState.Hosting || room is RoomState.InRoom
@@ -113,6 +117,7 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
     override fun addOwn(uri: String) = engine.request(engine.selfId, uri)
 }
 
+private const val QUEUE_SETTLE_MS = 150L
 private const val SEEK_WAIT_MS = 6_000L
 private const val SEEK_MIN_MS = 300L
 private const val SEEK_CLOSE_MS = 3_000L
