@@ -72,7 +72,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: ICE $state")
                 when (state) {
-                    PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> markConnected()
+                    // "Conectado" só quando o canal de dados abre (logo depois do ICE): mandar antes disso é perder a mensagem.
                     PeerConnection.IceConnectionState.FAILED, PeerConnection.IceConnectionState.CLOSED -> markDisconnected()
                     else -> Unit
                 }
@@ -114,6 +114,7 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
             override fun onBufferedAmountChange(previousAmount: Long) = Unit
             override fun onStateChange() {
                 com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: canal de dados ${dc.state()}")
+                if (dc.state() == DataChannel.State.OPEN) markConnected()
                 if (dc.state() == DataChannel.State.CLOSED) markDisconnected()
             }
             override fun onMessage(buffer: DataChannel.Buffer) {
@@ -146,7 +147,10 @@ internal class WebRtcPartyPeer(factory: PeerConnectionFactory, private val event
 
     override fun send(data: ByteArray): Boolean {
         val dc = channel ?: return false
-        if (dc.state() != DataChannel.State.OPEN) return false
+        if (dc.state() != DataChannel.State.OPEN) {
+            com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: envio perdido, canal ${dc.state()}")
+            return false
+        }
         return dc.send(DataChannel.Buffer(ByteBuffer.wrap(data), true))
     }
 
