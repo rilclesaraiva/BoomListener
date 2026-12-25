@@ -21,20 +21,23 @@ import kotlin.math.max
  * etapa C3) manda [startStream] a cada "tocar" ou "pular" do anfitrião.
  */
 class GuestAudioPlayer(
-    private val onStateChange: (State) -> Unit = {},
+    private val onStateChange: (AudioState) -> Unit = {},
     private val onError: (Throwable) -> Unit = {},
-) {
-    enum class State { Idle, Buffering, Playing, Ended }
-
+) : PartyAudioOut {
     private val lock = Any()
     private val buffer = StreamBuffer()
     private val gate = PrebufferGate()
     private var thread: Thread? = null
     @Volatile private var running = false
-    @Volatile private var state = State.Idle
+    @Volatile override var state = AudioState.Idle
+        private set
 
     private var baseMs = 0L // posição da faixa no começo do AudioTrack
     private var needFlush = false
+    private var rebase = false
+    private var headBase = 0L // cabeça de reprodução do AudioTrack quando baseMs valeu
+    @Volatile private var paused = false
+    private var pausedApplied = false
     private var pendingSpeed = 1f
 
     // só a thread do player mexe nestes
@@ -54,21 +57,22 @@ class GuestAudioPlayer(
         thread?.join(2_000)
         thread = null
         synchronized(lock) { buffer.startStream(-1); gate.reset() }
-        setState(State.Idle)
+        setState(AudioState.Idle)
     }
 
     /** Começa um fluxo novo (faixa nova ou pulo): tudo o que estava guardado é descartado. */
-    fun startStream(id: Int, positionMs: Long) {
+    override fun startStream(id: Int, positionMs: Long) {
         synchronized(lock) {
             buffer.startStream(id)
             gate.reset()
             baseMs = positionMs
+            rebase = true
             needFlush = true
         }
-        setState(State.Buffering)
+        setState(AudioState.Buffering)
     }
 
-    fun onPacket(bytes: ByteArray) {
+    override fun onPacket(bytes: ByteArray) {
         when (val p = decodeAudioPacket(bytes)) {
             is AudioPacket.Frame -> synchronized(lock) { buffer.add(p) }
             is AudioPacket.End -> synchronized(lock) { buffer.end(p) }
@@ -77,37 +81,50 @@ class GuestAudioPlayer(
     }
 
     /** Posição da faixa que está saindo agora. */
-    fun positionMs(): Long {
-        val t = track ?: return synchronized(lock) { baseMs }
-        if (rate == 0) return synchronized(lock) { baseMs }
-        return synchronized(lock) { baseMs } + t.playbackHeadPosition.toLong() * 1000 / rate
+    override fun positionMs(): Long {
+        val t = track
+        val (base, head0) = synchronized(lock) { baseMs to headBase }
+        if (t == null || rate == 0) return base
+        return base + (t.playbackHeadPosition.toLong() - head0) * 1000 / rate
     }
+
+    /** Pausa e retoma sem perder o que está guardado. */
+    override fun setPaused(paused: Boolean) { this.paused = paused }
 
     /** Áudio guardado à frente do que está tocando, em ms. */
     fun bufferedMs(): Long = synchronized(lock) { buffer.buffered }
 
     /** Descarta o que já ficou para trás de [positionMs] (alcançar o anfitrião depois de uma pausa). */
-    fun skipBefore(positionMs: Long) {
+    override fun skipBefore(positionMs: Long) {
         synchronized(lock) {
             if (buffer.dropBefore(positionMs) > 0) {
                 baseMs = buffer.nextPositionMs ?: positionMs
+                rebase = true
                 needFlush = true
             }
         }
     }
 
     /** Velocidade de 0,97 a 1,03 para a correção de deriva. */
-    fun setSpeed(speed: Float) {
+    override fun setSpeed(speed: Float) {
         synchronized(lock) { pendingSpeed = speed.coerceIn(1f - DRIFT_MAX_RATE, 1f + DRIFT_MAX_RATE) }
     }
 
-    private fun setState(s: State) {
+    private fun setState(s: AudioState) {
         if (state != s) { state = s; onStateChange(s) }
     }
 
     private fun loop() {
         try {
             while (running) {
+                if (paused) {
+                    if (!pausedApplied) { track?.pause(); pausedApplied = true }
+                    Thread.sleep(20)
+                    continue
+                } else if (pausedApplied) {
+                    pausedApplied = false
+                    if (gate.playing) track?.play()
+                }
                 val frame: AudioPacket.Frame?
                 val decision: GateDecision
                 val flush: Boolean
@@ -118,19 +135,31 @@ class GuestAudioPlayer(
                     speed = pendingSpeed
                     decision = gate.update(buffer.buffered, buffer.ended)
                     frame = if (gate.playing) buffer.poll() else null
-                    if (flush) { /* o fluxo mudou: o que está no decodificador e na saída é do anterior */ }
                 }
-                if (flush) { runCatching { decoder?.flush() }; track?.apply { pause(); flush() } }
+                if (flush) {
+                    // o fluxo mudou: o que está no decodificador e no AudioTrack é do anterior
+                    runCatching { decoder?.flush() }
+                    track?.apply { pause(); flush() }
+                }
                 when (decision) {
-                    GateDecision.Start -> { track?.play(); setState(State.Playing) }
-                    GateDecision.Stall -> { track?.pause(); setState(State.Buffering) }
+                    GateDecision.Start -> { track?.play(); setState(AudioState.Playing) }
+                    GateDecision.Stall -> { track?.pause(); setState(AudioState.Buffering) }
                     GateDecision.Nothing -> Unit
                 }
                 if (frame == null) {
                     val done = synchronized(lock) { buffer.finished && buffer.stream >= 0 }
-                    if (done && state == State.Playing) { drainAndEnd() }
+                    if (done && state == AudioState.Playing) { drainAndEnd() }
                     Thread.sleep(15)
                     continue
+                }
+                if (frame != null) {
+                    synchronized(lock) {
+                        if (rebase) {
+                            baseMs = frame.positionMs
+                            headBase = track?.playbackHeadPosition?.toLong() ?: 0L
+                            rebase = false
+                        }
+                    }
                 }
                 play(frame, speed)
             }
@@ -150,7 +179,7 @@ class GuestAudioPlayer(
         val t = track
         if (t != null && rate > 0) Thread.sleep(300)
         track?.pause()
-        setState(State.Ended)
+        setState(AudioState.Ended)
     }
 
     private fun play(frame: AudioPacket.Frame, speed: Float) {

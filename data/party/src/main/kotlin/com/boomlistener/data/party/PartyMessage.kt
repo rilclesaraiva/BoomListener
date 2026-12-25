@@ -24,9 +24,10 @@ sealed interface PartyMessage {
     data class Pong(val id: String, val sentAt: Long, val remoteAt: Long) : PartyMessage
 
     /** "Esta faixa estava na posição P na hora T do anfitrião." */
-    data class Play(val ownerId: String, val trackKey: String, val positionMs: Long, val atHostMs: Long) : PartyMessage
+    /** [stream] igual ao atual = "continue de onde parou"; diferente = fluxo de áudio novo (o convidado descarta o antigo). */
+    data class Play(val ownerId: String, val trackKey: String, val positionMs: Long, val atHostMs: Long, val stream: Int = 0) : PartyMessage
     data class Pause(val positionMs: Long, val atHostMs: Long) : PartyMessage
-    data class Seek(val positionMs: Long, val atHostMs: Long) : PartyMessage
+    data class Seek(val positionMs: Long, val atHostMs: Long, val stream: Int = 0) : PartyMessage
     data class Catalog(val entries: List<CatalogEntry>) : PartyMessage
 }
 
@@ -34,9 +35,9 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Hello -> JSONObject().put("t", "hello").put("id", id).put("name", name)
     is PartyMessage.Ping -> JSONObject().put("t", "ping").put("id", id).put("s", sentAt)
     is PartyMessage.Pong -> JSONObject().put("t", "pong").put("id", id).put("s", sentAt).put("r", remoteAt)
-    is PartyMessage.Play -> JSONObject().put("t", "play").put("o", ownerId).put("k", trackKey).put("p", positionMs).put("a", atHostMs)
+    is PartyMessage.Play -> JSONObject().put("t", "play").put("o", ownerId).put("k", trackKey).put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Pause -> JSONObject().put("t", "pause").put("p", positionMs).put("a", atHostMs)
-    is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs)
+    is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Catalog -> JSONObject().put("t", "catalog").put(
         "e",
         JSONArray().apply {
@@ -57,9 +58,9 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "hello" -> PartyMessage.Hello(o.getString("id"), o.getString("name"))
         "ping" -> PartyMessage.Ping(o.getString("id"), o.getLong("s"))
         "pong" -> PartyMessage.Pong(o.getString("id"), o.getLong("s"), o.getLong("r"))
-        "play" -> PartyMessage.Play(o.getString("o"), o.getString("k"), o.getLong("p"), o.getLong("a"))
+        "play" -> PartyMessage.Play(o.getString("o"), o.getString("k"), o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "pause" -> PartyMessage.Pause(o.getLong("p"), o.getLong("a"))
-        "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"))
+        "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "catalog" -> PartyMessage.Catalog(
             o.getJSONArray("e").let { arr ->
                 (0 until arr.length()).map {

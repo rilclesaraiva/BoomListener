@@ -1,0 +1,259 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class Clock(var t: Long = 1_000_000L) { fun now() = t }
+
+private class FakeTransport : HostTransport {
+    val broadcasts = mutableListOf<PartyMessage>()
+    val direct = mutableListOf<Pair<String, PartyMessage>>()
+    override fun broadcast(data: ByteArray): Int { parsePartyMessage(String(data))?.let { broadcasts += it }; return 1 }
+    override fun sendTo(guest: String, data: ByteArray): Boolean { parsePartyMessage(String(data))?.let { direct += guest to it }; return true }
+}
+
+private class Launch(val track: String, val start: Long, val stream: Int) : AutoCloseable {
+    var closed = false
+    override fun close() { closed = true }
+}
+
+private class FakeAudio : PartyAudioOut {
+    override var state = AudioState.Idle
+    var position = 0L
+    val streams = mutableListOf<Pair<Int, Long>>()
+    val packets = mutableListOf<ByteArray>()
+    val skips = mutableListOf<Long>()
+    val speeds = mutableListOf<Float>()
+    var paused = false
+    override fun startStream(id: Int, positionMs: Long) { streams += id to positionMs }
+    override fun onPacket(bytes: ByteArray) { packets += bytes }
+    override fun positionMs() = position
+    override fun skipBefore(positionMs: Long) { skips += positionMs }
+    override fun setSpeed(speed: Float) { speeds += speed }
+    override fun setPaused(paused: Boolean) { this.paused = paused }
+}
+
+class PartyControllersTest {
+    private fun host(clock: Clock, transport: FakeTransport, launches: MutableList<Launch>) =
+        PartyHostController("host", clock::now, transport) { k, s, id -> Launch(k, s, id).also { launches += it } }
+
+    // ---- anfitrião ----
+
+    @Test
+    fun tocarComecaFluxoEAvisa() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls)
+        h.play("k1", 5_000)
+        assertEquals(1, ls.size); assertEquals(Triple("k1", 5_000L, 1), Triple(ls[0].track, ls[0].start, ls[0].stream))
+        assertEquals(PartyMessage.Play("host", "k1", 5_000, c.t, 1), tr.broadcasts.single())
+        c.t += 2_000
+        assertEquals(7_000L, h.positionMs())
+    }
+
+    @Test
+    fun pausarParaARelogioERetomarNaoReiniciaOFluxo() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.play("k1", 0)
+        c.t += 3_000; h.pause(3_000)
+        c.t += 10_000
+        assertEquals(3_000L, h.positionMs())
+        assertTrue(tr.broadcasts.last() is PartyMessage.Pause)
+        h.resume(3_000)
+        assertEquals(1, ls.size) // o mesmo fluxo
+        assertEquals(1, (tr.broadcasts.last() as PartyMessage.Play).stream)
+        c.t += 1_000
+        assertEquals(4_000L, h.positionMs())
+    }
+
+    @Test
+    fun pularRefazOFluxo() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.play("k1", 0)
+        h.seek(90_000)
+        assertTrue(ls[0].closed); assertEquals(2, ls.size); assertEquals(90_000L, ls[1].start)
+        assertEquals(PartyMessage.Seek(90_000, c.t, 2), tr.broadcasts.last())
+    }
+
+    @Test
+    fun semFaixaPausarPularRetomarNaoFazemNada() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls)
+        h.pause(1); h.resume(1); h.seek(1); h.onGuestConnected("g")
+        assertTrue(tr.broadcasts.isEmpty()); assertTrue(ls.isEmpty())
+    }
+
+    @Test
+    fun convidadoNovoRecebeFluxoDaPosicaoDeAgora() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.play("k1", 10_000)
+        c.t += 30_000
+        h.onGuestConnected("g2")
+        assertEquals(2, ls.size); assertTrue(ls[0].closed)
+        assertEquals(40_000L, ls[1].start)
+        assertEquals(PartyMessage.Play("host", "k1", 40_000, c.t, 2), tr.broadcasts.last())
+    }
+
+    @Test
+    fun convidadoNovoComAFaixaPausadaRecebePlayEDepoisPause() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.play("k1", 0); h.pause(8_000)
+        c.t += 20_000
+        h.onGuestConnected("g2")
+        assertEquals(8_000L, ls.last().start)
+        assertTrue(tr.broadcasts[tr.broadcasts.size - 2] is PartyMessage.Play)
+        assertEquals(PartyMessage.Pause(8_000, c.t), tr.broadcasts.last())
+    }
+
+    @Test
+    fun pingRecebePongComAHoraDoAnfitriao() {
+        val c = Clock(); val tr = FakeTransport(); val h = host(c, tr, mutableListOf())
+        h.onGuestMessage("g", PartyMessage.Ping("g", 123).toJson().toByteArray())
+        assertEquals("g" to PartyMessage.Pong("host", 123, c.t), tr.direct.single())
+    }
+
+    @Test
+    fun anfitriaoIgnoraLixoEAudio() {
+        val c = Clock(); val tr = FakeTransport(); val h = host(c, tr, mutableListOf())
+        h.onGuestMessage("g", "isso não é json".toByteArray())
+        h.onGuestMessage("g", AudioPacket.End(1, 1).encode())
+        h.onGuestMessage("g", PartyMessage.Pause(1, 1).toJson().toByteArray())
+        assertTrue(tr.direct.isEmpty())
+    }
+
+    @Test
+    fun pararFechaOFluxo() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.play("k1", 0); h.stop()
+        assertTrue(ls[0].closed)
+        h.onGuestConnected("g")
+        assertEquals(1, ls.size)
+    }
+
+    // ---- convidado ----
+
+    private class GuestRig(val clock: Clock = Clock(50_000L)) {
+        val audio = FakeAudio()
+        val sent = mutableListOf<PartyMessage>()
+        val g = PartyGuestController("g1", "Ana", clock::now, { sent += parsePartyMessage(String(it))!!; true }, audio)
+        /** Relógio do anfitrião 100 s à frente do meu, rede de 10 ms em cada sentido. */
+        fun syncClock() {
+            g.ping()
+            val ping = sent.last() as PartyMessage.Ping
+            clock.t += 20
+            g.onMessage(PartyMessage.Pong("host", ping.sentAt, ping.sentAt + 10 + 100_000).toJson().toByteArray())
+        }
+        fun hostTime() = clock.t + 100_000
+        fun deliver(m: PartyMessage) = g.onMessage(m.toJson().toByteArray())
+    }
+
+    @Test
+    fun aoConectarDizOiEPergunta() {
+        val r = GuestRig(); r.g.onConnected()
+        assertEquals(PartyMessage.Hello("g1", "Ana"), r.sent[0])
+        assertTrue(r.sent[1] is PartyMessage.Ping)
+    }
+
+    @Test
+    fun pongDoAnfitriaoDaORelogioEPongProprioNao() {
+        val r = GuestRig()
+        assertFalse(r.g.hasClock)
+        r.g.onMessage(PartyMessage.Pong("g1", 1, 2).toJson().toByteArray()) // o meu próprio
+        assertFalse(r.g.hasClock)
+        r.syncClock()
+        assertTrue(r.g.hasClock)
+    }
+
+    @Test
+    fun audioVaiParaOMotorEMensagemNao() {
+        val r = GuestRig()
+        val pkt = AudioPacket.End(1, 0).encode()
+        r.g.onMessage(pkt)
+        r.g.onMessage("lixo".toByteArray())
+        assertEquals(1, r.audio.packets.size)
+    }
+
+    @Test
+    fun playComecaFluxoUmaVezEPlayDoMesmoFluxoSoRetoma() {
+        val r = GuestRig()
+        r.deliver(PartyMessage.Play("host", "k1", 1_000, 0, 3))
+        assertEquals(listOf(3 to 1_000L), r.audio.streams)
+        assertFalse(r.audio.paused)
+        r.deliver(PartyMessage.Pause(5_000, 0)); assertTrue(r.audio.paused)
+        r.deliver(PartyMessage.Play("host", "k1", 5_000, 0, 3))
+        assertEquals(1, r.audio.streams.size); assertFalse(r.audio.paused)
+        r.deliver(PartyMessage.Play("host", "k1", 5_000, 0, 4)) // fluxo novo
+        assertEquals(2, r.audio.streams.size)
+        r.deliver(PartyMessage.Play("host", "k2", 0, 0, 4)) // faixa nova no mesmo número: também recomeça
+        assertEquals(3, r.audio.streams.size)
+    }
+
+    @Test
+    fun pularComFluxoNovoRecomecaESeMesmoFluxoSoReancora() {
+        val r = GuestRig()
+        r.deliver(PartyMessage.Play("host", "k1", 0, 0, 1))
+        r.deliver(PartyMessage.Seek(60_000, 0, 2))
+        assertEquals(listOf(1 to 0L, 2 to 60_000L), r.audio.streams)
+        r.deliver(PartyMessage.Seek(61_000, 0, 2))
+        assertEquals(2, r.audio.streams.size)
+    }
+
+    @Test
+    fun semRelogioNaoCorrigeNada() {
+        val r = GuestRig()
+        r.deliver(PartyMessage.Play("host", "k1", 0, 0, 1)); r.audio.state = AudioState.Playing
+        r.g.tick(); r.g.onAudioState(AudioState.Playing)
+        assertTrue(r.audio.speeds.isEmpty()); assertTrue(r.audio.skips.isEmpty())
+    }
+
+    @Test
+    fun deriveVira_velocidade_ouSalto() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 10_000, r.hostTime(), 1)); r.audio.state = AudioState.Playing
+        r.clock.t += 2_000 // o anfitrião está em 12 000
+        r.audio.position = 12_000; r.g.tick()
+        assertEquals(1f, r.audio.speeds.last(), 0.0001f)
+        r.audio.position = 11_500 // 500 ms atrás: acelera um pouco
+        r.g.tick()
+        assertTrue(r.audio.speeds.last() > 1f && r.audio.speeds.last() <= 1.03f)
+        r.audio.position = 9_000 // 3 s atrás: pula
+        r.g.tick()
+        assertEquals(listOf(12_000L), r.audio.skips)
+        assertEquals(1f, r.audio.speeds.last(), 0.0001f)
+    }
+
+    @Test
+    fun adiantadoDemaisNaoPulaParaTrasSoDesacelera() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 10_000, r.hostTime(), 1)); r.audio.state = AudioState.Playing
+        r.audio.position = 14_000
+        r.g.tick()
+        assertTrue(r.audio.skips.isEmpty())
+        assertEquals(1f - DRIFT_MAX_RATE, r.audio.speeds.last(), 0.0001f)
+    }
+
+    @Test
+    fun noInicioDoAudioPulaOQueOAnfitriaoJaPassou() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 10_000, r.hostTime(), 1))
+        r.clock.t += 4_000 // pré-carga demorou
+        r.g.onAudioState(AudioState.Playing)
+        assertEquals(listOf(14_000L), r.audio.skips)
+    }
+
+    @Test
+    fun pausadoNaoCorrige() {
+        val r = GuestRig(); r.syncClock()
+        r.deliver(PartyMessage.Play("host", "k1", 10_000, r.hostTime(), 1)); r.audio.state = AudioState.Playing
+        r.deliver(PartyMessage.Pause(12_000, r.hostTime()))
+        r.audio.position = 0; r.g.tick(); r.g.onAudioState(AudioState.Playing)
+        assertTrue(r.audio.speeds.isEmpty()); assertTrue(r.audio.skips.isEmpty())
+        assertNotNull(r.audio); assertNull(null)
+    }
+}

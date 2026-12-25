@@ -15,9 +15,9 @@ class PartyMessageTest {
         roundTrip(PartyMessage.Hello("a1", "Zé"))
         roundTrip(PartyMessage.Ping("a1", 123))
         roundTrip(PartyMessage.Pong("a1", 123, 456))
-        roundTrip(PartyMessage.Play("a1", "k9", 61_000, 999_000))
+        roundTrip(PartyMessage.Play("a1", "k9", 61_000, 999_000, 4))
         roundTrip(PartyMessage.Pause(61_000, 999_000))
-        roundTrip(PartyMessage.Seek(10_000, 999_000))
+        roundTrip(PartyMessage.Seek(10_000, 999_000, 5))
     }
 
     @Test
