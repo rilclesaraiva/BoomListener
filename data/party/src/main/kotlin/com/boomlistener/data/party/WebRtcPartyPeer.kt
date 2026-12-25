@@ -36,16 +36,6 @@ private val STUN_SERVERS = listOf(
 fun webRtcPartyPeerFactory(context: Context): PartyPeerFactory {
     val appContext = context.applicationContext
     val factory by lazy {
-        // TEMPORÁRIO (diagnóstico do crash nativo, sai antes de qualquer release): quais classes
-        // que a biblioteca nativa procura pelo nome existem no APK depois do R8.
-        listOf(
-            "org.webrtc.WebRtcClassLoader", "org.webrtc.JniCommon", "org.webrtc.Logging", "org.webrtc.NativeLibrary",
-            "org.webrtc.PeerConnectionFactory", "org.webrtc.PeerConnection", "org.webrtc.DataChannel",
-            "org.jni_zero.JniInit", "org.jni_zero.JniUtil", "org.jni_zero.NativeLibraryLoadedStatus", "org.jni_zero.JniStaticTestMocker",
-        ).forEach { name ->
-            val found = try { Class.forName(name, false, PeerConnectionFactory::class.java.classLoader); "existe" } catch (e: Throwable) { "FALTA (${e.javaClass.simpleName})" }
-            com.boomlistener.core.common.DiagnosticLog.log("party", "classe $name: $found")
-        }
         com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: initialize")
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions())
         com.boomlistener.core.common.DiagnosticLog.log("party", "webrtc: initialize ok, criando fábrica")

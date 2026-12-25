@@ -25,8 +25,7 @@
 -dontwarn org.webrtc.**
 
 # Party: as versões novas do WebRTC trazem o jni_zero (org.jni_zero), que o código nativo também
-# procura pelo nome. O registro de 25/12/2026 mostrou essas classes ausentes do APK com o R8 e a
-# biblioteca caindo em JNI_OnLoad; esta regra é o teste dessa hipótese (se o registro passar a
-# dizer "existe" e a queda sumir, vira conclusão).
+# procura pelo nome. Sem esta regra o R8 as removia e o app caía (SIGTRAP em JNI_OnLoad) ao criar ou
+# entrar numa sala; confirmado no aparelho em 25/12/2026.
 -keep class org.jni_zero.** { *; }
 -dontwarn org.jni_zero.**
