@@ -96,6 +96,16 @@ class AudioStreamTest {
         assertTrue(b.finished)
     }
 
+    @Test
+    fun descartaOQueFicouParaTras() {
+        val b = StreamBuffer(); b.startStream(1)
+        for (i in 0 until 10) b.add(frame(1, i)) // posições 0, 23, 46 ...
+        assertEquals(4, b.dropBefore(80)) // 0, 23, 46, 69
+        assertEquals(6 * 23L, b.buffered)
+        assertEquals(92L, b.nextPositionMs)
+        assertEquals(0, b.dropBefore(0))
+    }
+
     // ---- pré-carga ----
 
     @Test

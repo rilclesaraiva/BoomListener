@@ -47,6 +47,16 @@ class StreamBuffer {
     /** Tira o próximo quadro para tocar, ou `null` se acabou o que há. */
     fun poll(): AudioPacket.Frame? = frames.removeFirstOrNull()?.also { bufferedMs -= it.durationMs }
 
+    /** Descarta os quadros que começam antes de [positionMs] (para alcançar o anfitrião). Devolve quantos. */
+    fun dropBefore(positionMs: Long): Int {
+        var n = 0
+        while (frames.isNotEmpty() && frames.first().positionMs < positionMs) {
+            bufferedMs -= frames.removeFirst().durationMs
+            n++
+        }
+        return n
+    }
+
     val buffered: Long get() = bufferedMs
 
     /** Posição do próximo quadro a tocar (ou `null` sem quadros). */

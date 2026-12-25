@@ -1,0 +1,226 @@
+// BoomListener — Copyright (C) 2026 rilclesaraiva — licenciado sob GNU GPLv3.
+// Texto completo: https://github.com/rilclesaraiva/BoomListener/blob/main/LICENSE
+
+package com.boomlistener.data.party
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.media.PlaybackParams
+import kotlin.math.max
+
+/**
+ * Lado do convidado: junta os quadros que chegam, espera a pré-carga, decodifica
+ * o AAC e toca por um `AudioTrack` (sem Media3: aqui é preciso saber exatamente
+ * quanto áudio há guardado, pausar e retomar sem refazer o fluxo e mudar a
+ * velocidade em ±3 %). Nada é gravado em disco. Não usa microfone.
+ *
+ * [onPacket] pode ser chamado de qualquer thread. Quem organiza a sala (a
+ * etapa C3) manda [startStream] a cada "tocar" ou "pular" do anfitrião.
+ */
+class GuestAudioPlayer(
+    private val onStateChange: (State) -> Unit = {},
+    private val onError: (Throwable) -> Unit = {},
+) {
+    enum class State { Idle, Buffering, Playing, Ended }
+
+    private val lock = Any()
+    private val buffer = StreamBuffer()
+    private val gate = PrebufferGate()
+    private var thread: Thread? = null
+    @Volatile private var running = false
+    @Volatile private var state = State.Idle
+
+    private var baseMs = 0L // posição da faixa no começo do AudioTrack
+    private var needFlush = false
+    private var pendingSpeed = 1f
+
+    // só a thread do player mexe nestes
+    private var track: AudioTrack? = null
+    private var decoder: MediaCodec? = null
+    private var rate = 0
+    private var channels = 0
+
+    fun start() {
+        if (running) return
+        running = true
+        thread = Thread(::loop, "party-guest-audio").also { it.start() }
+    }
+
+    fun stop() {
+        running = false
+        thread?.join(2_000)
+        thread = null
+        synchronized(lock) { buffer.startStream(-1); gate.reset() }
+        setState(State.Idle)
+    }
+
+    /** Começa um fluxo novo (faixa nova ou pulo): tudo o que estava guardado é descartado. */
+    fun startStream(id: Int, positionMs: Long) {
+        synchronized(lock) {
+            buffer.startStream(id)
+            gate.reset()
+            baseMs = positionMs
+            needFlush = true
+        }
+        setState(State.Buffering)
+    }
+
+    fun onPacket(bytes: ByteArray) {
+        when (val p = decodeAudioPacket(bytes)) {
+            is AudioPacket.Frame -> synchronized(lock) { buffer.add(p) }
+            is AudioPacket.End -> synchronized(lock) { buffer.end(p) }
+            null -> Unit
+        }
+    }
+
+    /** Posição da faixa que está saindo agora. */
+    fun positionMs(): Long {
+        val t = track ?: return synchronized(lock) { baseMs }
+        if (rate == 0) return synchronized(lock) { baseMs }
+        return synchronized(lock) { baseMs } + t.playbackHeadPosition.toLong() * 1000 / rate
+    }
+
+    /** Áudio guardado à frente do que está tocando, em ms. */
+    fun bufferedMs(): Long = synchronized(lock) { buffer.buffered }
+
+    /** Descarta o que já ficou para trás de [positionMs] (alcançar o anfitrião depois de uma pausa). */
+    fun skipBefore(positionMs: Long) {
+        synchronized(lock) {
+            if (buffer.dropBefore(positionMs) > 0) {
+                baseMs = buffer.nextPositionMs ?: positionMs
+                needFlush = true
+            }
+        }
+    }
+
+    /** Velocidade de 0,97 a 1,03 para a correção de deriva. */
+    fun setSpeed(speed: Float) {
+        synchronized(lock) { pendingSpeed = speed.coerceIn(1f - DRIFT_MAX_RATE, 1f + DRIFT_MAX_RATE) }
+    }
+
+    private fun setState(s: State) {
+        if (state != s) { state = s; onStateChange(s) }
+    }
+
+    private fun loop() {
+        try {
+            while (running) {
+                val frame: AudioPacket.Frame?
+                val decision: GateDecision
+                val flush: Boolean
+                val speed: Float
+                synchronized(lock) {
+                    flush = needFlush
+                    needFlush = false
+                    speed = pendingSpeed
+                    decision = gate.update(buffer.buffered, buffer.ended)
+                    frame = if (gate.playing) buffer.poll() else null
+                    if (flush) { /* o fluxo mudou: o que está no decodificador e na saída é do anterior */ }
+                }
+                if (flush) { runCatching { decoder?.flush() }; track?.apply { pause(); flush() } }
+                when (decision) {
+                    GateDecision.Start -> { track?.play(); setState(State.Playing) }
+                    GateDecision.Stall -> { track?.pause(); setState(State.Buffering) }
+                    GateDecision.Nothing -> Unit
+                }
+                if (frame == null) {
+                    val done = synchronized(lock) { buffer.finished && buffer.stream >= 0 }
+                    if (done && state == State.Playing) { drainAndEnd() }
+                    Thread.sleep(15)
+                    continue
+                }
+                play(frame, speed)
+            }
+        } catch (e: InterruptedException) {
+            // parou
+        } catch (e: Throwable) {
+            onError(e)
+        } finally {
+            runCatching { track?.stop() }; runCatching { track?.release() }
+            runCatching { decoder?.stop() }; runCatching { decoder?.release() }
+            track = null; decoder = null; rate = 0
+        }
+    }
+
+    private fun drainAndEnd() {
+        // espera o que ainda está no AudioTrack acabar de sair
+        val t = track
+        if (t != null && rate > 0) Thread.sleep(300)
+        track?.pause()
+        setState(State.Ended)
+    }
+
+    private fun play(frame: AudioPacket.Frame, speed: Float) {
+        val info = parseAdts(frame.data) ?: return
+        if (decoder == null || info.sampleRate != rate || info.channels != channels) open(info)
+        val dec = decoder!!
+        val t = track!!
+        applySpeed(t, speed)
+
+        val payload = frame.data.copyOfRange(ADTS_HEADER_SIZE, frame.data.size)
+        var queued = false
+        while (running && !queued) {
+            val idx = dec.dequeueInputBuffer(10_000)
+            if (idx >= 0) {
+                val buf = dec.getInputBuffer(idx)!!
+                buf.clear(); buf.put(payload)
+                dec.queueInputBuffer(idx, 0, payload.size, frame.positionMs * 1000, 0)
+                queued = true
+            }
+            drain(dec, t)
+        }
+        drain(dec, t)
+    }
+
+    private fun drain(dec: MediaCodec, t: AudioTrack) {
+        val bi = MediaCodec.BufferInfo()
+        while (true) {
+            val out = dec.dequeueOutputBuffer(bi, 0)
+            if (out < 0) return
+            if (bi.size > 0) {
+                val pcm = ByteArray(bi.size)
+                val buf = dec.getOutputBuffer(out)!!
+                buf.position(bi.offset); buf.get(pcm)
+                t.write(pcm, 0, pcm.size) // bloqueia se o AudioTrack está cheio: é o que dá o ritmo
+            }
+            dec.releaseOutputBuffer(out, false)
+        }
+    }
+
+    private fun applySpeed(t: AudioTrack, speed: Float) {
+        if (t.playState != AudioTrack.PLAYSTATE_PLAYING) return
+        runCatching {
+            val current = t.playbackParams.speed
+            if (current != speed) t.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
+        }
+    }
+
+    private fun open(info: AdtsInfo) {
+        runCatching { decoder?.stop() }; runCatching { decoder?.release() }
+        runCatching { track?.stop() }; runCatching { track?.release() }
+        rate = info.sampleRate; channels = info.channels
+
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels).apply {
+            setInteger(MediaFormat.KEY_IS_ADTS, 0)
+            setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(audioSpecificConfig(rate, channels)))
+        }
+        decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).also {
+            it.configure(format, null, null, 0)
+            it.start()
+        }
+        val mask = if (channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
+        val min = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
+        track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
+            )
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(mask).build())
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(max(min, rate * channels * 2 / 2)) // ~0,5 s
+            .build()
+        if (gate.playing) track?.play()
+    }
+}
