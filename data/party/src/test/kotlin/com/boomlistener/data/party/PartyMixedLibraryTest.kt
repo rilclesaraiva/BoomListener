@@ -84,7 +84,7 @@ class PartyMixedLibraryTest {
         val r = room()
         assertTrue(r.host.request("ana", "a2"))
         assertTrue(r.launches.isEmpty()) // o anfitrião não transmite faixa de outro
-        val src = r.to("ana").last() as PartyMessage.Source
+        val src = r.to("ana").filterIsInstance<PartyMessage.Source>().last()
         assertEquals("a2", src.trackKey); assertEquals(0L, src.startMs)
         val play = r.lastBroadcast() as PartyMessage.Play
         assertEquals("ana", play.ownerId); assertEquals(src.stream, play.stream)
@@ -120,7 +120,7 @@ class PartyMixedLibraryTest {
     fun convidadoPedeFaixaPorMensagem() {
         val r = room()
         fromGuest(r.host, "bia", PartyMessage.Request("ana", "a1"))
-        assertEquals("a1", (r.to("ana").last() as PartyMessage.Source).trackKey)
+        assertEquals("a1", r.to("ana").filterIsInstance<PartyMessage.Source>().last().trackKey)
     }
 
     // ---- fila ----
@@ -135,10 +135,10 @@ class PartyMixedLibraryTest {
 
         r.host.onTrackEnded()
         assertEquals(listOf(QueueItem("bia", "b1")), r.host.queueItems())
-        assertEquals("a1", (r.to("ana").last() as PartyMessage.Source).trackKey)
+        assertEquals("a1", r.to("ana").filterIsInstance<PartyMessage.Source>().last().trackKey)
         assertTrue(r.closed.contains(1)) // o fluxo da faixa anterior foi fechado
         r.host.onTrackEnded()
-        assertEquals("b1", (r.to("bia").last() as PartyMessage.Source).trackKey)
+        assertEquals("b1", r.to("bia").filterIsInstance<PartyMessage.Source>().last().trackKey)
         r.host.onTrackEnded() // fila vazia: para
         assertTrue(r.host.queueItems().isEmpty())
         assertEquals(PartyMessage.SourceStop, r.to("bia").last())
@@ -153,7 +153,7 @@ class PartyMixedLibraryTest {
         r.host.onGuestLeft("ana")
         assertTrue(r.host.allEntries().none { it.ownerId == "ana" })
         assertEquals(emptyList<QueueItem>(), r.host.queueItems()) // b1 virou a atual
-        assertEquals("b1", (r.to("bia").last() as PartyMessage.Source).trackKey)
+        assertEquals("b1", r.to("bia").filterIsInstance<PartyMessage.Source>().last().trackKey)
         assertEquals("bia", (r.lastBroadcast().let { b -> r.to(null).filterIsInstance<PartyMessage.Play>().last() }).ownerId)
     }
 
