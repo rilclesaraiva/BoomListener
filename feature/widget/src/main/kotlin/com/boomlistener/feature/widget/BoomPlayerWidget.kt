@@ -146,11 +146,14 @@ private fun ColumnScope.Controls(model: WidgetModel, palette: WidgetPalette, den
     // tem "gosto" (aceso quando ligado, apagado quando desligado) e os três do meio iguais aos dele.
     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         Slot {
-            IconButton(
-                icon(if (model.favorite) BoomIcons.Favorite else BoomIcons.FavoriteBorder, SmallFill),
-                context.getString(R.string.feature_widget_cd_favorite),
-                actionRunCallback<FavoriteAction>(),
-            )
+            // Música de outra pessoa da sala não vai para os favoritos: o espaço fica vazio.
+            if (model.item?.uri?.startsWith("party:") != true) {
+                IconButton(
+                    icon(if (model.favorite) BoomIcons.Favorite else BoomIcons.FavoriteBorder, SmallFill),
+                    context.getString(R.string.feature_widget_cd_favorite),
+                    actionRunCallback<FavoriteAction>(),
+                )
+            }
         }
         Slot { IconButton(icon(BoomIcons.SkipPrevious), context.getString(R.string.feature_widget_cd_previous), actionRunCallback<PreviousAction>()) }
         Slot {

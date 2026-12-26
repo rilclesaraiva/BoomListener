@@ -22,7 +22,6 @@ val LocalPartyActive = compositionLocalOf { false }
  */
 @Composable
 fun BoomTopActions(
-    onOpenDiscover: () -> Unit,
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
     /** Ouvir junto (a party); sem ele o botão não aparece. */
@@ -37,9 +36,6 @@ fun BoomTopActions(
                 Icon(BoomIcons.Group, contentDescription = description)
             }
         }
-    }
-    IconButton(onClick = onOpenDiscover) {
-        Icon(BoomIcons.Discover, contentDescription = stringResource(R.string.core_designsystem_discover))
     }
     IconButton(onClick = onOpenReleases) {
         Icon(BoomIcons.Releases, contentDescription = stringResource(R.string.core_designsystem_releases))

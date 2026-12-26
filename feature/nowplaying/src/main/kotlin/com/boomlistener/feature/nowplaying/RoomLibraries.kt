@@ -4,6 +4,7 @@
 package com.boomlistener.feature.nowplaying
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +101,15 @@ internal sealed interface LibrarySource {
 @Composable
 internal fun ExploreLibrariesMenu(expanded: Boolean, room: RoomPlayerState, onDismiss: () -> Unit, onPick: (LibrarySource) -> Unit) {
     val others = room.people.filter { !it.isSelf }
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    // Cantos bem arredondados e um tom acima do fundo da fila (que tem a mesma cor do menu padrão), com sombra e fio de borda.
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Text(
             stringResource(R.string.feature_nowplaying_explore_title),
             style = MaterialTheme.typography.titleSmall,

@@ -95,7 +95,6 @@ dependencies {
     implementation(project(":feature:history"))
     implementation(project(":feature:profile"))
     implementation(project(":feature:widget"))
-    implementation(project(":feature:discover"))
     implementation(project(":feature:party"))
 
     implementation(libs.androidx.activity.compose)

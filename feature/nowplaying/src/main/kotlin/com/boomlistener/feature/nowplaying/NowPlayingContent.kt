@@ -186,6 +186,7 @@ internal fun NowPlayingContent(
                         }
                     }
                     if (item != null) {
+                        val othersSong = item.uri.startsWith("party:")
                         BoomMoreMenu(
                             actions = listOfNotNull(
                                 // Letra: o mesmo que tocar na capa.
@@ -217,13 +218,14 @@ internal fun NowPlayingContent(
                                     kind = BoomMenuKind.Speed,
                                     page = { SpeedPage(playbackSettings) },
                                 ),
-                                BoomMenuAction(stringResource(R.string.feature_nowplaying_add_to_playlist), kind = BoomMenuKind.AddToPlaylist, page = { BoomAddToPlaylistPage(listOf(item.uri)) }),
+                                // Música de outra pessoa da sala não é da biblioteca daqui: nada de playlist, tags, detalhes nem apagar.
+                                if (!othersSong) BoomMenuAction(stringResource(R.string.feature_nowplaying_add_to_playlist), kind = BoomMenuKind.AddToPlaylist, page = { BoomAddToPlaylistPage(listOf(item.uri)) }) else null,
                                 item.artist?.let { name ->
                                     BoomMenuAction(stringResource(R.string.feature_nowplaying_go_to_artist), kind = BoomMenuKind.GoToArtist) { openArtist(name) }
                                 },
-                                BoomMenuAction(stringResource(R.string.feature_nowplaying_edit_tags), kind = BoomMenuKind.EditTags) { onEditTags(item.uri) },
-                                BoomMenuAction(stringResource(R.string.feature_nowplaying_details), kind = BoomMenuKind.Details, page = { SongDetailsPage(item.uri, item.title) }),
-                                BoomMenuAction(stringResource(R.string.feature_nowplaying_delete_song), kind = BoomMenuKind.Delete, page = { DeleteSongPage(item.title) { deleteSong(item.uri, item.title) } }),
+                                if (!othersSong) BoomMenuAction(stringResource(R.string.feature_nowplaying_edit_tags), kind = BoomMenuKind.EditTags) { onEditTags(item.uri) } else null,
+                                if (!othersSong) BoomMenuAction(stringResource(R.string.feature_nowplaying_details), kind = BoomMenuKind.Details, page = { SongDetailsPage(item.uri, item.title) }) else null,
+                                if (!othersSong) BoomMenuAction(stringResource(R.string.feature_nowplaying_delete_song), kind = BoomMenuKind.Delete, page = { DeleteSongPage(item.title) { deleteSong(item.uri, item.title) } }) else null,
                             ),
                             header = BoomMenuHeader(item.title, item.artist, artwork),
                             onShare = {
@@ -342,8 +344,11 @@ internal fun NowPlayingContent(
                     )
                     }
                     // O coração cheio usa a cor de botão do tema: aqui, a cor da capa (opção de Aparência).
-                    BoomArtworkButtons(seed = artworkColor, enabled = playbackPrefs.artworkButtons) {
-                        FavoriteButton(item.uri)
+                    // Música de outra pessoa da sala não vai para os seus favoritos: sem coração.
+                    if (!item.uri.startsWith("party:")) {
+                        BoomArtworkButtons(seed = artworkColor, enabled = playbackPrefs.artworkButtons) {
+                            FavoriteButton(item.uri)
+                        }
                     }
                     }
 

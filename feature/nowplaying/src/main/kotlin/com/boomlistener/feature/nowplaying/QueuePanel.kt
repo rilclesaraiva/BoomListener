@@ -455,7 +455,8 @@ private fun QueueRow(
                 } else {
                     entry.item.artist ?: unknownArtist
                 }) + (
-                    if (ownerLeft) " • " + stringResource(R.string.feature_nowplaying_owner_left) else entry.item.owner?.let { " • $it" } ?: ""
+                    // Só avisa quando o dono saiu; o nome de quem tem a música aparece na bolinha da capa, não como se fosse do artista.
+                    if (ownerLeft) " • " + stringResource(R.string.feature_nowplaying_owner_left) else ""
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

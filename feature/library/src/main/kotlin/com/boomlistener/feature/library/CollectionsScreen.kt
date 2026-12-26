@@ -106,7 +106,6 @@ internal fun CollectionsScreen(
     onOpenAlbum: (key: String) -> Unit,
     onOpenPlaylist: (id: Long) -> Unit,
     onOpenFavorites: () -> Unit,
-    onOpenDiscover: () -> Unit,
     onOpenParty: (() -> Unit)? = null,
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -179,7 +178,7 @@ internal fun CollectionsScreen(
               LazyColumn(state = listState, contentPadding = padding) {
                 item(key = "pageTitle") {
                     BoomPageTitle(stringResource(R.string.feature_library_collections_title), modifier = Modifier.recedeWhileSelecting(selection)) {
-                        BoomTopActions(onOpenDiscover = onOpenDiscover, onOpenReleases = onOpenReleases, onOpenSettings = onOpenSettings, onOpenParty = onOpenParty)
+                        BoomTopActions(onOpenReleases = onOpenReleases, onOpenSettings = onOpenSettings, onOpenParty = onOpenParty)
                     }
                 }
                 item(key = "chips") {
