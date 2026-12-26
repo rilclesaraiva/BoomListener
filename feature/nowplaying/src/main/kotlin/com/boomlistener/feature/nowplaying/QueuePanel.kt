@@ -161,6 +161,7 @@ internal fun QueuePanel(
     }
 
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        com.boomlistener.core.common.DiagnosticLog.log("fila", "moveu ${from.index} -> ${to.index} (tam=${localQueue.size})")
         if (from.index in localQueue.indices && to.index in localQueue.indices) {
             localQueue = localQueue.toMutableList().apply { add(to.index, removeAt(from.index)) }
         }
@@ -303,10 +304,12 @@ internal fun QueuePanel(
                                             .longPressDraggableHandle(
                                                 enabled = canReorder,
                                                 onDragStarted = {
+                                                    com.boomlistener.core.common.DiagnosticLog.log("fila", "arraste começou: ${entry.item.title} pos=${localQueue.indexOfFirst { it.key == entry.key }} canReorder=$canReorder")
                                                     dragging = true
                                                     dragStartPosition = localQueue.indexOfFirst { it.key == entry.key }
                                                 },
                                                 onDragStopped = {
+                                                    com.boomlistener.core.common.DiagnosticLog.log("fila", "arraste terminou: ${entry.item.title}")
                                                     dragging = false
                                                     val end = localQueue.indexOfFirst { it.key == entry.key }
                                                     if (dragStartPosition >= 0 && end >= 0 && dragStartPosition != end) {
@@ -405,6 +408,11 @@ private fun QueueRow(
     menuActions: List<BoomMenuAction>,
 ) {
     val menuOpen = remember { mutableStateOf(false) }
+    // TEMPORÁRIO (sai antes de qualquer release): a linha é recriada no meio do arraste?
+    androidx.compose.runtime.DisposableEffect(entry.key) {
+        com.boomlistener.core.common.DiagnosticLog.log("fila", "linha entrou: ${entry.item.title}")
+        onDispose { com.boomlistener.core.common.DiagnosticLog.log("fila", "linha saiu: ${entry.item.title}") }
+    }
     // Dedo no puxador = arrastar; aí segurar não abre o menu.
     val handlePressed = remember { mutableStateOf(false) }
     val sizePx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
