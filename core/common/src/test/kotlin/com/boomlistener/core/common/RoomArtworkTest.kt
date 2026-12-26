@@ -25,8 +25,20 @@ class RoomArtworkTest {
 
     @Test
     fun guardaSoAsMaisRecentes() {
-        repeat(80) { RoomArtwork.put("party:a:$it", byteArrayOf(it.toByte())) }
+        repeat(450) { RoomArtwork.put("party:a:$it", byteArrayOf(it.toByte())) }
         assertNull(RoomArtwork.get("party:a:0"))
-        assertArrayEquals(byteArrayOf(79), RoomArtwork.get("party:a:79"))
+        assertArrayEquals(byteArrayOf(449.toByte()), RoomArtwork.get("party:a:449"))
+    }
+
+    @Test
+    fun carimboMudaSoQuandoACapaDaFaixaChega() {
+        val a = RoomArtwork.uri("ana", "a")
+        val b = RoomArtwork.uri("ana", "b")
+        assertEquals(0, RoomArtwork.stamp(a))
+        RoomArtwork.put(a, byteArrayOf(1))
+        val stampA = RoomArtwork.stamp(a)
+        RoomArtwork.put(b, byteArrayOf(2)) // outra capa chega: a chave de "a" não muda
+        assertEquals(stampA, RoomArtwork.stamp(a))
+        assertEquals(true, RoomArtwork.stamp(b) > stampA)
     }
 }
