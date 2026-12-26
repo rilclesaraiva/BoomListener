@@ -161,7 +161,6 @@ fun BoomSwipeActions(
     }
 }
 
-private fun Modifier.matchParentSize(): Modifier = this.fillMaxSize()
 
 /** Quanto da largura precisa ser puxado para valer. */
 private const val TRIGGER_FRACTION = 0.3f
