@@ -456,6 +456,30 @@ class PartyMixedLibraryTest {
     }
 
     @Test
+    fun convidadoQueExploraBibliotecaRecebeCapasPedidasAoDono_ECacheadasVaoDireto() {
+        val r = room()
+        fromGuest(r.host, "bia", PartyMessage.WantCovers(listOf(QueueItem("ana", "a2"), QueueItem("ana", "a3"))))
+        assertTrue(PartyMessage.NeedCover("a2") in r.to("ana")) // a faixa não está na fila, mas foi pedida ao dono
+        val png = byteArrayOf(5, 6)
+        fromGuest(r.host, "ana", PartyMessage.Cover("ana", "a2", png))
+        assertEquals(PartyMessage.Cover("ana", "a2", png), r.to(null).filterIsInstance<PartyMessage.Cover>().single())
+        // Quem pergunta depois recebe só ele, sem pedir de novo ao dono.
+        val asked = r.to("ana").filterIsInstance<PartyMessage.NeedCover>().size
+        fromGuest(r.host, "ana", PartyMessage.WantCovers(listOf(QueueItem("ana", "a2"))))
+        assertEquals(asked, r.to("ana").filterIsInstance<PartyMessage.NeedCover>().size)
+        fromGuest(r.host, "bia", PartyMessage.WantCovers(listOf(QueueItem("ana", "a2"))))
+        assertEquals(PartyMessage.Cover("ana", "a2", png), r.to("bia").filterIsInstance<PartyMessage.Cover>().last())
+    }
+
+    @Test
+    fun pedidoDeCapaDeQuemNaoEstaNaSalaOuDeDonoAusenteEIgnorado() {
+        val r = room()
+        fromGuest(r.host, "intruso", PartyMessage.WantCovers(listOf(QueueItem("ana", "a2"))))
+        fromGuest(r.host, "bia", PartyMessage.WantCovers(listOf(QueueItem("fantasma", "x1"))))
+        assertTrue(r.sent.none { it.second is PartyMessage.NeedCover })
+    }
+
+    @Test
     fun capaQueNinguemPediuOuGrandeDemaisEhIgnorada() {
         val r = room()
         r.host.request("ana", "a2")

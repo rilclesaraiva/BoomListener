@@ -12,6 +12,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -27,7 +31,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -247,20 +250,31 @@ private fun RoomIdleMiniPlayer(room: RoomPlayerState) {
             onDismiss = { exploring = null },
         )
     }
-    Surface(
+    // Mesmo cartão, mesmas margens e mesma altura do mini player normal (capa de 48 dp, linha fina embaixo).
+    BoomArtworkSurface(
+        seed = null,
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clickable(onClickLabel = stringResource(R.string.feature_nowplaying_explore_title)) { menu = true },
     ) {
-        Box {
+        Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clickable(onClickLabel = stringResource(R.string.feature_nowplaying_explore_title)) { menu = true }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
             ) {
-                Column(Modifier.weight(1f)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    Icon(BoomIcons.Group, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     Text(
                         text = stringResource(R.string.feature_nowplaying_room_idle_title),
                         style = MaterialTheme.typography.titleSmall,
@@ -274,14 +288,18 @@ private fun RoomIdleMiniPlayer(room: RoomPlayerState) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                RoomAvatarStack(shown.people, ring = MaterialTheme.colorScheme.secondaryContainer)
+                // O painel abre ancorado às bolinhas, no lado direito.
+                Box {
+                    RoomAvatarStack(shown.people, ring = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    ExploreLibrariesMenu(
+                        expanded = menu,
+                        room = room,
+                        onDismiss = { menu = false },
+                        onPick = { menu = false; exploring = it },
+                    )
+                }
             }
-            ExploreLibrariesMenu(
-                expanded = menu,
-                room = room,
-                onDismiss = { menu = false },
-                onPick = { menu = false; exploring = it },
-            )
+            Spacer(Modifier.height(10.dp))
         }
     }
 }

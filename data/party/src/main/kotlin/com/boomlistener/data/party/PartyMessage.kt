@@ -67,6 +67,9 @@ sealed interface PartyMessage {
     /** O anfitrião pede ao dono da faixa [trackKey] a capa dela (pequena, para o player de todos). */
     data class NeedCover(val trackKey: String) : PartyMessage
 
+    /** Um convidado pede ao anfitrião as capas de faixas que está olhando em "Explorar bibliotecas" (dono e faixa de cada uma). */
+    data class WantCovers(val items: List<QueueItem>) : PartyMessage
+
     /** A capa (JPEG pequeno) da faixa [trackKey] de [ownerId]; o dono manda ao anfitrião e o anfitrião repassa a todos. */
     class Cover(val ownerId: String, val trackKey: String, val data: ByteArray) : PartyMessage {
         override fun equals(other: Any?) = other is Cover && ownerId == other.ownerId && trackKey == other.trackKey && data.contentEquals(other.data)
@@ -109,6 +112,9 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Start -> JSONObject().put("t", "start").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Control -> JSONObject().put("t", "ctl").put("a", action.name.lowercase()).put("p", positionMs)
     is PartyMessage.NeedCover -> JSONObject().put("t", "needcover").put("k", trackKey)
+    is PartyMessage.WantCovers -> JSONObject().put("t", "wantcovers").put("q",
+        JSONArray().apply { items.forEach { put(JSONObject().put("o", it.ownerId).put("k", it.trackKey)) } },
+    )
     is PartyMessage.Cover -> JSONObject().put("t", "cover").put("o", ownerId).put("k", trackKey)
         .put("d", java.util.Base64.getEncoder().encodeToString(data))
     is PartyMessage.Photo -> JSONObject().put("t", "photo").put("o", ownerId)
@@ -158,6 +164,9 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "ctl" -> PartyMessage.Control(ControlAction.valueOf(o.getString("a").uppercase()), o.optLong("p", 0L))
         "photo" -> PartyMessage.Photo(o.optString("o", ""), java.util.Base64.getDecoder().decode(o.getString("d")))
         "needcover" -> PartyMessage.NeedCover(o.getString("k"))
+        "wantcovers" -> PartyMessage.WantCovers(
+            o.getJSONArray("q").let { arr -> (0 until arr.length()).map { QueueItem(arr.getJSONObject(it).getString("o"), arr.getJSONObject(it).getString("k")) } },
+        )
         "cover" -> PartyMessage.Cover(o.optString("o", ""), o.getString("k"), java.util.Base64.getDecoder().decode(o.getString("d")))
         "mv" -> PartyMessage.MoveQueued(o.getInt("f"), o.getInt("o"))
         "votes" -> PartyMessage.SkipVotes(o.getInt("n"), o.getInt("m"))

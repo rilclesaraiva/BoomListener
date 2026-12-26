@@ -290,6 +290,7 @@ internal fun QueuePanel(
                                 entry = entry,
                                 isCurrent = isCurrent,
                                 inRoom = inRoom,
+                                people = room.people,
                                 viewModel = viewModel,
                                 onClick = { viewModel.playQueueItem(playerIndexOf(entry)) },
                                 // Puxador ao lado da capa: segurar e arrastar
@@ -397,6 +398,7 @@ private fun QueueRow(
     entry: QueueEntry,
     isCurrent: Boolean,
     inRoom: Boolean,
+    people: List<com.boomlistener.core.player.RoomPerson>,
     viewModel: NowPlayingViewModel,
     onClick: () -> Unit,
     dragHandle: @Composable () -> Unit,
@@ -435,7 +437,11 @@ private fun QueueRow(
                                 .offset(x = 4.dp, y = 4.dp)
                                 .background(if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer, CircleShape)
                                 .padding(2.dp),
-                        ) { BoomAvatar(owner, size = 18.dp) }
+                        ) {
+                            // A foto de perfil da pessoa (a inicial só quando ela não mandou foto).
+                            val person = people.firstOrNull { it.name == owner }
+                            if (person != null) PersonAvatar(person, 18.dp) else BoomAvatar(owner, size = 18.dp)
+                        }
                     }
                 }
             }

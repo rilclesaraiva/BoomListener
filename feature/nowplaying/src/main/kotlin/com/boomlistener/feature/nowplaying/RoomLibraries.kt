@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import com.boomlistener.core.designsystem.component.BoomListArtworkSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -179,6 +183,15 @@ internal fun RoomLibrarySheet(
     }
     val scope = rememberCoroutineScope()
     val undoHost = remember { BoomUndoHost(scope) }
+    val viewModel = nowPlayingViewModel()
+    val listState = rememberLazyListState()
+    val coverSizePx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
+    // As capas das outras bibliotecas só chegam quando pedidas: pede as da parte da lista que está na tela.
+    val firstVisible by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    LaunchedEffect(shown, firstVisible) {
+        val window = shown.drop(firstVisible).take(24).map { it.uri }
+        if (window.isNotEmpty()) viewModel.requestRoomCovers(window)
+    }
     val addedMessage = stringResource(R.string.feature_nowplaying_explore_added)
     val undoLabel = stringResource(R.string.feature_nowplaying_explore_undo)
 
@@ -214,12 +227,12 @@ internal fun RoomLibrarySheet(
                         modifier = Modifier.padding(24.dp),
                     )
                 }
-                LazyColumn(Modifier.weight(1f, fill = false)) {
+                LazyColumn(Modifier.weight(1f, fill = false), state = listState) {
                     items(shown, key = { it.ownerId + "|" + it.uri }) { entry ->
                         val inQueue = entry.uri in queued || entry.uri in added
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            leadingContent = { BoomArtwork(image = null, fallbackText = entry.title) },
+                            leadingContent = { BoomArtwork(image = rememberArtwork(viewModel, entry.uri, coverSizePx), fallbackText = entry.title) },
                             headlineContent = { Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 Text(

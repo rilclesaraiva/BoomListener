@@ -163,6 +163,11 @@ internal class NowPlayingViewModel(
         RoomPlaybackHooks.source.value?.addOwn(uri)
     }
 
+    /** "Explorar bibliotecas": pede as capas das músicas que aparecem na lista (elas só chegam quando pedidas). */
+    fun requestRoomCovers(uris: List<String>) {
+        RoomPlaybackHooks.source.value?.requestCovers(uris)
+    }
+
     /** Desfaz [addToRoom]: tira da fila a última música com esse endereço (se ainda estiver nela). */
     fun undoAddToRoom(uri: String) {
         val room = RoomPlaybackHooks.source.value ?: return

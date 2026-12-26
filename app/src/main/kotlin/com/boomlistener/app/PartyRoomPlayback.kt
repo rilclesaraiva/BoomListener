@@ -159,6 +159,16 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
 
     override fun addOwn(uri: String) = addOwnAt(uri, -1)
 
+    override fun requestCovers(uris: List<String>) {
+        val items = uris.mapNotNull { uri ->
+            if (!uri.startsWith("party:")) return@mapNotNull null
+            val rest = uri.removePrefix("party:")
+            val split = rest.indexOf(':')
+            if (split > 0) com.boomlistener.data.party.QueueItem(rest.substring(0, split), rest.substring(split + 1)) else null
+        }
+        if (items.isNotEmpty()) engine.requestCovers(items)
+    }
+
     /** Música minha entra pelo endereço do meu aparelho; a de outra pessoa (`party:<dono>:<faixa>`), por dono e faixa. */
     override fun addOwnAt(uri: String, position: Int) {
         if (uri.startsWith("party:")) {

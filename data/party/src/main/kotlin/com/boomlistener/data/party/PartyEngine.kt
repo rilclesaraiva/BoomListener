@@ -325,6 +325,12 @@ class PartyEngine(
         guest?.request(ownerId, trackKey, position)
     }
 
+    /** Pede as capas das faixas [items] (de outras bibliotecas) que a pessoa está olhando em "Explorar bibliotecas". */
+    fun requestCovers(items: List<QueueItem>) {
+        host?.let { it.wantBrowseCovers(selfId, items); return }
+        guest?.wantCovers(items)
+    }
+
     /** Onde a música da sala está agora, pelo áudio que esta pessoa ouve. */
     fun positionMs(): Long = audio?.positionMs() ?: 0L
 

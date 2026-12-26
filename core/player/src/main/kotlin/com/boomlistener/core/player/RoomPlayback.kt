@@ -88,6 +88,9 @@ interface RoomPlayback {
     /** Pede à fila da sala uma música desta biblioteca (pelo endereço dela). */
     fun addOwn(uri: String)
 
+    /** Pede as capas das músicas [uris] (endereços `party:<dono>:<faixa>`) que estão aparecendo em "Explorar bibliotecas". */
+    fun requestCovers(uris: List<String>) {}
+
     /** Igual a [addOwn], mas entra na posição [position] da fila (0 = a próxima). Quem não pode reordenar cai no fim. */
     fun addOwnAt(uri: String, position: Int) = addOwn(uri)
 }

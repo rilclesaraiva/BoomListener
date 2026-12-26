@@ -326,6 +326,7 @@ class PartyHostController(
                 val canPlace = guest in present && controlDecision(ControlAction.MOVE, present.size, guestControl) == ControlDecision.Do
                 request(message.ownerId, message.trackKey, if (canPlace) message.position else -1)
             }
+            is PartyMessage.WantCovers -> wantBrowseCovers(guest, message.items)
             is PartyMessage.Photo -> storePhoto(guest, message.data)
             is PartyMessage.Cover -> storeCover(guest, message.trackKey, message.data) // o dono vem da conexão, nunca do que ele escreve
             is PartyMessage.MoveQueued -> synchronized(lock) {
@@ -462,6 +463,36 @@ class PartyHostController(
         wantCovers()
     }
 
+    /** Capas de músicas que alguém está olhando em "Explorar bibliotecas" (as mais recentes pedidas; as da fila têm prioridade). */
+    private val browseWanted = LinkedHashSet<Pair<String, String>>()
+
+    /**
+     * [from] (um convidado, ou o próprio anfitrião) olha as músicas [items] de outras bibliotecas: as capas que o
+     * anfitrião já tem vão direto a quem pediu; as que faltam são pedidas aos donos pelo mesmo caminho das da fila,
+     * e a resposta é repassada a todos.
+     */
+    fun wantBrowseCovers(from: String, items: List<QueueItem>) {
+        synchronized(lock) {
+            if (from != selfId && from !in present) return
+            for (item in items.take(MAX_BROWSE_COVERS)) {
+                val who = item.ownerId
+                if (who != selfId && who !in present) continue
+                val have = covers[coverId(who, item.trackKey)]
+                if (have != null) {
+                    if (have.isNotEmpty()) {
+                        if (from == selfId) { if (who != selfId) onCover(who, item.trackKey, have) }
+                        else transport.sendTo(from, PartyMessage.Cover(who, item.trackKey, have).toJson().toByteArray())
+                    }
+                    continue
+                }
+                val pair = who to item.trackKey
+                browseWanted.remove(pair); browseWanted.add(pair)
+                while (browseWanted.size > MAX_BROWSE_COVERS) browseWanted.remove(browseWanted.first())
+            }
+            wantCovers()
+        }
+    }
+
     private fun coverId(ownerId: String, key: String) = "$ownerId\u0000$key"
 
     /** Pede aos donos as capas que faltam (faixa atual e fila) e esquece as de faixas que saíram. */
@@ -469,6 +500,7 @@ class PartyHostController(
         val wanted = buildList {
             trackKey?.let { add(owner to it) }
             queue.forEach { add(it.ownerId to it.trackKey) }
+            addAll(browseWanted)
         }.distinct()
         val ids = wanted.map { coverId(it.first, it.second) }.toSet()
         covers.keys.retainAll(ids)
@@ -633,6 +665,12 @@ class PartyGuestController(
         send(PartyMessage.Photo(selfId, data).toJson().toByteArray())
     }
 
+    /** Pede ao anfitrião as capas das faixas [items] (de outras bibliotecas) que estou olhando. */
+    fun wantCovers(items: List<QueueItem>) {
+        if (items.isEmpty()) return
+        send(PartyMessage.WantCovers(items.take(MAX_BROWSE_COVERS)).toJson().toByteArray())
+    }
+
     fun sendCover(key: String, data: ByteArray) {
         send(PartyMessage.Cover(selfId, key, data).toJson().toByteArray())
     }
@@ -773,6 +811,9 @@ class PartyGuestController(
 
 /** Quantas capas podem estar pedidas e ainda sem resposta ao mesmo tempo. */
 const val COVER_IN_FLIGHT = 12
+
+/** Quantas capas de "Explorar bibliotecas" o anfitrião segura de uma vez. */
+const val MAX_BROWSE_COVERS = 60
 
 /** Foto de perfil maior que isto não vai à sala (o cartão é de 128 px, uns poucos KB). */
 const val MAX_PHOTO_BYTES = 40_000
