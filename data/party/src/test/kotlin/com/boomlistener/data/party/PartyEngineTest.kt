@@ -155,6 +155,21 @@ class PartyEngineTest {
     }
 
     @Test
+    fun pausaLocalDoAnfitriaoNaoPausaASala() = runTest {
+        val rig = Rig(this, listOf(entry("a")))
+        rig.engine.create()
+        rig.engine.request("host", "a")
+        rig.engine.setLocalPaused(true) // o Android tirou o foco (ligação): só o som daqui para
+        assertTrue(rig.audios.single().pausedNow)
+        assertTrue(rig.engine.localPaused.value)
+        assertEquals(NowPlaying("host", "a", true), rig.engine.nowPlaying.value) // a sala segue tocando para os outros
+        rig.engine.setPlaying(true) // "tocar" depois disso volta só daqui, sem mexer na sala
+        assertTrue(!rig.engine.localPaused.value)
+        assertEquals(NowPlaying("host", "a", true), rig.engine.nowPlaying.value)
+        rig.engine.leave()
+    }
+
+    @Test
     fun codigoNovoAvisaQuemEstaDentro() = runTest {
         val rig = Rig(this, emptyList())
         rig.engine.create()

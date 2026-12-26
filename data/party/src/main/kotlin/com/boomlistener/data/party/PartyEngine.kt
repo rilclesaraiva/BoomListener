@@ -146,7 +146,7 @@ class PartyEngine(
             onQueueChanged = { _queue.value = it },
             onNowPlaying = { _nowPlaying.value = it },
             localGuestId = LOCAL_ID,
-            onNeedOwnCover = { key -> scope.launch { coverProvider(key)?.let { host?.onOwnCover(key, it) } } },
+            onNeedOwnCover = { key -> scope.launch { host?.onOwnCover(key, coverProvider(key) ?: ByteArray(0)) } }, // vazio = sem capa
             onCover = ::onCoverReceived,
         )
         // O que o convidado "de volta para casa" fala (hoje só o "pronto") vai direto ao anfitrião.
@@ -204,7 +204,7 @@ class PartyEngine(
             onSettings = { _guestControl.value = it },
             onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) },
             onHolding = ::onHolding,
-            onNeedCover = { key -> scope.launch { coverProvider(key)?.let { guest?.sendCover(key, it) } } },
+            onNeedCover = { key -> scope.launch { guest?.sendCover(key, coverProvider(key) ?: ByteArray(0)) } }, // vazio = sem capa
             onCover = ::onCoverReceived,
         )
         guest = controller
@@ -324,10 +324,21 @@ class PartyEngine(
      * deixa (2 pessoas), também; quando não deixa (3 ou mais), pausa só para si e ao voltar entra na posição da sala.
      */
     fun setPlaying(play: Boolean) {
+        if (play && _localPaused.value) { setLocalPaused(false); return } // estava pausado só aqui (ligação, outro app): volta só aqui
         if (host != null || pausesForEveryone()) { if (play) resume() else pause(); return }
         val g = guest ?: return
         if (play) g.resumeLocal() else g.pauseLocal()
         _localPaused.value = !play
+    }
+
+    /**
+     * Pausa ou retoma só o som deste aparelho, a sala segue (o anfitrião também: os outros continuam ouvindo). Usado
+     * quando o Android tira o foco de áudio (ligação, outro app). Quem pausou a sala toda não passa por aqui.
+     */
+    fun setLocalPaused(paused: Boolean) {
+        val g = guest ?: local ?: return
+        if (paused) g.pauseLocal() else g.resumeLocal()
+        _localPaused.value = paused
     }
 
     /** Neste aparelho, pausar mexe na sala toda? */

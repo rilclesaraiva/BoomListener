@@ -47,6 +47,9 @@ object PartyData {
         coverReader = reader
     }
 
+    /** A capa (JPEG pequeno) de uma música desta pessoa, para a notificação da sala; `null` se não tem ou ainda não há leitor. */
+    suspend fun readOwnCover(uri: String): ByteArray? = coverReader?.invoke(uri)
+
     fun engine(context: Context): PartyEngine =
         instance ?: synchronized(this) {
             instance ?: createEngine(context.applicationContext).also { instance = it }

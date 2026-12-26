@@ -374,14 +374,19 @@ class PartyMixedLibraryTest {
     }
 
     @Test
-    fun capasSoSaoPedidasParaAsProximasDaFila() {
+    fun capasDaFilaToda_PedidasAosPoucos_ComVagaLiberadaPorCapaOuPorSemCapa() {
         val r = T()
         r.host.onGuestConnected("ana")
         fromGuest(r.host, "ana", PartyMessage.Catalog((1..40).map { entry("ana", "m$it") }))
         (1..40).forEach { r.host.request("ana", "m$it") } // m1 toca, m2..m40 na fila (o Mix manda centenas)
-        val asked = r.to("ana").filterIsInstance<PartyMessage.NeedCover>().map { it.trackKey }.toSet()
-        assertEquals(1 + COVER_QUEUE_AHEAD, asked.size)
-        assertTrue("m1" in asked && "m2" in asked && "m40" !in asked)
+        fun asked() = r.to("ana").filterIsInstance<PartyMessage.NeedCover>().map { it.trackKey }.toSet()
+        assertEquals(COVER_IN_FLIGHT, asked().size) // não pede tudo de uma vez
+        assertTrue("m1" in asked() && "m40" !in asked())
+        fromGuest(r.host, "ana", PartyMessage.Cover("ana", "m1", byteArrayOf(1)))
+        assertEquals(COVER_IN_FLIGHT + 1, asked().size) // chegou uma: pede a seguinte
+        fromGuest(r.host, "ana", PartyMessage.Cover("ana", "m2", ByteArray(0))) // "sem capa" também libera a vaga
+        assertEquals(COVER_IN_FLIGHT + 2, asked().size)
+        assertTrue(r.to(null).filterIsInstance<PartyMessage.Cover>().none { it.data.isEmpty() }) // o vazio não vai aos outros
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -253,8 +254,52 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** Aponta a sessão para a sala enquanto ela está aberta, e de volta ao player normal quando fecha. */
+    // Foco de áudio da sala: o ExoPlayer cuida disso no solo, mas o som da sala sai de um AudioTrack próprio e não pedia
+    // foco, então uma ligação ou outro app tocando não pausava a música. Perder o foco pausa só neste aparelho.
+    private var roomFocus: AudioFocusRequest? = null
+    private var roomHeard = false // a sala está tocando neste aparelho (último estado)
+    private var roomFocusLost = false // pausei por perda temporária: volto quando o foco voltar
+    private val roomFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        val source = RoomPlaybackHooks.source.value ?: return@OnAudioFocusChangeListener
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> if (roomFocusLost) { roomFocusLost = false; source.setLocalPaused(false) }
+            AudioManager.AUDIOFOCUS_LOSS -> { roomFocusLost = false; source.setLocalPaused(true); abandonRoomFocus() }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (roomHeard) { roomFocusLost = true; source.setLocalPaused(true) }
+            }
+        }
+    }
+
+    private fun updateRoomFocus(state: RoomPlayerState) {
+        roomHeard = state.active && state.isPlaying
+        val manager = getSystemService(AudioManager::class.java) ?: return
+        if (state.active && state.isPlaying) {
+            if (roomFocus != null) return
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                .setOnAudioFocusChangeListener(roomFocusListener, tickHandler)
+                .build()
+            if (manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) roomFocus = request
+        } else if (!state.active || !roomFocusLost) {
+            abandonRoomFocus()
+        }
+    }
+
+    private fun abandonRoomFocus() {
+        val request = roomFocus ?: return
+        roomFocus = null
+        roomFocusLost = false
+        getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(request)
+    }
+
     private fun applyRoom(state: RoomPlayerState) {
         trackRoomListening(state)
+        updateRoomFocus(state)
         val session = mediaSession ?: return
         if (state.active) {
             val source = RoomPlaybackHooks.source.value ?: return

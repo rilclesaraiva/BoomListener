@@ -14,11 +14,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * lugar do MediaStore. Guarda só as mais recentes.
  */
 object RoomArtwork {
-    private const val MAX_ENTRIES = 64
+    private const val MAX_ENTRIES = 400
 
     private val covers = object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > MAX_ENTRIES
     }
+    private val stamps = HashMap<String, Int>()
     private val _version = MutableStateFlow(0)
 
     /** Sobe a cada capa nova, para as telas lerem de novo. */
@@ -27,14 +28,22 @@ object RoomArtwork {
     fun uri(ownerId: String, trackKey: String) = "party:$ownerId:$trackKey"
 
     fun put(uri: String, bytes: ByteArray) {
-        synchronized(covers) { covers[uri] = bytes }
-        _version.value += 1
+        val next = _version.value + 1
+        synchronized(covers) { covers[uri] = bytes; stamps[uri] = next }
+        _version.value = next
     }
 
     fun get(uri: String): ByteArray? = synchronized(covers) { covers[uri] }
 
+    /**
+     * Carimbo desta capa: muda só quando a capa **desta** faixa chega (0 enquanto não chegou). Quem desenha usa isto na
+     * chave da memória de capas; com o contador geral [version], cada capa que chegava (centenas num Mix) trocava a chave
+     * de todas e a capa que toca era carregada de novo, piscando (registros de 25/12/2026).
+     */
+    fun stamp(uri: String): Int = synchronized(covers) { stamps[uri] ?: 0 }
+
     fun clear() {
-        synchronized(covers) { covers.clear() }
+        synchronized(covers) { covers.clear(); stamps.clear() }
         _version.value += 1
     }
 }

@@ -30,6 +30,22 @@ import kotlinx.coroutines.flow.stateIn
  */
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 internal class PartyRoomPlayback(private val engine: PartyEngine, private val scope: CoroutineScope) : RoomPlayback {
+    /** Capas das minhas músicas já lidas (só a que toca é lida; fica a última). */
+    private val ownCovers = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    private val ownAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val ownCoverVersion = MutableStateFlow(0)
+
+    private fun loadOwnCover(uri: String) {
+        if (!ownAsked.add(uri)) return
+        scope.launch {
+            val data = com.boomlistener.data.party.PartyData.readOwnCover(uri)
+            if (data == null) { ownAsked.remove(uri); return@launch }
+            if (ownCovers.size >= 8) { ownCovers.clear(); ownAsked.clear(); ownAsked.add(uri) }
+            ownCovers[uri] = data
+            ownCoverVersion.value += 1
+        }
+    }
+
     /** Posição pedida na barra, mostrada (parada, como "carregando") até o som chegar nela. */
     private val seeking = MutableStateFlow(false)
     @Volatile private var seekTarget = 0L
@@ -84,10 +100,15 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
                 )
             } else room
         }
-        // Capas de outras pessoas chegam depois da música: entram na notificação quando chegam.
-        .combine(com.boomlistener.core.common.RoomArtwork.version) { st, _ ->
+        // Capas de outras pessoas chegam depois da música: entram na notificação quando chegam. As das minhas músicas
+        // eu mesmo leio (na sala o player não é o ExoPlayer, que tiraria a capa de dentro do arquivo).
+        .combine(com.boomlistener.core.common.RoomArtwork.version) { st, _ -> st }
+        .combine(ownCoverVersion) { st, _ ->
+            st.items.firstOrNull()?.item?.uri?.takeIf { !it.startsWith("party:") }?.let(::loadOwnCover)
             st.copy(items = st.items.map { item ->
-                if (item.item.uri.startsWith("party:")) item.copy(artwork = com.boomlistener.core.common.RoomArtwork.get(item.item.uri)) else item
+                val uri = item.item.uri
+                if (uri.startsWith("party:")) item.copy(artwork = com.boomlistener.core.common.RoomArtwork.get(uri))
+                else item.copy(artwork = ownCovers[uri])
             })
         }
         .stateIn(scope, SharingStarted.Eagerly, RoomPlayerState())
@@ -95,6 +116,8 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
     override fun positionMs(): Long = if (seeking.value) seekTarget else engine.positionMs()
 
     override fun setPlaying(playing: Boolean) = engine.setPlaying(playing)
+
+    override fun setLocalPaused(paused: Boolean) = engine.setLocalPaused(paused)
 
     override fun seekTo(positionMs: Long) {
         seekTarget = positionMs

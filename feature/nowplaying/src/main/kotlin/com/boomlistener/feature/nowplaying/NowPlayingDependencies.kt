@@ -44,7 +44,9 @@ internal fun rememberArtwork(viewModel: NowPlayingViewModel, uri: String?, sizeP
     // que chegava da sala trocava a chave de todas e a capa da música atual era carregada de novo, piscando).
     val roomVersion by viewModel.libraryVersion.collectAsStateWithLifecycle()
     val tagsVersion by viewModel.tagsVersion.collectAsStateWithLifecycle()
-    val version = if (uri?.startsWith("party:") == true) roomVersion else tagsVersion
+    // Música da sala: a chave muda só quando a capa dela chega (roomVersion só faz recompor); as outras capas que chegam
+    // não mexem nela.
+    val version = if (uri?.startsWith("party:") == true) { roomVersion; com.boomlistener.core.common.RoomArtwork.stamp(uri) } else tagsVersion
     val cacheKey = "$uri|$sizePx|$version"
     // Capa já vista começa pronta (da memória), sem passar pela inicial: ao
     // trocar a fila (ex.: aleatório), o carrossel monta a página de novo e a

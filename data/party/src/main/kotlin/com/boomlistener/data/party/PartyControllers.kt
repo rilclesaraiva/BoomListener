@@ -269,6 +269,7 @@ class PartyHostController(
             publishCatalog()
             publishQueue()
             for ((id, data) in covers) {
+                if (data.isEmpty()) continue
                 val (who, key) = id.split('\u0000', limit = 2)
                 transport.sendTo(guest, PartyMessage.Cover(who, key, data).toJson().toByteArray())
             }
@@ -452,16 +453,19 @@ class PartyHostController(
     private fun wantCovers() {
         val wanted = buildList {
             trackKey?.let { add(owner to it) }
-            // Só as próximas: com a fila inteira (o Mix traz centenas) o guarda de capas do aparelho enchia e jogava fora
-            // a da música que toca, e cada capa nova ainda mandava redesenhar todas as outras.
-            queue.take(COVER_QUEUE_AHEAD).forEach { add(it.ownerId to it.trackKey) }
+            queue.forEach { add(it.ownerId to it.trackKey) }
         }.distinct()
         val ids = wanted.map { coverId(it.first, it.second) }.toSet()
         covers.keys.retainAll(ids)
         coverAsked.retainAll(ids)
+        // A fila toda tem capa, mas aos poucos (no máximo COVER_IN_FLIGHT pedidos sem resposta, na ordem da fila): um Mix
+        // com centenas de músicas pedia tudo de uma vez e entupia o canal. Cada capa que chega pede as seguintes.
+        var inFlight = coverAsked.count { it !in covers }
         for ((who, key) in wanted) {
             val id = coverId(who, key)
-            if (id in covers || !coverAsked.add(id)) continue
+            if (id in covers || id in coverAsked) continue
+            if (inFlight >= COVER_IN_FLIGHT) break
+            coverAsked.add(id); inFlight++
             if (who == selfId) onNeedOwnCover(key)
             else transport.sendTo(who, PartyMessage.NeedCover(key).toJson().toByteArray())
         }
@@ -475,8 +479,10 @@ class PartyHostController(
             val id = coverId(ownerId, key)
             if (id !in coverAsked || data.size > MAX_COVER_BYTES) return // ninguém pediu essa, ou grande demais
             covers[id] = data
+            if (data.isEmpty()) { wantCovers(); return } // "esta música não tem capa": resposta, mas nada a mostrar; pede as seguintes
             transport.broadcast(PartyMessage.Cover(ownerId, key, data).toJson().toByteArray())
             if (ownerId != selfId) onCover(ownerId, key, data)
+            wantCovers() // uma resposta liberou vaga: pede as próximas capas da fila
         }
     }
 }
@@ -710,5 +716,5 @@ class PartyGuestController(
     }
 }
 
-/** Quantas músicas da fila (além da que toca) têm a capa pedida de antemão. */
-const val COVER_QUEUE_AHEAD = 8
+/** Quantas capas podem estar pedidas e ainda sem resposta ao mesmo tempo. */
+const val COVER_IN_FLIGHT = 12

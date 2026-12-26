@@ -50,6 +50,12 @@ interface RoomPlayback {
 
     fun setPlaying(playing: Boolean)
 
+    /**
+     * Pausa ou retoma só neste aparelho, sem mexer na sala (nem quando [setPlaying] pausaria todos): é o que o foco
+     * de áudio do Android usa (ligação, outro app tocando). Sem isto, a chamada pausava a música de todo mundo.
+     */
+    fun setLocalPaused(paused: Boolean) = setPlaying(!paused)
+
     fun seekTo(positionMs: Long)
 
     /** Passa para a próxima da fila da sala. */
