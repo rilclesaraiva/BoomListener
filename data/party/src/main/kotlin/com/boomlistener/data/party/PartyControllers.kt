@@ -134,7 +134,11 @@ class PartyHostController(
 
     /** A faixa acabou (quem toca avisa): passa para a próxima da fila, ou para. */
     fun onTrackEnded() {
-        synchronized(lock) { advance() }
+        // TEMPORÁRIO (sai antes de qualquer release): quem mandou avançar, e onde a faixa estava (perto de 0 = fim falso).
+        synchronized(lock) {
+            com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: fim da faixa avisado pelo áudio fluxo=$stream pos=${expectedPositionMs(anchorPos, anchorAt, now(), playing)} fila=${queue.size}")
+            advance()
+        }
     }
 
     private fun hasPlayableNext(): Boolean = queue.any { next ->
@@ -143,7 +147,10 @@ class PartyHostController(
 
     /** Pular por pedido (botão de próxima): sem outra música na fila não faz nada, como no player solo. */
     fun skip() {
-        synchronized(lock) { if (hasPlayableNext()) advance() }
+        synchronized(lock) {
+            com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: pedido de pular (botão) fila=${queue.size}")
+            if (hasPlayableNext()) advance()
+        }
     }
 
     private fun advance() {
@@ -315,10 +322,13 @@ class PartyHostController(
                     ControlAction.PAUSE -> pause(positionMs())
                     ControlAction.RESUME -> resume(positionMs())
                     ControlAction.SEEK -> seek(m.positionMs.coerceAtLeast(0L))
-                    ControlAction.SKIP -> if (hasPlayableNext()) advance()
+                    ControlAction.SKIP -> if (hasPlayableNext()) {
+                        com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: convidado $guest pediu pular fila=${queue.size}")
+                        advance()
+                    }
                     ControlAction.MOVE, ControlAction.REMOVE -> Unit // a fila vem em MoveQueued e RemoveQueued
                 }
-                ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) advance() else publishVotes()
+                ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) { com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: votação de pular fechou"); advance() } else publishVotes()
             }
         }
     }
@@ -344,6 +354,7 @@ class PartyHostController(
     fun removeQueued(index: Int) {
         synchronized(lock) {
             if (index !in queue.indices) return
+            com.boomlistener.core.common.DiagnosticLog.log("party", "fila: removeQueued($index) restam=${queue.size - 1}")
             queue.removeAt(index)
             publishQueue()
         }
