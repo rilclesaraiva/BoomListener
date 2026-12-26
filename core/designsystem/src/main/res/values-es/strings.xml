@@ -25,4 +25,11 @@
     <string name="core_designsystem_artist_full_name">Nombre completo, como en la etiqueta</string>
     <string name="core_designsystem_selection_close">Cerrar selección</string>
     <string name="core_designsystem_selection_all">Seleccionar todo</string>
+    <string name="core_designsystem_swipe_play_next">Reproducir a continuación</string>
+    <string name="core_designsystem_swipe_add_to_queue">Añadir a la cola</string>
+    <string name="core_designsystem_swipe_remove">Quitar</string>
+    <string name="core_designsystem_swipe_played_next">Suena a continuación</string>
+    <string name="core_designsystem_swipe_added_to_queue">Añadida a la cola</string>
+    <string name="core_designsystem_swipe_removed">Quitada de la cola</string>
+    <string name="core_designsystem_swipe_undo">Deshacer</string>
 </resources>

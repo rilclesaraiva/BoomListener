@@ -423,16 +423,18 @@ private fun TrackList(
                 }
             }
             items(state.tracks, key = { it.id }) { track ->
-                TrackItem(
-                    track = track,
-                    version = state.version,
-                    loadArtwork = loadArtwork,
-                    menu = menu,
-                    selected = selection.isSelected(track.uri),
-                    selectionActive = selection.isActive,
-                    onToggle = { selection.toggle(track.uri) },
-                    onClick = { onOpenTrack(track) },
-                )
+                TrackSwipe(track, enabled = !selection.isActive) {
+                    TrackItem(
+                        track = track,
+                        version = state.version,
+                        loadArtwork = loadArtwork,
+                        menu = menu,
+                        selected = selection.isSelected(track.uri),
+                        selectionActive = selection.isActive,
+                        onToggle = { selection.toggle(track.uri) },
+                        onClick = { onOpenTrack(track) },
+                    )
+                }
             }
             // Buscando, os resultados podem ser poucos: sem este espaço no fim, a
             // lista ficaria mais curta que a tela e desceria sozinha (a busca

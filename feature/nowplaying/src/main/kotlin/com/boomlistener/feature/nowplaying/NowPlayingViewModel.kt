@@ -26,6 +26,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import com.boomlistener.core.player.RoomPlayerState
+import com.boomlistener.core.player.RoomPlaybackHooks
 import kotlinx.coroutines.launch
 
 /** Estado da letra da música atual. */
@@ -49,6 +53,12 @@ internal class NowPlayingViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<PlaybackState> = controller.state
+
+    /** A sala de ouvir junto, quando há uma (a fila muda de cara: dono de cada música, o que cada um pode fazer). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val room: StateFlow<RoomPlayerState> = RoomPlaybackHooks.source
+        .flatMapLatest { it?.state ?: flowOf(RoomPlayerState()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoomPlayerState())
 
     /** Sobe quando tags foram editadas (capa e letra são lidas de novo). */
     val libraryVersion: StateFlow<Int> = combine(library.version, com.boomlistener.core.common.RoomArtwork.version) { a, b -> a + b }
@@ -146,6 +156,7 @@ internal class NowPlayingViewModel(
     fun skipToQueueItem(index: Int) = controller.skipToQueueItem(index)
     fun moveQueueItem(from: Int, to: Int) = controller.moveQueueItem(from, to)
     fun removeQueueItem(index: Int) = controller.removeQueueItem(index)
+    fun undoQueueChange() = controller.undoQueueChange()
     fun next() = controller.next()
     fun previous() = controller.previous()
     fun toggleShuffle() = controller.toggleShuffle()

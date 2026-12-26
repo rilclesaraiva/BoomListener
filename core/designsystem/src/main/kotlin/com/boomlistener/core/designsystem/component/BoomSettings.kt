@@ -55,7 +55,7 @@ enum class BoomAccent(
 }
 
 @Composable
-private fun BoomAccent.colors(): Pair<Color, Color> {
+internal fun BoomAccent.colors(): Pair<Color, Color> {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return if (dark) darkContainer to darkContent else lightContainer to lightContent
 }

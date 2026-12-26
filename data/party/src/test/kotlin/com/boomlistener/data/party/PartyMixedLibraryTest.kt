@@ -123,6 +123,41 @@ class PartyMixedLibraryTest {
         assertEquals("a1", r.to("ana").filterIsInstance<PartyMessage.Source>().last().trackKey)
     }
 
+    // ---- pedido numa posição da fila ----
+
+    @Test
+    fun pedidoEntraNaPosicaoPedidaEForaDoLimiteVaiParaOFim() {
+        val r = room()
+        r.host.request("host", "h2")
+        r.host.request("ana", "a1"); r.host.request("bia", "b1")
+        r.host.request("ana", "a2", 0)
+        assertEquals(listOf("a2", "a1", "b1"), r.host.queueItems().map { it.trackKey })
+        r.host.request("bia", "b1", 99)
+        assertEquals("b1", r.host.queueItems().last().trackKey)
+        r.host.request("host", "h1", -1)
+        assertEquals("h1", r.host.queueItems().last().trackKey)
+    }
+
+    @Test
+    fun convidadoSoMexeNaOrdemDoPedidoQuandoPodeControlar() {
+        val r = room() // 3 pessoas, sem controle geral: o convidado não reordena
+        r.host.request("host", "h2")
+        r.host.request("ana", "a1")
+        fromGuest(r.host, "bia", PartyMessage.Request("bia", "b1", 0))
+        assertEquals(listOf("a1", "b1"), r.host.queueItems().map { it.trackKey }) // foi para o fim
+        r.host.setGuestControl(true)
+        fromGuest(r.host, "bia", PartyMessage.Request("ana", "a2", 0))
+        assertEquals(listOf("a2", "a1", "b1"), r.host.queueItems().map { it.trackKey })
+    }
+
+    @Test
+    fun pedidoComPosicaoViajaNaMensagem() {
+        val m = PartyMessage.Request("ana", "a1", 0)
+        assertEquals(m, parsePartyMessage(m.toJson()))
+        assertEquals(PartyMessage.Request("ana", "a1"), parsePartyMessage(PartyMessage.Request("ana", "a1").toJson()))
+        assertTrue(!PartyMessage.Request("ana", "a1").toJson().contains("\"i\""))
+    }
+
     // ---- fila ----
 
     @Test

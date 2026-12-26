@@ -306,9 +306,9 @@ class PartyEngine(
     // ---- ouvir ----
 
     /** Pede uma música à fila (de qualquer dono presente). */
-    fun request(ownerId: String, trackKey: String) {
-        host?.let { it.request(ownerId, trackKey); return }
-        guest?.request(ownerId, trackKey)
+    fun request(ownerId: String, trackKey: String, position: Int = -1) {
+        host?.let { it.request(ownerId, trackKey, position); return }
+        guest?.request(ownerId, trackKey, position)
     }
 
     /** Onde a música da sala está agora, pelo áudio que esta pessoa ouve. */

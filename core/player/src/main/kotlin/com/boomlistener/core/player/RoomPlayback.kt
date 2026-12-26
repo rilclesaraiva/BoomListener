@@ -75,6 +75,9 @@ interface RoomPlayback {
 
     /** Pede à fila da sala uma música desta biblioteca (pelo endereço dela). */
     fun addOwn(uri: String)
+
+    /** Igual a [addOwn], mas entra na posição [position] da fila (0 = a próxima). Quem não pode reordenar cai no fim. */
+    fun addOwnAt(uri: String, position: Int) = addOwn(uri)
 }
 
 /** Ponto de ligação entre o serviço de reprodução e a sala (o `:app` preenche). */

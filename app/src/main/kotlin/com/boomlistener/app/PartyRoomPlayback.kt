@@ -141,7 +141,18 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
 
     override fun removeQueued(index: Int) = engine.removeQueued(index)
 
-    override fun addOwn(uri: String) = engine.request(engine.selfId, uri)
+    override fun addOwn(uri: String) = addOwnAt(uri, -1)
+
+    /** Música minha entra pelo endereço do meu aparelho; a de outra pessoa (`party:<dono>:<faixa>`), por dono e faixa. */
+    override fun addOwnAt(uri: String, position: Int) {
+        if (uri.startsWith("party:")) {
+            val rest = uri.removePrefix("party:")
+            val split = rest.indexOf(':')
+            if (split > 0) engine.request(rest.substring(0, split), rest.substring(split + 1), position)
+        } else {
+            engine.request(engine.selfId, uri, position)
+        }
+    }
 }
 
 private const val QUEUE_SETTLE_MS = 150L

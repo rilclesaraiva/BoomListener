@@ -440,7 +440,15 @@ fun BoomListenerApp() {
         animationSpec = boomSpatialSpec(),
         label = "selectionBar",
     )
+    // Aviso com "Desfazer" dos gestos de fila nas listas (a fila do player tem o dela).
+    val undoScope = androidx.compose.runtime.rememberCoroutineScope()
+    val undoHost = remember { com.boomlistener.core.designsystem.component.BoomUndoHost(undoScope) }
+    val roomSource by com.boomlistener.core.player.RoomPlaybackHooks.source.collectAsStateWithLifecycle()
+    val roomFlow = remember(roomSource) { roomSource?.state ?: MutableStateFlow(com.boomlistener.core.player.RoomPlayerState()) }
+    val roomState by roomFlow.collectAsStateWithLifecycle()
     CompositionLocalProvider(
+        com.boomlistener.core.designsystem.component.LocalBoomUndoHost provides undoHost,
+        com.boomlistener.core.designsystem.component.LocalQueueAppendOnly provides (roomState.active && !roomState.canControl),
         LocalSelectionBarActive provides selectionBarActive,
         LocalSelectionEpoch provides selectionEpoch,
         LocalTabReselect provides reselect,
@@ -514,6 +522,13 @@ fun BoomListenerApp() {
                         modifier = Modifier.onSizeChanged { miniPlayerMeasured = with(density) { it.height.toDp() } },
                     )
                 }
+                // O aviso de desfazer fica logo acima do mini player.
+                com.boomlistener.core.designsystem.component.BoomUndoSnackbarHost(
+                    host = undoHost,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = bottom * (1f - selectionFraction).coerceIn(0f, 1f) + miniPlayerHeight),
+                )
             }
         }
 

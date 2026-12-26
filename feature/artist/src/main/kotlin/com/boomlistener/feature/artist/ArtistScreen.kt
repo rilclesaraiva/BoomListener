@@ -395,7 +395,7 @@ private fun SongsTab(
         if (state.localTracks.isNotEmpty()) {
             SectionTitle(stringResource(R.string.feature_artist_on_device))
             state.localTracks.forEachIndexed { index, track ->
-                key("local-${track.id}") { LocalTrackRow(track, viewModel, onClick = { viewModel.play(index) }) }
+                key("local-${track.id}") { TrackSwipe(track) { LocalTrackRow(track, viewModel, onClick = { viewModel.play(index) }) } }
             }
         }
         if (profile == null) ProfileStatus(state, viewModel)

@@ -37,7 +37,8 @@ sealed interface PartyMessage {
     data class Catalog(val entries: List<CatalogEntry>, val replace: Boolean = true) : PartyMessage
 
     /** Alguém pede para tocar uma faixa (de qualquer dono presente) na fila da sala. */
-    data class Request(val ownerId: String, val trackKey: String) : PartyMessage
+    /** [position] >= 0: entra nessa posição da fila (0 = a próxima); -1: no fim. */
+    data class Request(val ownerId: String, val trackKey: String, val position: Int = -1) : PartyMessage
 
     /** Anfitrião -> convidado: você foi removido da sala (não reconecte sozinho). */
     data object Kicked : PartyMessage
@@ -93,7 +94,7 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Play -> JSONObject().put("t", "play").put("o", ownerId).put("k", trackKey).put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Pause -> JSONObject().put("t", "pause").put("p", positionMs).put("a", atHostMs)
     is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs).put("s", stream)
-    is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey)
+    is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey).also { if (position >= 0) it.put("i", position) }
     PartyMessage.Kicked -> JSONObject().put("t", "kicked")
     is PartyMessage.Ready -> JSONObject().put("t", "ready").put("s", stream)
     is PartyMessage.Start -> JSONObject().put("t", "start").put("p", positionMs).put("a", atHostMs).put("s", stream)
@@ -139,7 +140,7 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "play" -> PartyMessage.Play(o.getString("o"), o.getString("k"), o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "pause" -> PartyMessage.Pause(o.getLong("p"), o.getLong("a"))
         "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
-        "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"))
+        "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"), o.optInt("i", -1))
         "kicked" -> PartyMessage.Kicked
         "ready" -> PartyMessage.Ready(o.getInt("s"))
         "start" -> PartyMessage.Start(o.getLong("p"), o.getLong("a"), o.getInt("s"))

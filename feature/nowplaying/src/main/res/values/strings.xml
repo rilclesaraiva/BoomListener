@@ -94,4 +94,6 @@
     <string name="feature_nowplaying_sleep_preset">%d min</string>
     <string name="feature_nowplaying_party">Listening together</string>
     <string name="feature_nowplaying_skip_votes">Skip votes: %1$s</string>
+    <string name="feature_nowplaying_room_queue">Room · %1$d in queue</string>
+    <string name="feature_nowplaying_owner_left">Left the room</string>
 </resources>

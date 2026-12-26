@@ -261,42 +261,44 @@ private fun TrackListWithHeader(
         items(local, key = { it.uri }) { track ->
             ReorderableItem(reorderState, key = track.uri, enabled = state.isPlaylist) { isDragging ->
                 Surface(shadowElevation = if (isDragging) 8.dp else 0.dp) {
-                    DetailTrackRow(
-                        track = track,
-                        viewModel = viewModel,
-                        isPlaylist = state.isPlaylist,
-                        onClick = { viewModel.play(local.indexOf(track)) },
-                        selected = selection.isSelected(track.uri),
-                        selectionActive = selection.isActive,
-                        onToggle = { selection.toggle(track.uri) },
-                        onOpenArtist = onOpenArtist,
-                        onEditTags = onEditTags,
-                        onDelete = { onDelete(track) },
-                        onOpenAlbum = onOpenAlbum,
-                        dragHandle = {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .longPressDraggableHandle(
-                                        onDragStarted = {
-                                            dragging = true
-                                            dragFromUri = track.uri
-                                        },
-                                        onDragStopped = {
-                                            dragging = false
-                                            val from = dragFromUri
-                                            val newIndex = local.indexOfFirst { it.uri == track.uri }
-                                            // A música que estava no lugar novo, na ordem gravada.
-                                            val target = state.tracks.getOrNull(newIndex)?.uri
-                                            if (from != null && target != null && from != target) viewModel.move(from, target)
-                                        },
-                                    ),
-                            ) {
-                                Icon(BoomIcons.DragHandle, stringResource(R.string.feature_library_reorder))
-                            }
-                        },
-                    )
+                    TrackSwipe(track, enabled = !selection.isActive) {
+                        DetailTrackRow(
+                            track = track,
+                            viewModel = viewModel,
+                            isPlaylist = state.isPlaylist,
+                            onClick = { viewModel.play(local.indexOf(track)) },
+                            selected = selection.isSelected(track.uri),
+                            selectionActive = selection.isActive,
+                            onToggle = { selection.toggle(track.uri) },
+                            onOpenArtist = onOpenArtist,
+                            onEditTags = onEditTags,
+                            onDelete = { onDelete(track) },
+                            onOpenAlbum = onOpenAlbum,
+                            dragHandle = {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .longPressDraggableHandle(
+                                            onDragStarted = {
+                                                dragging = true
+                                                dragFromUri = track.uri
+                                            },
+                                            onDragStopped = {
+                                                dragging = false
+                                                val from = dragFromUri
+                                                val newIndex = local.indexOfFirst { it.uri == track.uri }
+                                                // A música que estava no lugar novo, na ordem gravada.
+                                                val target = state.tracks.getOrNull(newIndex)?.uri
+                                                if (from != null && target != null && from != target) viewModel.move(from, target)
+                                            },
+                                        ),
+                                ) {
+                                    Icon(BoomIcons.DragHandle, stringResource(R.string.feature_library_reorder))
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

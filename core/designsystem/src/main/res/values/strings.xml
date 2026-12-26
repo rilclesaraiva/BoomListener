@@ -25,4 +25,11 @@
     <string name="core_designsystem_artist_full_name">Full name, as in the tag</string>
     <string name="core_designsystem_selection_close">Close selection</string>
     <string name="core_designsystem_selection_all">Select all</string>
+    <string name="core_designsystem_swipe_play_next">Play next</string>
+    <string name="core_designsystem_swipe_add_to_queue">Add to queue</string>
+    <string name="core_designsystem_swipe_remove">Remove</string>
+    <string name="core_designsystem_swipe_played_next">Playing next</string>
+    <string name="core_designsystem_swipe_added_to_queue">Added to queue</string>
+    <string name="core_designsystem_swipe_removed">Removed from queue</string>
+    <string name="core_designsystem_swipe_undo">Undo</string>
 </resources>

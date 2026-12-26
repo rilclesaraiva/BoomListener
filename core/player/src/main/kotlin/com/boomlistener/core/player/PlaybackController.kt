@@ -58,6 +58,23 @@ interface PlaybackController {
     fun playNext(track: Track) {}
 
     /**
+     * Gesto "tocar a seguir" (deslizar a música para a direita): entra como a
+     * próxima da fila; se já estava na fila, só sobe para a próxima, sem
+     * duplicar. Pode ser desfeito por [undoQueueChange].
+     */
+    fun queueNext(track: Track) = playNext(track)
+
+    /** Vai para o fim da fila (na sala, para quem não pode reordenar). Pode ser desfeito por [undoQueueChange]. */
+    fun addToQueueEnd(track: Track) = playNext(track)
+
+    /**
+     * Desfaz a última mudança de fila pedida por gesto: [removeQueueItem],
+     * [queueNext] ou [addToQueueEnd]. Sem nada a desfazer (ou se a música já
+     * tocou ou saiu da sala), não faz nada.
+     */
+    fun undoQueueChange() {}
+
+    /**
      * Título de cada música que não tocou porque o aparelho não tem como ler
      * o formato dela (o player já pulou para a próxima). Para avisar na tela.
      */

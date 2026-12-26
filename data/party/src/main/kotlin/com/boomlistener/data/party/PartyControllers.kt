@@ -121,12 +121,13 @@ class PartyHostController(
     fun queueItems(): List<QueueItem> = synchronized(lock) { queue.toList() }
 
     /** Pede uma faixa; toca já se não há nada tocando, senão entra no fim da fila. Recusa dono ausente ou faixa que o dono não oferece. */
-    fun request(ownerId: String, key: String): Boolean = synchronized(lock) {
+    fun request(ownerId: String, key: String, position: Int = -1): Boolean = synchronized(lock) {
         if (ownerId !in present || catalogs[ownerId]?.entries?.any { it.trackKey == key } != true) return@synchronized false
         if (trackKey == null) {
             playFromLocked(ownerId, key, 0)
         } else {
-            queue += QueueItem(ownerId, key)
+            // [position] >= 0 entra nessa posição (0 = a próxima); -1 no fim.
+            if (position >= 0) queue.add(position.coerceAtMost(queue.size), QueueItem(ownerId, key)) else queue += QueueItem(ownerId, key)
             publishQueue()
         }
         true
@@ -311,7 +312,11 @@ class PartyHostController(
                 store.apply(message.copy(entries = message.entries.map { it.copy(ownerId = guest) }))
                 publishCatalog()
             }
-            is PartyMessage.Request -> request(message.ownerId, message.trackKey)
+            is PartyMessage.Request -> synchronized(lock) {
+                // Pedir "numa posição" é mexer na ordem: segue a regra do MOVE; sem permissão, entra no fim.
+                val canPlace = guest in present && controlDecision(ControlAction.MOVE, present.size, guestControl) == ControlDecision.Do
+                request(message.ownerId, message.trackKey, if (canPlace) message.position else -1)
+            }
             is PartyMessage.Cover -> storeCover(guest, message.trackKey, message.data) // o dono vem da conexão, nunca do que ele escreve
             is PartyMessage.MoveQueued -> synchronized(lock) {
                 if (guest in present && controlDecision(ControlAction.MOVE, present.size, guestControl) == ControlDecision.Do) moveQueued(message.from, message.to)
@@ -613,8 +618,8 @@ class PartyGuestController(
     }
 
     /** Pede uma faixa (minha ou de outra pessoa) para a fila da sala. */
-    fun request(ownerId: String, trackKey: String) {
-        send(PartyMessage.Request(ownerId, trackKey).toJson().toByteArray())
+    fun request(ownerId: String, trackKey: String, position: Int = -1) {
+        send(PartyMessage.Request(ownerId, trackKey, position).toJson().toByteArray())
     }
 
     /** Onde o anfitrião está na faixa (o ritmo do meu envio, quando eu sou a origem, acompanha isto). */

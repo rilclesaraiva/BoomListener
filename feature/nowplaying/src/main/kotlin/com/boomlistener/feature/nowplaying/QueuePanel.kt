@@ -52,6 +52,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.alpha
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.boomlistener.core.designsystem.component.BoomAvatar
+import com.boomlistener.core.designsystem.component.BoomQueueSwipe
+import com.boomlistener.core.designsystem.component.BoomSwipeActions
+import com.boomlistener.core.designsystem.component.BoomUndoHost
+import com.boomlistener.core.designsystem.component.BoomUndoSnackbarHost
+import com.boomlistener.core.designsystem.component.LocalBoomUndoHost
+import com.boomlistener.core.designsystem.component.rememberQueueSwipeAction
 import com.boomlistener.core.designsystem.component.BoomArtwork
 import com.boomlistener.core.designsystem.component.BoomFastScroller
 import com.boomlistener.core.designsystem.component.BoomIcons
@@ -101,6 +115,12 @@ internal fun QueuePanel(
 
     val heightPx = queueState.screenHeightPx
     val listState = rememberLazyListState()
+    val room by viewModel.room.collectAsStateWithLifecycle()
+    val inRoom = room.active
+    // Sem sala, tudo é seu; na sala, mexer na ordem e tirar músicas depende de quem a pessoa é (ver controlDecision).
+    val canReorder = !inRoom || room.canControl
+    val undoScope = rememberCoroutineScope()
+    val undoHost = remember { BoomUndoHost(undoScope) }
 
     // Cópia local da fila: enquanto o dedo arrasta uma música, a lista muda na
     // hora aqui na tela, e o player só recebe a mudança ao soltar.
@@ -157,6 +177,7 @@ internal fun QueuePanel(
             .pointerInput(Unit) { detectTapGestures { queueState.collapse() } },
     )
 
+    CompositionLocalProvider(LocalBoomUndoHost provides undoHost) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
@@ -194,7 +215,9 @@ internal fun QueuePanel(
                         )
                         // Posição na fila ("9 de 72"), que antes ficava no topo do player.
                         Text(
-                            text = if (queueSize > 0) {
+                            text = if (inRoom) {
+                                stringResource(R.string.feature_nowplaying_room_queue, (queueSize - 1).coerceAtLeast(0))
+                            } else if (queueSize > 0) {
                                 stringResource(R.string.feature_nowplaying_queue_position, queueIndex + 1, queueSize)
                             } else {
                                 stringResource(R.string.feature_nowplaying_reorder)
@@ -215,10 +238,24 @@ internal fun QueuePanel(
                 items(localQueue, key = { it.key }) { entry ->
                     ReorderableItem(reorderState, key = entry.key) { isDragging ->
                         val isCurrent = entry.key == currentKey
+                        // Música de outra pessoa da sala (o endereço dela não vale neste aparelho).
+                        val isOthers = entry.item.uri.startsWith("party:")
+                        val removable = !isCurrent && canReorder
+                        val removeSwipe = rememberQueueSwipeAction(
+                            kind = BoomQueueSwipe.RemoveFromQueue,
+                            onTriggered = { viewModel.removeQueueItem(playerIndexOf(entry)) },
+                            onUndo = { viewModel.undoQueueChange() },
+                        )
                         Surface(shadowElevation = if (isDragging) 8.dp else 0.dp) {
+                          BoomSwipeActions(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            enabled = removable && !dragging,
+                            endToStart = removeSwipe,
+                          ) {
                             QueueRow(
                                 entry = entry,
                                 isCurrent = isCurrent,
+                                inRoom = inRoom,
                                 viewModel = viewModel,
                                 onClick = { viewModel.playQueueItem(playerIndexOf(entry)) },
                                 // Puxador ao lado da capa: segurar e arrastar
@@ -229,6 +266,7 @@ internal fun QueuePanel(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .longPressDraggableHandle(
+                                                enabled = canReorder,
                                                 onDragStarted = {
                                                     dragging = true
                                                     dragStartPosition = localQueue.indexOfFirst { it.key == entry.key }
@@ -244,7 +282,11 @@ internal fun QueuePanel(
                                                 },
                                             ),
                                     ) {
-                                        Icon(BoomIcons.DragHandle, stringResource(R.string.feature_nowplaying_reorder))
+                                        Icon(
+                                            BoomIcons.DragHandle,
+                                            stringResource(R.string.feature_nowplaying_reorder),
+                                            modifier = Modifier.alpha(if (canReorder) 1f else 0.38f),
+                                        )
                                     }
                                 },
                                 // Toda música tem o menu (a que toca também); remover fica
@@ -257,22 +299,36 @@ internal fun QueuePanel(
                                     } else {
                                         null
                                     },
-                                    if (!isCurrent) {
+                                    if (removable) {
                                         BoomMenuAction(stringResource(R.string.feature_nowplaying_remove), kind = BoomMenuKind.RemoveFromPlaylist) {
                                             viewModel.removeQueueItem(playerIndexOf(entry))
                                         }
                                     } else {
                                         null
                                     },
-                                    BoomMenuAction(stringResource(R.string.feature_nowplaying_add_to_playlist), kind = BoomMenuKind.AddToPlaylist, page = { BoomAddToPlaylistPage(listOf(entry.item.uri)) }),
-                                    favoriteAction(entry.item.uri),
+                                    // Música de outra pessoa não é da biblioteca daqui: nada de playlist, favorito, tags nem apagar.
+                                    if (!isOthers) {
+                                        BoomMenuAction(stringResource(R.string.feature_nowplaying_add_to_playlist), kind = BoomMenuKind.AddToPlaylist, page = { BoomAddToPlaylistPage(listOf(entry.item.uri)) })
+                                    } else {
+                                        null
+                                    },
+                                    if (!isOthers) favoriteAction(entry.item.uri) else null,
                                     entry.item.artist?.let { name ->
                                         BoomMenuAction(stringResource(R.string.feature_nowplaying_go_to_artist), kind = BoomMenuKind.GoToArtist) { onOpenArtist(name) }
                                     },
-                                    BoomMenuAction(stringResource(R.string.feature_nowplaying_edit_tags), kind = BoomMenuKind.EditTags) { onEditTags(entry.item.uri) },
-                                    BoomMenuAction(stringResource(R.string.feature_nowplaying_delete_song), kind = BoomMenuKind.Delete, page = { DeleteSongPage(entry.item.title) { onDelete(entry.item.uri, entry.item.title) } }),
+                                    if (!isOthers) {
+                                        BoomMenuAction(stringResource(R.string.feature_nowplaying_edit_tags), kind = BoomMenuKind.EditTags) { onEditTags(entry.item.uri) }
+                                    } else {
+                                        null
+                                    },
+                                    if (!isOthers) {
+                                        BoomMenuAction(stringResource(R.string.feature_nowplaying_delete_song), kind = BoomMenuKind.Delete, page = { DeleteSongPage(entry.item.title) { onDelete(entry.item.uri, entry.item.title) } })
+                                    } else {
+                                        null
+                                    },
                                 ),
                             )
+                          }
                         }
                     }
                 }
@@ -290,12 +346,23 @@ internal fun QueuePanel(
             }
         }
     }
+    }
+    // O aviso de desfazer sobe junto com a fila, logo acima da borda de baixo.
+    Box(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(bottom = 12.dp)
+            .graphicsLayer { translationY = (1f - queueState.progress).coerceAtLeast(0f) * heightPx },
+        contentAlignment = Alignment.BottomCenter,
+    ) { BoomUndoSnackbarHost(undoHost) }
 }
 
 @Composable
 private fun QueueRow(
     entry: QueueEntry,
     isCurrent: Boolean,
+    inRoom: Boolean,
     viewModel: NowPlayingViewModel,
     onClick: () -> Unit,
     dragHandle: @Composable () -> Unit,
@@ -307,10 +374,14 @@ private fun QueueRow(
     val sizePx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
     val artwork = rememberArtwork(viewModel, entry.item.uri, sizePx)
     val unknownArtist = stringResource(R.string.feature_nowplaying_unknown_artist)
+    // Música de quem já saiu da sala: continua na fila (dá para tirar), mas esmaecida.
+    val ownerLeft = inRoom && entry.item.uri.startsWith("party:") && entry.item.owner == null
 
     ListItem(
         // Segurar abre o mesmo menu dos três pontinhos.
-        modifier = Modifier.clickableWithMenu(menuOpen, longPressEnabled = { !handlePressed.value }, onClick = onClick),
+        modifier = Modifier
+            .alpha(if (ownerLeft) 0.5f else 1f)
+            .clickableWithMenu(menuOpen, longPressEnabled = { !handlePressed.value }, onClick = onClick),
         colors = ListItemDefaults.colors(
             containerColor = if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             headlineColor = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
@@ -319,7 +390,20 @@ private fun QueueRow(
         leadingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.trackPress(handlePressed)) { dragHandle() }
-                BoomArtwork(image = artwork, fallbackText = entry.item.title)
+                Box {
+                    BoomArtwork(image = artwork, fallbackText = entry.item.title)
+                    // Na sala, de quem é a música: a bolinha no cantinho da capa.
+                    val owner = entry.item.owner
+                    if (inRoom && owner != null) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 4.dp, y = 4.dp)
+                                .background(if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                                .padding(2.dp),
+                        ) { BoomAvatar(owner, size = 18.dp) }
+                    }
+                }
             }
         },
         trailingContent = {
@@ -336,7 +420,9 @@ private fun QueueRow(
                     stringResource(R.string.feature_nowplaying_playing) + " • " + (entry.item.artist ?: unknownArtist)
                 } else {
                     entry.item.artist ?: unknownArtist
-                }) + (entry.item.owner?.let { " • $it" } ?: ""),
+                }) + (
+                    if (ownerLeft) " • " + stringResource(R.string.feature_nowplaying_owner_left) else entry.item.owner?.let { " • $it" } ?: ""
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

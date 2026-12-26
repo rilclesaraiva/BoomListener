@@ -101,11 +101,26 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
      * Com a sala aberta, a música escolhida vai direto para a fila da sala, sem passar pelo player: pelo
      * player o Media3 mostrava por um instante a música nova como se fosse a que toca (estado provisório).
      */
-    private fun addToRoom(items: List<MediaItem>): Boolean {
+    private fun addToRoom(items: List<MediaItem>, position: Int = -1): Boolean {
         val source = RoomPlaybackHooks.source.value ?: return false
         if (!source.state.value.active) return false
-        items.forEach { source.addOwn(it.mediaId) }
+        if (position >= 0) {
+            items.forEachIndexed { i, it -> source.addOwnAt(it.mediaId, position + i) }
+        } else {
+            items.forEach { source.addOwn(it.mediaId) }
+        }
         return true
+    }
+
+    private fun activeRoom(): RoomPlayback? = RoomPlaybackHooks.source.value?.takeIf { it.state.value.active }
+
+    /** O que [undoQueueChange] faz (a última mudança de fila por gesto); roda no thread principal. */
+    private var undoAction: (() -> Unit)? = null
+
+    override fun undoQueueChange() = withController { _ ->
+        val action = undoAction
+        undoAction = null
+        action?.invoke()
     }
 
     override fun play(tracks: List<Track>, startIndex: Int) = withController { player ->
@@ -163,9 +178,89 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
         }
     }
 
+    override fun queueNext(track: Track) = withController { player ->
+        val item = track.toMediaItem()
+        val uri = item.mediaId
+        undoAction = null
+        val room = activeRoom()
+        if (room != null) {
+            // Na sala a posição 0 da lista é a que toca; a fila de verdade começa em 1.
+            val queued = room.state.value.items.drop(1).indexOfFirst { it.item.uri == uri }
+            when {
+                queued == 0 -> Unit
+                queued > 0 -> {
+                    room.moveQueued(queued, 0)
+                    undoAction = {
+                        val now = room.state.value.items.drop(1).indexOfFirst { it.item.uri == uri }
+                        if (now >= 0 && now != queued) room.moveQueued(now, queued.coerceAtMost(room.state.value.items.size - 2))
+                    }
+                }
+                else -> {
+                    room.addOwnAt(uri, 0)
+                    undoAction = {
+                        val now = room.state.value.items.drop(1).indexOfFirst { it.item.uri == uri }
+                        if (now >= 0) room.removeQueued(now)
+                    }
+                }
+            }
+            return@withController
+        }
+        if (player.mediaItemCount == 0) {
+            playNext(track)
+            return@withController
+        }
+        val current = player.currentMediaItemIndex
+        val queued = (current + 1 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == uri }
+        when {
+            queued == current + 1 -> Unit
+            queued != null -> {
+                player.moveMediaItem(queued, current + 1)
+                undoAction = {
+                    val now = (0 until player.mediaItemCount).firstOrNull { it > player.currentMediaItemIndex && player.getMediaItemAt(it).mediaId == uri }
+                    if (now != null && now != queued) player.moveMediaItem(now, queued.coerceAtMost(player.mediaItemCount - 1))
+                }
+            }
+            else -> {
+                shuffle.insertAfter(player.currentMediaItem, item)
+                player.addMediaItem(current + 1, item)
+                undoAction = { removeLastQueued(player, uri) }
+            }
+        }
+    }
+
+    override fun addToQueueEnd(track: Track) = withController { player ->
+        val item = track.toMediaItem()
+        undoAction = null
+        val room = activeRoom()
+        if (room != null) {
+            room.addOwn(item.mediaId)
+            undoAction = {
+                val items = room.state.value.items
+                val now = items.indexOfLast { it.item.uri == item.mediaId }
+                if (now >= 1) room.removeQueued(now - 1)
+            }
+            return@withController
+        }
+        if (player.mediaItemCount == 0) {
+            playNext(track)
+            return@withController
+        }
+        shuffle.insertAfter(player.getMediaItemAt(player.mediaItemCount - 1), item)
+        player.addMediaItem(item)
+        undoAction = { removeLastQueued(player, item.mediaId) }
+    }
+
+    /** Tira da fila (depois da que toca) a última música com esse endereço. */
+    private fun removeLastQueued(player: Player, uri: String) {
+        val at = (player.mediaItemCount - 1 downTo player.currentMediaItemIndex + 1).firstOrNull { player.getMediaItemAt(it).mediaId == uri } ?: return
+        shuffle.remove(player.getMediaItemAt(at))
+        player.removeMediaItem(at)
+    }
+
     override fun playNext(track: Track) = withController { player ->
         val item = track.toMediaItem()
-        if (addToRoom(listOf(item))) return@withController
+        // Na sala, "tocar a seguir" é a próxima da fila (quem não pode reordenar cai no fim, pela regra do anfitrião).
+        if (addToRoom(listOf(item), position = 0)) return@withController
         if (player.mediaItemCount == 0) {
             shuffle.clear()
             player.setMediaItems(listOf(item), 0, 0L)
@@ -211,8 +306,20 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
 
     override fun removeQueueItem(index: Int) = withController { player ->
         if (index in 0 until player.mediaItemCount) {
-            shuffle.remove(player.getMediaItemAt(index))
+            val item = player.getMediaItemAt(index)
+            shuffle.remove(item)
             player.removeMediaItem(index)
+            // Desfazer: volta para a mesma posição (na sala, a da fila: a posição 0 da lista é a que toca).
+            undoAction = {
+                val room = activeRoom()
+                if (room != null) {
+                    room.addOwnAt(item.mediaId, (index - 1).coerceAtLeast(0))
+                } else {
+                    val at = index.coerceIn(0, player.mediaItemCount)
+                    shuffle.insertAfter(if (at > 0) player.getMediaItemAt(at - 1) else null, item)
+                    player.addMediaItem(at, item)
+                }
+            }
         }
     }
 
