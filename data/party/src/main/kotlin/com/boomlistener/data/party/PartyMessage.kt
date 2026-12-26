@@ -48,7 +48,7 @@ sealed interface PartyMessage {
     /** Anfitrião -> todos: a faixa do fluxo [stream] está em [positionMs] na hora [atHostMs] do anfitrião (todos prontos, ou o tempo de espera acabou). */
     data class Start(val positionMs: Long, val atHostMs: Long, val stream: Int) : PartyMessage
 
-    /** Um convidado pede ao anfitrião para pausar, retomar, mexer na barra ou pular ([positionMs] só vale para [ControlAction.SEEK]). */
+    /** Um convidado pede ao anfitrião para pausar, retomar, mexer na barra ou pular ([positionMs] vale para [ControlAction.SEEK] (a posição) e [ControlAction.JUMP] (quantas músicas da fila pular, a escolhida inclusive)). */
     data class Control(val action: ControlAction, val positionMs: Long = 0L) : PartyMessage
 
     /** Um convidado pede ao anfitrião para mudar a ordem da fila: a música na posição [from] da fila (sem contar a que toca) vai para [to]. */

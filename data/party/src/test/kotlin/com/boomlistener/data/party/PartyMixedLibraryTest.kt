@@ -334,6 +334,46 @@ class PartyMixedLibraryTest {
     }
 
     @Test
+    fun saltarNaFilaTocaAEscolhidaDeUmaVezSemPassarPelasDoMeio() {
+        val r = room()
+        r.host.request("ana", "a1")
+        listOf("a2" to "ana", "b1" to "bia", "h1" to "host", "h2" to "host").forEach { (k, o) -> r.host.request(o, k) }
+        val plays = r.launches.size
+        val playMessages = r.to(null).count { it is PartyMessage.Play }
+        r.host.jumpTo(3) // a2, b1 saem sem tocar; h1 toca
+        assertEquals(plays + 1, r.launches.size) // um fluxo de áudio novo só
+        assertEquals(playMessages + 1, r.to(null).count { it is PartyMessage.Play })
+        assertEquals(listOf(QueueItem("host", "h2")), r.host.queueItems())
+        assertEquals(QueueItem("host", "h2"), (r.to(null).filterIsInstance<PartyMessage.Queue>().last()).items.single())
+    }
+
+    @Test
+    fun saltoMaiorQueAFilaOuZeroNaoFazNada() {
+        val r = room()
+        r.host.request("ana", "a1"); r.host.request("bia", "b1")
+        val plays = r.launches.size
+        r.host.jumpTo(0); r.host.jumpTo(5)
+        assertEquals(plays, r.launches.size)
+        assertEquals(listOf(QueueItem("bia", "b1")), r.host.queueItems())
+    }
+
+    @Test
+    fun convidadoSoSaltaComDuasPessoasOuComControleLiberado() {
+        val three = room()
+        three.host.request("ana", "a1"); three.host.request("bia", "b1"); three.host.request("host", "h1")
+        fromGuest(three.host, "ana", PartyMessage.Control(ControlAction.JUMP, 2)) // 3 pessoas: recusado
+        assertEquals(2, three.host.queueItems().size)
+
+        val two = T()
+        two.host.setOwnCatalog(listOf(entry("outro", "h1"), entry("host", "h2")))
+        two.host.onGuestConnected("ana")
+        fromGuest(two.host, "ana", PartyMessage.Catalog(listOf(entry("ana", "a1"), entry("ana", "a2"))))
+        two.host.request("ana", "a1"); two.host.request("host", "h1"); two.host.request("ana", "a2")
+        fromGuest(two.host, "ana", PartyMessage.Control(ControlAction.JUMP, 2)) // 2 pessoas: vale
+        assertTrue(two.host.queueItems().isEmpty())
+    }
+
+    @Test
     fun capasSoSaoPedidasParaAsProximasDaFila() {
         val r = T()
         r.host.onGuestConnected("ana")

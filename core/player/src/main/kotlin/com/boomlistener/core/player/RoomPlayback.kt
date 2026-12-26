@@ -55,6 +55,12 @@ interface RoomPlayback {
     /** Passa para a próxima da fila da sala. */
     fun next()
 
+    /**
+     * Toca a música [count] posições à frente na fila (1 = a próxima), de uma vez. As do meio saem da fila sem
+     * tocar. Sem isto, tocar uma música distante virava [count] pulos seguidos.
+     */
+    fun skipTo(count: Int) { repeat(count) { next() } }
+
     /** Muda a ordem da fila: a música na posição [from] da fila (sem contar a que toca) vai para [to]. */
     fun moveQueued(from: Int, to: Int)
 

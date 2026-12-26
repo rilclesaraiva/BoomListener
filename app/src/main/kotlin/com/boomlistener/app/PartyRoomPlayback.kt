@@ -112,6 +112,8 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
 
     override fun next() = engine.skip()
 
+    override fun skipTo(count: Int) = engine.jumpTo(count)
+
     override fun moveQueued(from: Int, to: Int) = engine.moveQueued(from, to)
 
     override fun removeQueued(index: Int) = engine.removeQueued(index)

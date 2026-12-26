@@ -4,7 +4,7 @@
 package com.boomlistener.data.party
 
 /** O que um convidado pode pedir ao anfitrião pelo player. */
-enum class ControlAction { PAUSE, RESUME, SEEK, SKIP, MOVE, REMOVE }
+enum class ControlAction { PAUSE, RESUME, SEEK, SKIP, MOVE, REMOVE, JUMP }
 
 sealed interface ControlDecision {
     /** Faz na hora. */
@@ -19,7 +19,7 @@ sealed interface ControlDecision {
 /**
  * Quem manda na sala (decisão de 25/12/2026): com **2 pessoas** qualquer uma
  * pausa, retoma, pula e mexe na barra; com **3 ou mais**, pular precisa de
- * maioria e pausar, retomar e mexer na barra ficam só com o anfitrião.
+ * maioria e pausar, retomar, mexer na barra e saltar para uma música distante da fila ficam só com o anfitrião.
  * [people] conta o anfitrião e quem está conectado. Com [guestControl] (interruptor do anfitrião, como o
  * "deixar os outros mudarem o que toca" da Jam do Spotify) todos fazem tudo, seja qual for o tamanho da sala.
  */

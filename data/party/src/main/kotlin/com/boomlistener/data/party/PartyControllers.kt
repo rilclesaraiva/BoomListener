@@ -153,6 +153,20 @@ class PartyHostController(
         }
     }
 
+    /**
+     * Toca a música que está [count] posições à frente na fila (1 = a próxima), de uma vez: as do meio saem da fila
+     * sem começar a tocar, uma só faixa nova e uma só fila enviada. Antes era [count] pulos seguidos, cada um
+     * começando uma faixa e reenviando a fila inteira (visto nos registros de 25/12/2026: ~130 pulos em 1 s).
+     */
+    fun jumpTo(count: Int) {
+        synchronized(lock) {
+            if (count < 1 || count > queue.size) return
+            com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: salto de $count na fila=${queue.size}")
+            repeat(count - 1) { queue.removeAt(0) }
+            advance()
+        }
+    }
+
     private fun advance() {
         while (queue.isNotEmpty()) {
             val next = queue.removeAt(0)
@@ -326,6 +340,7 @@ class PartyHostController(
                         com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: convidado $guest pediu pular fila=${queue.size}")
                         advance()
                     }
+                    ControlAction.JUMP -> jumpTo(m.positionMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
                     ControlAction.MOVE, ControlAction.REMOVE -> Unit // a fila vem em MoveQueued e RemoveQueued
                 }
                 ControlDecision.Vote -> if (skipVotes.add(guest) >= skipVotesNeeded(present.size)) { com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: votação de pular fechou"); advance() } else publishVotes()
@@ -580,6 +595,9 @@ class PartyGuestController(
     }
 
     /** Pede ao anfitrião para mudar a ordem da fila (ele decide pela regra da sala). */
+    /** Pede para tocar a música [count] posições à frente na fila (só vale para quem pode controlar a sala). */
+    fun jump(count: Int) = control(ControlAction.JUMP, count.toLong())
+
     fun removeQueued(index: Int) {
         send(PartyMessage.RemoveQueued(index).toJson().toByteArray())
     }

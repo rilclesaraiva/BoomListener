@@ -113,7 +113,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> room.next()
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> room.seekTo(0)
             Player.COMMAND_SEEK_TO_MEDIA_ITEM ->
-                if (mediaItemIndex > 0) repeat(mediaItemIndex) { room.next() } else room.seekTo(positionMs.coerceAtLeast(0))
+                if (mediaItemIndex > 0) room.skipTo(mediaItemIndex) else room.seekTo(positionMs.coerceAtLeast(0))
             else -> room.seekTo(positionMs.coerceAtLeast(0))
         }
         return done()

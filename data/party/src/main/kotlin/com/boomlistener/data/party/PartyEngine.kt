@@ -343,6 +343,9 @@ class PartyEngine(
     /** Pula para a próxima da fila: o anfitrião na hora; convidado pede (2 pessoas: vale; 3+: precisa de maioria). */
     fun skip() { host?.skip() ?: guest?.control(ControlAction.SKIP) }
 
+    /** Toca a música [count] posições à frente na fila (1 = a próxima) de uma vez, sem passar pelas do meio. */
+    fun jumpTo(count: Int) { host?.jumpTo(count) ?: guest?.jump(count) }
+
     /** Muda a ordem da fila (a música na posição [from] da fila, sem contar a que toca, vai para [to]). */
     fun moveQueued(from: Int, to: Int) { host?.moveQueued(from, to) ?: guest?.moveQueued(from, to) }
 
