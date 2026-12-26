@@ -22,12 +22,8 @@ import com.boomlistener.data.profile.ProfileData
 import kotlinx.coroutines.flow.StateFlow
 
 const val PARTY_ROUTE = "party"
-const val PARTY_MUSIC_ROUTE = "party/music"
 
 fun NavController.navigateToParty() = navigateOnce(PARTY_ROUTE) { launchSingleTop = true }
-
-/** Músicas de todos na sala: buscar e pôr na fila. */
-fun NavController.navigateToPartyMusic() = navigateOnce(PARTY_MUSIC_ROUTE) { launchSingleTop = true }
 
 /**
  * [invite] é o código de um link ou QR que a pessoa abriu fora do app (ou `null`); a tela entra na sala e avisa por
@@ -42,12 +38,6 @@ fun NavGraphBuilder.partyScreen(onBack: () -> Unit, invite: StateFlow<String?>, 
         }
         BoomNavScreen(this) {
             PartyScreen(viewModel = viewModel, onBack = onBack)
-        }
-    }
-    composable(PARTY_MUSIC_ROUTE) {
-        val viewModel = rememberPartyViewModel()
-        BoomNavScreen(this) {
-            RoomMusicScreen(viewModel = viewModel, onBack = onBack)
         }
     }
 }

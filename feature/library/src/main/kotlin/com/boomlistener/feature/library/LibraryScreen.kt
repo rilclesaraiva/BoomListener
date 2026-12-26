@@ -130,7 +130,6 @@ internal fun LibraryScreen(
     onOpenDiscover: () -> Unit,
     onOpenParty: (() -> Unit)? = null,
     /** Só com sala aberta: abre as músicas de todos na sala. */
-    onOpenRoomMusic: (() -> Unit)? = null,
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -219,7 +218,6 @@ internal fun LibraryScreen(
                         openArtist = onOpenArtist,
                     ),
                     contentPadding = padding,
-                    onOpenRoomMusic = onOpenRoomMusic,
                     title = { BoomPageTitle(title, actions = topActions) },
                 )
             }
@@ -247,7 +245,6 @@ private fun TrackList(
     onDeleteMany: (List<Track>) -> Unit,
     albumMenu: AlbumMenuActions,
     contentPadding: PaddingValues,
-    onOpenRoomMusic: (() -> Unit)?,
     title: @Composable () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -302,16 +299,6 @@ private fun TrackList(
                 Box(Modifier.recedeWhileSelecting(selection)) {
                     Column {
                         title()
-                        // Mesmo item do título: não muda a contagem de itens que a rolagem usa.
-                        if (onOpenRoomMusic != null) {
-                            FilledTonalButton(
-                                onClick = onOpenRoomMusic,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            ) {
-                                Icon(BoomIcons.Group, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.feature_library_room_music))
-                            }
                         }
                     }
                 }

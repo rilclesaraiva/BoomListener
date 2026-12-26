@@ -83,5 +83,4 @@
         <item quantity="other">Delete %d songs?</item>
     </plurals>
     <string name="feature_library_delete_songs_message">The selected songs will be deleted from your phone. This can’t be undone.</string>
-    <string name="feature_library_room_music">Songs in the room</string>
 </resources>
