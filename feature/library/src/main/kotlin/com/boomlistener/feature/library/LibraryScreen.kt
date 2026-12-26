@@ -129,7 +129,6 @@ internal fun LibraryScreen(
     onEditTagsMany: (List<String>) -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenParty: (() -> Unit)? = null,
-    /** Só com sala aberta: abre as músicas de todos na sala. */
     onOpenReleases: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -299,7 +298,6 @@ private fun TrackList(
                 Box(Modifier.recedeWhileSelecting(selection)) {
                     Column {
                         title()
-                        }
                     }
                 }
             }
