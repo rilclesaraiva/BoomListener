@@ -96,4 +96,19 @@
     <string name="feature_nowplaying_skip_votes">Votos para saltar: %1$s</string>
     <string name="feature_nowplaying_room_queue">Sala · %1$d en la cola</string>
     <string name="feature_nowplaying_owner_left">Salió de la sala</string>
+    <string name="feature_nowplaying_explore_title">Explorar bibliotecas</string>
+    <string name="feature_nowplaying_explore_common">En común</string>
+    <string name="feature_nowplaying_explore_alone">No hay nadie más en la sala</string>
+    <string name="feature_nowplaying_explore_library_of">Biblioteca de %1$s</string>
+    <string name="feature_nowplaying_explore_search">Buscar en esta biblioteca</string>
+    <string name="feature_nowplaying_explore_empty">No se encontraron canciones</string>
+    <string name="feature_nowplaying_explore_add">Añadir a la cola</string>
+    <string name="feature_nowplaying_explore_in_queue">Ya está en la cola</string>
+    <string name="feature_nowplaying_explore_added">Añadida a la cola</string>
+    <string name="feature_nowplaying_explore_undo">Deshacer</string>
+    <string name="feature_nowplaying_explore_people">Personas en la sala</string>
+    <plurals name="feature_nowplaying_explore_songs">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
 </resources>

@@ -414,6 +414,13 @@ private fun EditProfileSheet(profile: MyProfile, viewModel: MyProfileViewModel, 
                             Text(stringResource(R.string.feature_profile_photo_remove))
                         }
                     }
+                    // Quem está na sua sala de Ouvir juntos vê esta foto.
+                    Text(
+                        stringResource(R.string.feature_profile_photo_room_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
                 }
             }
 

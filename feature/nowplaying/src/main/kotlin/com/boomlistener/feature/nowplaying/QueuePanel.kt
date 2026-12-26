@@ -53,6 +53,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberCoroutineScope
@@ -119,6 +121,17 @@ internal fun QueuePanel(
     val inRoom = room.active
     // Sem sala, tudo é seu; na sala, mexer na ordem e tirar músicas depende de quem a pessoa é (ver controlDecision).
     val canReorder = !inRoom || room.canControl
+    var exploreMenu by remember { mutableStateOf(false) }
+    var exploring by remember { mutableStateOf<LibrarySource?>(null) }
+    exploring?.let { source ->
+        RoomLibrarySheet(
+            source = source,
+            room = room,
+            onAdd = viewModel::addToRoom,
+            onUndoAdd = viewModel::undoAddToRoom,
+            onDismiss = { exploring = null },
+        )
+    }
     val undoScope = rememberCoroutineScope()
     val undoHost = remember { BoomUndoHost(undoScope) }
 
@@ -225,6 +238,27 @@ internal fun QueuePanel(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    // Na sala: as bolinhas de quem está nela abrem "Explorar bibliotecas".
+                    if (inRoom && room.people.isNotEmpty()) {
+                        Box {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClickLabel = stringResource(R.string.feature_nowplaying_explore_title)) { exploreMenu = true }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                RoomAvatarStack(room.people, ring = MaterialTheme.colorScheme.surfaceContainer)
+                                Icon(BoomIcons.Collapse, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            ExploreLibrariesMenu(
+                                expanded = exploreMenu,
+                                room = room,
+                                onDismiss = { exploreMenu = false },
+                                onPick = { exploreMenu = false; exploring = it },
+                            )
+                        }
                     }
                     IconButton(onClick = queueState::collapse) {
                         Icon(BoomIcons.Collapse, stringResource(R.string.feature_nowplaying_queue_close))

@@ -46,6 +46,8 @@ class PartyEngine(
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Lê e comprime (JPEG pequeno) a capa de uma música desta pessoa; `null` se não tem. */
     private val coverProvider: suspend (trackKey: String) -> ByteArray? = { null },
+    /** A foto de perfil desta pessoa (JPEG pequeno); `null` se não tem. */
+    private val photoProvider: suspend () -> ByteArray? = { null },
 ) {
     private val room: PartyRoom = PartyRoom(
         scope = scope,
@@ -69,6 +71,10 @@ class PartyEngine(
 
     private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
     val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
+
+    private val _photos = MutableStateFlow<Map<String, ByteArray>>(emptyMap())
+    /** Foto de perfil de quem mandou uma, pelo mesmo id do [roster]. Sem foto, a bolinha mostra a inicial. */
+    val photos: StateFlow<Map<String, ByteArray>> = _photos.asStateFlow()
 
     private val _roster = MutableStateFlow<Map<String, String>>(emptyMap())
     /** Nome de cada pessoa da sala, pelo mesmo id que aparece como dono das músicas. */
@@ -148,7 +154,9 @@ class PartyEngine(
             localGuestId = LOCAL_ID,
             onNeedOwnCover = { key -> scope.launch { host?.onOwnCover(key, coverProvider(key) ?: ByteArray(0)) } }, // vazio = sem capa
             onCover = ::onCoverReceived,
+            onPhoto = ::onPhotoReceived,
         )
+        scope.launch { photoProvider()?.let { data -> _photos.value = _photos.value + (selfId to data); host?.setOwnPhoto(data) } }
         // O que o convidado "de volta para casa" fala (hoje só o "pronto") vai direto ao anfitrião.
         val loopback = PartyGuestController(LOCAL_ID, "", now, send = { data -> host?.onGuestMessage(LOCAL_ID, data); true }, audio = player,
             onSkipVotes = { count, needed -> _skipVotes.value = SkipVoteStatus(count, needed) }, onHolding = ::onHolding)
@@ -206,12 +214,17 @@ class PartyEngine(
             onHolding = ::onHolding,
             onNeedCover = { key -> scope.launch { guest?.sendCover(key, coverProvider(key) ?: ByteArray(0)) } }, // vazio = sem capa
             onCover = ::onCoverReceived,
+            onPhoto = ::onPhotoReceived,
         )
         guest = controller
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: antes de room.join")
         room.join(input, name, guestId)
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.join: depois de room.join, estado=${room.state.value::class.simpleName}")
         if (room.state.value is RoomState.Failed) reset() // código inválido: nada a manter
+    }
+
+    private fun onPhotoReceived(ownerId: String, data: ByteArray) {
+        _photos.value = _photos.value + (ownerId to data)
     }
 
     /** Chegou a capa de uma faixa de outra pessoa: o player a lê pelo endereço da faixa. */
@@ -229,6 +242,7 @@ class PartyEngine(
         val controller = guest ?: return
         controller.onConnected()
         controller.publishCatalog(ownCatalog())
+        scope.launch { photoProvider()?.let { data -> _photos.value = _photos.value + (selfId to data); guest?.sendPhoto(data) } }
         loops?.cancel() // volta de uma queda: o laço antigo sai
         loops = scope.launch {
             var pings = 0
@@ -263,7 +277,7 @@ class PartyEngine(
         local = null
         guest?.close(); guest = null
         audio?.release(); audio = null
-        _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap()
+        _catalog.value = emptyList(); _queue.value = emptyList(); _nowPlaying.value = null; _roster.value = emptyMap(); _photos.value = emptyMap()
         _localPaused.value = false; audioBuffering = false; holding = false; _waiting.value = false; _guestControl.value = false; _skipVotes.value = SkipVoteStatus(0, 0)
         com.boomlistener.core.common.RoomArtwork.clear()
     }

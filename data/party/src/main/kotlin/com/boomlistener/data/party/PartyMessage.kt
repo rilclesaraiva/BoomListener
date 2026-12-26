@@ -73,6 +73,15 @@ sealed interface PartyMessage {
         override fun hashCode() = 31 * (31 * ownerId.hashCode() + trackKey.hashCode()) + data.contentHashCode()
     }
 
+    /**
+     * A foto de perfil (JPEG pequeno) de [ownerId]. Cada pessoa manda a sua ao anfitrião (o dono vem da conexão, nunca do que ela escreve)
+     * e o anfitrião repassa a todos e a quem entra depois. Sem foto, nada é enviado e a bolinha mostra a inicial.
+     */
+    class Photo(val ownerId: String, val data: ByteArray) : PartyMessage {
+        override fun equals(other: Any?) = other is Photo && ownerId == other.ownerId && data.contentEquals(other.data)
+        override fun hashCode() = 31 * ownerId.hashCode() + data.contentHashCode()
+    }
+
     /** O anfitrião manda o dono da faixa transmiti-la desde [startMs] como fluxo [stream]. */
     data class Source(val trackKey: String, val startMs: Long, val stream: Int) : PartyMessage
     data object SourceStop : PartyMessage
@@ -101,6 +110,8 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Control -> JSONObject().put("t", "ctl").put("a", action.name.lowercase()).put("p", positionMs)
     is PartyMessage.NeedCover -> JSONObject().put("t", "needcover").put("k", trackKey)
     is PartyMessage.Cover -> JSONObject().put("t", "cover").put("o", ownerId).put("k", trackKey)
+        .put("d", java.util.Base64.getEncoder().encodeToString(data))
+    is PartyMessage.Photo -> JSONObject().put("t", "photo").put("o", ownerId)
         .put("d", java.util.Base64.getEncoder().encodeToString(data))
     is PartyMessage.MoveQueued -> JSONObject().put("t", "mv").put("f", from).put("o", to)
     is PartyMessage.SkipVotes -> JSONObject().put("t", "votes").put("n", count).put("m", needed)
@@ -145,6 +156,7 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "ready" -> PartyMessage.Ready(o.getInt("s"))
         "start" -> PartyMessage.Start(o.getLong("p"), o.getLong("a"), o.getInt("s"))
         "ctl" -> PartyMessage.Control(ControlAction.valueOf(o.getString("a").uppercase()), o.optLong("p", 0L))
+        "photo" -> PartyMessage.Photo(o.optString("o", ""), java.util.Base64.getDecoder().decode(o.getString("d")))
         "needcover" -> PartyMessage.NeedCover(o.getString("k"))
         "cover" -> PartyMessage.Cover(o.optString("o", ""), o.getString("k"), java.util.Base64.getDecoder().decode(o.getString("d")))
         "mv" -> PartyMessage.MoveQueued(o.getInt("f"), o.getInt("o"))

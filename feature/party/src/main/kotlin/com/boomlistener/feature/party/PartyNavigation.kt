@@ -55,12 +55,38 @@ private fun rememberPartyViewModel(): PartyViewModel {
             prepare = {
                 // As capas das minhas músicas que a sala pedir (pequenas, para o player de todos).
                 PartyData.setCoverReader { uri -> library.loadArtwork(uri, COVER_SIZE_PX)?.toSmallJpeg() }
+                // A foto de perfil (se a pessoa tem uma) vai sempre à sala, para a bolinha dela; sem foto, a inicial.
+                PartyData.setPhotoReader {
+                    ProfileData.repository(context).image(com.boomlistener.data.profile.ProfileImage.Avatar)?.let(::toPhotoJpeg)
+                }
                 PartyData.setTracks(
                     library.getTracks().map { PartyTrack(it.uri, it.title, it.artist.orEmpty(), it.album.orEmpty(), it.durationMs) },
                 )
             },
         )
     }
+}
+
+/** Lado da foto de perfil mandada à sala (a bolinha é pequena). */
+private const val PHOTO_SIZE_PX = 128
+
+/** A foto de perfil reduzida (quadrada, JPEG) para caber numa mensagem da sala; `null` se não dá para ler. */
+private fun toPhotoJpeg(bytes: ByteArray): ByteArray? {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val sample = (minOf(bounds.outWidth, bounds.outHeight) / PHOTO_SIZE_PX).coerceAtLeast(1)
+    val decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+        ?: return null
+    val side = minOf(decoded.width, decoded.height)
+    val square = android.graphics.Bitmap.createBitmap(decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side)
+    val small = android.graphics.Bitmap.createScaledBitmap(square, PHOTO_SIZE_PX, PHOTO_SIZE_PX, true)
+    for (quality in intArrayOf(80, 60, 40)) {
+        val out = java.io.ByteArrayOutputStream()
+        small.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+        if (out.size() <= com.boomlistener.data.party.MAX_PHOTO_BYTES * 3 / 4) return out.toByteArray()
+    }
+    return null
 }
 
 /** Lado da capa mandada à sala: pequena, para caber numa mensagem e abrir logo. */

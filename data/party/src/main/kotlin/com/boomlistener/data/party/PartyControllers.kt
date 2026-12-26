@@ -73,6 +73,8 @@ class PartyHostController(
     private val onNeedOwnCover: (trackKey: String) -> Unit = {},
     /** Chegou a capa de uma faixa de outra pessoa (o app guarda para o player). */
     private val onCover: (ownerId: String, trackKey: String, data: ByteArray) -> Unit = { _, _, _ -> },
+    /** Chegou a foto de perfil de uma pessoa (de outra, nunca a minha). */
+    private val onPhoto: (ownerId: String, data: ByteArray) -> Unit = { _, _ -> },
 ) {
     private val lock = Any()
     private var stream = 0
@@ -100,6 +102,8 @@ class PartyHostController(
 
     /** Capas da faixa que toca e das da fila (pequenas): [coverId] → bytes. Só essas ficam guardadas. */
     private val covers = mutableMapOf<String, ByteArray>()
+    /** Foto de perfil de cada pessoa (JPEG pequeno), para repassar a quem entra depois. */
+    private val photos = mutableMapOf<String, ByteArray>()
     private val coverAsked = mutableSetOf<String>()
 
     /** Onde o anfitrião está na faixa agora (o ritmo do envio acompanha isto). */
@@ -274,6 +278,7 @@ class PartyHostController(
                 val (who, key) = id.split('\u0000', limit = 2)
                 transport.sendTo(guest, PartyMessage.Cover(who, key, data).toJson().toByteArray())
             }
+            for ((who, data) in photos) transport.sendTo(guest, PartyMessage.Photo(who, data).toJson().toByteArray())
             if (roster.isNotEmpty()) transport.sendTo(guest, PartyMessage.Roster(roster).toJson().toByteArray())
             if (guestControl) transport.sendTo(guest, PartyMessage.Settings(true).toJson().toByteArray())
             if (trackKey == null) return
@@ -292,6 +297,7 @@ class PartyHostController(
         synchronized(lock) {
             if (!present.remove(guest)) return
             catalogs.remove(guest)
+            photos.remove(guest)
             queue.removeAll { it.ownerId == guest }
             skipVotes.remove(guest); publishVotes()
             readyFrom.remove(guest)
@@ -317,6 +323,7 @@ class PartyHostController(
                 val canPlace = guest in present && controlDecision(ControlAction.MOVE, present.size, guestControl) == ControlDecision.Do
                 request(message.ownerId, message.trackKey, if (canPlace) message.position else -1)
             }
+            is PartyMessage.Photo -> storePhoto(guest, message.data)
             is PartyMessage.Cover -> storeCover(guest, message.trackKey, message.data) // o dono vem da conexão, nunca do que ele escreve
             is PartyMessage.MoveQueued -> synchronized(lock) {
                 if (guest in present && controlDecision(ControlAction.MOVE, present.size, guestControl) == ControlDecision.Do) moveQueued(message.from, message.to)
@@ -479,6 +486,19 @@ class PartyHostController(
     /** O app leu a capa de uma faixa minha: guarda e manda a todos. */
     fun onOwnCover(key: String, data: ByteArray) = storeCover(selfId, key, data)
 
+    /** A foto de perfil do anfitrião (a dele vai a todos como a dos outros). */
+    fun setOwnPhoto(data: ByteArray) = storePhoto(selfId, data)
+
+    private fun storePhoto(ownerId: String, data: ByteArray) {
+        synchronized(lock) {
+            if (ownerId != selfId && ownerId !in present) return
+            if (data.isEmpty() || data.size > MAX_PHOTO_BYTES) return
+            photos[ownerId] = data
+            transport.broadcast(PartyMessage.Photo(ownerId, data).toJson().toByteArray())
+            if (ownerId != selfId) onPhoto(ownerId, data)
+        }
+    }
+
     private fun storeCover(ownerId: String, key: String, data: ByteArray) {
         synchronized(lock) {
             val id = coverId(ownerId, key)
@@ -519,6 +539,8 @@ class PartyGuestController(
     private val onNeedCover: (trackKey: String) -> Unit = {},
     /** Chegou a capa de uma faixa de outra pessoa. */
     private val onCover: (ownerId: String, trackKey: String, data: ByteArray) -> Unit = { _, _, _ -> },
+    /** Chegou a foto de perfil de uma pessoa (de outra, nunca a minha). */
+    private val onPhoto: (ownerId: String, data: ByteArray) -> Unit = { _, _ -> },
 ) {
     private val lock = Any()
     private val clock = ClockSync()
@@ -577,6 +599,7 @@ class PartyGuestController(
             is PartyMessage.Queue -> onQueue(m.items)
             is PartyMessage.NeedCover -> onNeedCover(m.trackKey)
             is PartyMessage.Cover -> if (m.ownerId != selfId) onCover(m.ownerId, m.trackKey, m.data)
+            is PartyMessage.Photo -> if (m.ownerId != selfId) onPhoto(m.ownerId, m.data)
             is PartyMessage.RoomCode -> onRoomCode(m.code)
             is PartyMessage.Roster -> onRoster(m.people)
             is PartyMessage.Settings -> onSettings(m.guestControl)
@@ -601,6 +624,12 @@ class PartyGuestController(
     }
 
     /** Devolve ao anfitrião a capa de uma faixa minha. */
+    /** Manda minha foto de perfil ao anfitrião (que a repassa a todos). */
+    fun sendPhoto(data: ByteArray) {
+        if (data.isEmpty() || data.size > MAX_PHOTO_BYTES) return
+        send(PartyMessage.Photo(selfId, data).toJson().toByteArray())
+    }
+
     fun sendCover(key: String, data: ByteArray) {
         send(PartyMessage.Cover(selfId, key, data).toJson().toByteArray())
     }
@@ -723,3 +752,6 @@ class PartyGuestController(
 
 /** Quantas capas podem estar pedidas e ainda sem resposta ao mesmo tempo. */
 const val COVER_IN_FLIGHT = 12
+
+/** Foto de perfil maior que isto não vai à sala (o cartão é de 128 px, uns poucos KB). */
+const val MAX_PHOTO_BYTES = 40_000

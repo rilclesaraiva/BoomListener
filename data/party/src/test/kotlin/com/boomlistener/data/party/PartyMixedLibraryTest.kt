@@ -158,6 +158,37 @@ class PartyMixedLibraryTest {
         assertTrue(!PartyMessage.Request("ana", "a1").toJson().contains("\"i\""))
     }
 
+    // ---- foto de perfil ----
+
+    @Test
+    fun fotoVaiAoAnfitriaoEATodosEAquemEntraDepois() {
+        val r = room()
+        val photos = mutableListOf<Pair<String, Int>>()
+        fromGuest(r.host, "ana", PartyMessage.Photo("bia", ByteArray(10) { 1 })) // o dono vem da conexão: vira a da Ana
+        val sent = r.to(null).filterIsInstance<PartyMessage.Photo>().last()
+        assertEquals("ana", sent.ownerId)
+        r.host.setOwnPhoto(ByteArray(5) { 2 })
+        assertEquals("host", r.to(null).filterIsInstance<PartyMessage.Photo>().last().ownerId)
+        r.host.onGuestConnected("caio")
+        val replay = r.to("caio").filterIsInstance<PartyMessage.Photo>().map { it.ownerId }.toSet()
+        assertEquals(setOf("ana", "host"), replay)
+        photos.clear()
+    }
+
+    @Test
+    fun fotoVaziaOuGrandeDemaisERecusada() {
+        val r = room()
+        fromGuest(r.host, "ana", PartyMessage.Photo("ana", ByteArray(0)))
+        fromGuest(r.host, "ana", PartyMessage.Photo("ana", ByteArray(MAX_PHOTO_BYTES + 1)))
+        assertTrue(r.to(null).none { it is PartyMessage.Photo })
+    }
+
+    @Test
+    fun fotoViajaNaMensagem() {
+        val m = PartyMessage.Photo("ana", byteArrayOf(1, 2, 3))
+        assertEquals(m, parsePartyMessage(m.toJson()))
+    }
+
     // ---- fila ----
 
     @Test

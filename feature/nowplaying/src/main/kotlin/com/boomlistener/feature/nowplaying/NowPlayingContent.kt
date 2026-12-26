@@ -164,12 +164,25 @@ internal fun NowPlayingContent(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        IconButton(onClick = onOpenParty) {
-                            Icon(
-                                BoomIcons.Group,
-                                stringResource(R.string.feature_nowplaying_party),
-                                tint = MaterialTheme.colorScheme.primary,
+                        val roomNow by viewModel.room.collectAsStateWithLifecycle()
+                        if (roomNow.people.isNotEmpty()) {
+                            // As bolinhas de quem está na sala; tocar leva até ela.
+                            RoomAvatarStack(
+                                people = roomNow.people,
+                                ring = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClickLabel = stringResource(R.string.feature_nowplaying_party), onClick = onOpenParty)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
                             )
+                        } else {
+                            IconButton(onClick = onOpenParty) {
+                                Icon(
+                                    BoomIcons.Group,
+                                    stringResource(R.string.feature_nowplaying_party),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                     if (item != null) {

@@ -96,4 +96,19 @@
     <string name="feature_nowplaying_skip_votes">Skip votes: %1$s</string>
     <string name="feature_nowplaying_room_queue">Room · %1$d in queue</string>
     <string name="feature_nowplaying_owner_left">Left the room</string>
+    <string name="feature_nowplaying_explore_title">Explore libraries</string>
+    <string name="feature_nowplaying_explore_common">In common</string>
+    <string name="feature_nowplaying_explore_alone">Nobody else is in the room</string>
+    <string name="feature_nowplaying_explore_library_of">%1$s’s library</string>
+    <string name="feature_nowplaying_explore_search">Search this library</string>
+    <string name="feature_nowplaying_explore_empty">No songs found</string>
+    <string name="feature_nowplaying_explore_add">Add to queue</string>
+    <string name="feature_nowplaying_explore_in_queue">Already in the queue</string>
+    <string name="feature_nowplaying_explore_added">Added to queue</string>
+    <string name="feature_nowplaying_explore_undo">Undo</string>
+    <string name="feature_nowplaying_explore_people">People in the room</string>
+    <plurals name="feature_nowplaying_explore_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
 </resources>

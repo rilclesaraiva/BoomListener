@@ -170,4 +170,5 @@
     </plurals>
     <string name="feature_profile_calendar_day">%1$s · %2$s de escuta</string>
     <string name="feature_profile_calendar_day_none">%1$s · sem escuta</string>
+    <string name="feature_profile_photo_room_hint">Quem está na sua sala vê esta foto</string>
 </resources>

@@ -15,6 +15,12 @@ internal const val ROOM_VOTES_KEY = "room_votes"
 /** Uma música da sala vista pelo player. [durationMs] 0 = não se sabe. */
 data class RoomItem(val item: NowPlayingItem, val durationMs: Long, val artwork: ByteArray? = null)
 
+/** Uma pessoa da sala. [photo] é a foto de perfil (JPEG) quando ela já chegou; sem foto, a bolinha mostra a inicial. */
+class RoomPerson(val id: String, val name: String, val isSelf: Boolean, val isHost: Boolean, val photo: ByteArray? = null)
+
+/** Uma música da biblioteca de alguém da sala; [uri] é o mesmo endereço que o item da fila usa (serve para saber se já está nela). */
+data class RoomCatalogEntry(val ownerId: String, val uri: String, val title: String, val artist: String, val album: String)
+
 /**
  * A sala de "ouvir junto" como o player a enxerga: a música que toca agora
  * (primeira de [items]) e as próximas. [active] falso = sem sala, o player
@@ -35,6 +41,12 @@ data class RoomPlayerState(
     val buffering: Boolean = false,
     val skipVotes: Int = 0,
     val skipNeeded: Int = 0,
+    /** Quem está na sala agora (a própria pessoa inclusa). */
+    val people: List<RoomPerson> = emptyList(),
+    /** As músicas de todas as bibliotecas da sala (para "Explorar bibliotecas"). */
+    val catalog: List<RoomCatalogEntry> = emptyList(),
+    /** As que mais de uma pessoa tem (uma cópia de cada), das mais compartilhadas para as menos. */
+    val common: List<RoomCatalogEntry> = emptyList(),
 )
 
 /**

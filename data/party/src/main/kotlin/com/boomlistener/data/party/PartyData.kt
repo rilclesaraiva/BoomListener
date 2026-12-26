@@ -31,6 +31,7 @@ object PartyData {
 
     @Volatile
     private var coverReader: (suspend (String) -> ByteArray?)? = null
+    private var photoReader: (suspend () -> ByteArray?)? = null
 
     private val _active = MutableStateFlow(false)
 
@@ -45,6 +46,11 @@ object PartyData {
     /** Como ler a capa (JPEG pequeno) de uma música do aparelho pelo endereço dela; dado pela tela, que enxerga a biblioteca. */
     fun setCoverReader(reader: suspend (String) -> ByteArray?) {
         coverReader = reader
+    }
+
+    /** Como ler a foto de perfil (JPEG pequeno) desta pessoa, que vai à sala para a bolinha dela; dado pela tela, que enxerga o perfil. */
+    fun setPhotoReader(reader: suspend () -> ByteArray?) {
+        photoReader = reader
     }
 
     /** A capa (JPEG pequeno) de uma música desta pessoa, para a notificação da sala; `null` se não tem ou ainda não há leitor. */
@@ -67,6 +73,7 @@ object PartyData {
             signaling = { code, role, onSignal ->
                 RoomSignaling(code = code, role = role, sockets = sockets, onMessage = onSignal).also { it.start() }
             },
+            photoProvider = { photoReader?.invoke() },
             coverProvider = { key -> if (tracks.containsKey(key)) coverReader?.invoke(key) else null },
             ownCatalog = { tracks.values.map { CatalogEntry("", it.key, it.title, it.artist, it.album, it.durationMs) } },
             audioFactory = { onState -> GuestAudioPlayer(onStateChange = onState).also { it.start() } },

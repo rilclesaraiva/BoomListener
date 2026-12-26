@@ -4,7 +4,9 @@
 package com.boomlistener.app
 
 import com.boomlistener.core.player.NowPlayingItem
+import com.boomlistener.core.player.RoomCatalogEntry
 import com.boomlistener.core.player.RoomItem
+import com.boomlistener.core.player.RoomPerson
 import com.boomlistener.core.player.RoomPlayback
 import com.boomlistener.core.player.RoomPlayerState
 import com.boomlistener.data.party.ControlAction
@@ -12,6 +14,7 @@ import com.boomlistener.data.party.ControlDecision
 import com.boomlistener.data.party.PartyEngine
 import com.boomlistener.data.party.RoomState
 import com.boomlistener.data.party.controlDecision
+import com.boomlistener.data.party.commonTracks
 import com.boomlistener.data.party.roomTracks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -76,8 +79,18 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
             val uri = if (t.own) t.trackKey else "party:${t.ownerId}:${t.trackKey}"
             RoomItem(NowPlayingItem(uri, t.title, t.artist, t.album, owner = roster[t.ownerId]?.takeIf { it.isNotBlank() }), t.durationMs)
         }
+        fun uriOf(owner: String, key: String) = if (owner == engine.selfId) key else "party:$owner:$key"
+        val entries = if (inRoom || reconnecting) {
+            catalog.map { RoomCatalogEntry(it.ownerId, uriOf(it.ownerId, it.trackKey), it.title, it.artist, it.album) }
+        } else emptyList()
+        val common = if (entries.isEmpty()) emptyList() else commonTracks(catalog, engine.selfId).map {
+            RoomCatalogEntry(it.pick.ownerId, uriOf(it.pick.ownerId, it.pick.trackKey), it.pick.title, it.pick.artist, it.pick.album)
+        }
         RoomPlayerState(
             active = inRoom || reconnecting,
+            people = roster.map { (id, name) -> RoomPerson(id, name, isSelf = id == engine.selfId, isHost = id == "host") },
+            catalog = entries,
+            common = common,
             items = items,
             isPlaying = playing?.playing == true && !reconnecting,
             // 2 pessoas: qualquer uma controla; 3+: pausar/barra só o anfitrião e pular é por votação (ver controlDecision)
@@ -102,6 +115,9 @@ internal class PartyRoomPlayback(private val engine: PartyEngine, private val sc
         }
         // Capas de outras pessoas chegam depois da música: entram na notificação quando chegam. As das minhas músicas
         // eu mesmo leio (na sala o player não é o ExoPlayer, que tiraria a capa de dentro do arquivo).
+        .combine(engine.photos) { st, photos ->
+            if (photos.isEmpty()) st else st.copy(people = st.people.map { p -> photos[p.id]?.let { RoomPerson(p.id, p.name, p.isSelf, p.isHost, it) } ?: p })
+        }
         .combine(com.boomlistener.core.common.RoomArtwork.version) { st, _ -> st }
         .combine(ownCoverVersion) { st, _ ->
             st.items.firstOrNull()?.item?.uri?.takeIf { !it.startsWith("party:") }?.let(::loadOwnCover)

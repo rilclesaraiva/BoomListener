@@ -171,4 +171,5 @@
     <string name="feature_profile_calendar_day">%1$s · %2$s of listening</string>
     <string name="feature_profile_calendar_day_none">%1$s · no listening</string>
     <string name="feature_profile_wrapped_previous_rank" translatable="false">%1$s #%2$s</string>
+    <string name="feature_profile_photo_room_hint">Whoever is in your room sees this photo</string>
 </resources>

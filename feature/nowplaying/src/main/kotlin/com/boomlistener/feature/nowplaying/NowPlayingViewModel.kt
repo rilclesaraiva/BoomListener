@@ -157,6 +157,18 @@ internal class NowPlayingViewModel(
     fun moveQueueItem(from: Int, to: Int) = controller.moveQueueItem(from, to)
     fun removeQueueItem(index: Int) = controller.removeQueueItem(index)
     fun undoQueueChange() = controller.undoQueueChange()
+
+    /** "Explorar bibliotecas": põe no fim da fila da sala uma música de alguém (ou minha), pelo endereço da fila. */
+    fun addToRoom(uri: String) {
+        RoomPlaybackHooks.source.value?.addOwn(uri)
+    }
+
+    /** Desfaz [addToRoom]: tira da fila a última música com esse endereço (se ainda estiver nela). */
+    fun undoAddToRoom(uri: String) {
+        val room = RoomPlaybackHooks.source.value ?: return
+        val at = room.state.value.items.indexOfLast { it.item.uri == uri }
+        if (at >= 1) room.removeQueued(at - 1)
+    }
     fun next() = controller.next()
     fun previous() = controller.previous()
     fun toggleShuffle() = controller.toggleShuffle()
