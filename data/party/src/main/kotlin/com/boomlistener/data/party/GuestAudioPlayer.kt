@@ -93,7 +93,11 @@ class GuestAudioPlayer(
         // Faixa nova ou salto pedido, ainda sem som novo: a cabeça do AudioTrack é a do trecho anterior (por isso a barra
         // mostrava o ponto pedido + o tempo já tocado). Só vale de novo quando o primeiro quadro do trecho novo entra.
         if (t == null || rate == 0 || reloading) return base
-        return base + (t.playbackHeadPosition.toLong() - head0) * 1000 / rate
+        // A thread do áudio solta e recria o AudioTrack ao trocar de faixa, enquanto a principal pergunta a posição: o
+        // AudioTrack solto lança IllegalStateException (provado pelo registro de crash de 25/12/2026). Sem cabeça valendo,
+        // fica a base até o trecho novo começar.
+        val head = try { t.playbackHeadPosition.toLong() } catch (_: IllegalStateException) { return base }
+        return base + (head - head0) * 1000 / rate
     }
 
     /** Pausa e retoma sem perder o que está guardado. */
