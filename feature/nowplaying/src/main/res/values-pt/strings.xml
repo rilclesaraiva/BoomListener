@@ -112,4 +112,9 @@
         <item quantity="one">%1$d música</item>
         <item quantity="other">%1$d músicas</item>
     </plurals>
+    <string name="feature_nowplaying_room_idle_title">Sala</string>
+    <plurals name="feature_nowplaying_room_idle_people">
+        <item quantity="one">%1$d pessoa · nada tocando</item>
+        <item quantity="other">%1$d pessoas · nada tocando</item>
+    </plurals>
 </resources>

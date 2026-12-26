@@ -111,4 +111,9 @@
         <item quantity="one">%1$d canción</item>
         <item quantity="other">%1$d canciones</item>
     </plurals>
+    <string name="feature_nowplaying_room_idle_title">Sala</string>
+    <plurals name="feature_nowplaying_room_idle_people">
+        <item quantity="one">%1$d persona · nada sonando</item>
+        <item quantity="other">%1$d personas · nada sonando</item>
+    </plurals>
 </resources>

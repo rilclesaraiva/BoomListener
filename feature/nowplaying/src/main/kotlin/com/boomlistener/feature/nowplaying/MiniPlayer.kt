@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,7 @@ import com.boomlistener.core.designsystem.theme.boomEffectsSpec
 import com.boomlistener.core.designsystem.theme.boomFastSpatialSpec
 import com.boomlistener.core.designsystem.theme.boomSpatialSpec
 import com.boomlistener.core.player.NowPlayingItem
+import com.boomlistener.core.player.RoomPlayerState
 
 /**
  * Mini player acima da barra de navegação. Só aparece quando há música na fila.
@@ -103,11 +107,19 @@ fun MiniPlayer(
         if (visible) dismissOffset = 0f
     }
 
+    val room by viewModel.room.collectAsStateWithLifecycle()
+    Column(modifier) {
+    AnimatedVisibility(
+        visible = !visible && room.active,
+        enter = expandVertically(boomSpatialSpec()) + fadeIn(boomEffectsSpec()),
+        exit = shrinkVertically(boomSpatialSpec()) + fadeOut(boomEffectsSpec()),
+    ) {
+        RoomIdleMiniPlayer(room)
+    }
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(boomSpatialSpec()) + fadeIn(boomEffectsSpec()),
         exit = shrinkVertically(boomSpatialSpec()) + fadeOut(boomEffectsSpec()),
-        modifier = modifier,
     ) {
         val dragState = rememberDraggableState { delta ->
             val pullingDown = pullPx > 0f || (delta > 0f && sheetState.progress == 0f)
@@ -209,6 +221,67 @@ fun MiniPlayer(
                     modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 6.dp),
                 )
             }
+        }
+    }
+    }
+}
+
+/**
+ * Sala aberta, mas nada tocando: sem música não há player cheio para abrir, então este cartão é a entrada para
+ * "Explorar bibliotecas" (as bolinhas e o resto do cartão abrem o mesmo painel).
+ */
+@Composable
+private fun RoomIdleMiniPlayer(room: RoomPlayerState) {
+    val viewModel = nowPlayingViewModel()
+    // Guarda a última sala mostrada: o cartão encolhe com a sala já vazia, sem piscar "0 pessoas".
+    var shown by remember { mutableStateOf(room) }
+    SideEffect { if (room.active) shown = room }
+    var menu by remember { mutableStateOf(false) }
+    var exploring by remember { mutableStateOf<LibrarySource?>(null) }
+    exploring?.let { source ->
+        RoomLibrarySheet(
+            source = source,
+            room = room,
+            onAdd = viewModel::addToRoom,
+            onUndoAdd = viewModel::undoAddToRoom,
+            onDismiss = { exploring = null },
+        )
+    }
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Box {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clickable(onClickLabel = stringResource(R.string.feature_nowplaying_explore_title)) { menu = true }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.feature_nowplaying_room_idle_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = pluralStringResource(R.plurals.feature_nowplaying_room_idle_people, shown.people.size, shown.people.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                RoomAvatarStack(shown.people, ring = MaterialTheme.colorScheme.secondaryContainer)
+            }
+            ExploreLibrariesMenu(
+                expanded = menu,
+                room = room,
+                onDismiss = { menu = false },
+                onPick = { menu = false; exploring = it },
+            )
         }
     }
 }
