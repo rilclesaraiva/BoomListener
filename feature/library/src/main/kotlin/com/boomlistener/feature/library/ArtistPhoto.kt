@@ -24,7 +24,7 @@ internal fun artistOrCoverKey(name: String, px: Int, version: Int) = "artistOrCo
 internal typealias ArtistImageLoader = suspend (name: String, px: Int, coverFallback: Boolean) -> Bitmap?
 
 /** Chave da capa de [uri] no tamanho [px] ([version]: sobe quando as tags mudam e a capa é lida de novo). */
-internal fun coverKey(uri: String, px: Int, version: Int) = "cover:$uri@$px#$version"
+internal fun coverKey(uri: String, px: Int, version: Int) = com.boomlistener.core.designsystem.component.boomCoverKey(uri, px, version)
 
 /**
  * As imagens de [name] por tentativas. Um artista só: a foto dele ou, sem foto, a

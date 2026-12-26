@@ -45,6 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.boomlistener.core.designsystem.component.BoomArtwork
 import com.boomlistener.core.designsystem.component.BoomListArtworkSize
+import com.boomlistener.core.designsystem.component.PrefetchImage
+import com.boomlistener.core.designsystem.component.PrefetchListImages
+import com.boomlistener.core.designsystem.component.boomCoverKey
+import com.boomlistener.core.designsystem.component.rememberMemoryImage
 import com.boomlistener.core.designsystem.component.BoomLoading
 import com.boomlistener.core.designsystem.component.BoomConfirmPage
 import com.boomlistener.core.designsystem.component.BoomMenuAction
@@ -138,6 +142,16 @@ internal fun HistoryScreen(
                 // O item antes de um cabeçalho fica por baixo da faixa dele (sem vão).
                 val tuck = Modifier.tuckUnderStickyHeader()
                 Box(Modifier.fillMaxSize()) {
+                // Capas em volta da tela já prontas: o item 0 é o título e cada período tem um cabeçalho antes das músicas.
+                val rowEntries = remember(current) {
+                    buildList<HistoryEntry?> { add(null); current.sections.forEach { section -> add(null); addAll(section.entries) } }
+                }
+                val historyPx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
+                val historyVersion by viewModel.libraryVersion.collectAsStateWithLifecycle()
+                PrefetchListImages(listState) { lazy ->
+                    val entry = rowEntries.getOrNull(lazy) ?: return@PrefetchListImages emptyList()
+                    listOf(PrefetchImage(boomCoverKey(entry.uri, historyPx, historyVersion)) { viewModel.artwork(entry.uri, historyPx) })
+                }
                 LazyColumn(state = listState, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
                     item(key = "pageTitle") { pageTitle(tuck) }
                     current.sections.forEachIndexed { sectionIndex, section ->
@@ -220,9 +234,8 @@ private fun HistoryRow(
     val menuOpen = remember { mutableStateOf(false) }
     val context = LocalContext.current
     val px = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
-    val artwork by produceState<ImageBitmap?>(initialValue = null, entry.uri) {
-        value = viewModel.artwork(entry.uri, px)?.asImageBitmap()
-    }
+    val version by viewModel.libraryVersion.collectAsStateWithLifecycle()
+    val artwork = rememberMemoryImage(boomCoverKey(entry.uri, px, version)) { viewModel.artwork(entry.uri, px) }
     val time = remember(entry.timestampMs, showDate) {
         val moment = Instant.ofEpochMilli(entry.timestampMs).atZone(ZoneId.systemDefault())
         val clock = moment.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))

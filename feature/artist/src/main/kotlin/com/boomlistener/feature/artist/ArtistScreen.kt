@@ -87,6 +87,8 @@ import com.boomlistener.core.designsystem.component.BoomIcons
 import com.boomlistener.core.designsystem.component.BoomFloatingBackButton
 import com.boomlistener.core.designsystem.component.LocalBottomOverlay
 import com.boomlistener.core.designsystem.component.BoomListArtworkSize
+import com.boomlistener.core.designsystem.component.boomCoverKey
+import com.boomlistener.core.designsystem.component.rememberMemoryImage
 import com.boomlistener.core.designsystem.component.BoomLoading
 import com.boomlistener.core.designsystem.component.BoomTabs
 import com.boomlistener.core.model.ArtistProfile
@@ -622,8 +624,6 @@ private fun rememberRemoteImage(viewModel: ArtistViewModel, url: String?, sizePx
 
 @Composable
 private fun rememberLocalArtwork(viewModel: ArtistViewModel, track: Track?, sizePx: Int): ImageBitmap? {
-    val image by produceState<ImageBitmap?>(initialValue = null, track?.uri, sizePx) {
-        value = track?.let { viewModel.localArtwork(it, sizePx)?.asImageBitmap() }
-    }
-    return image
+    val version by viewModel.libraryVersion.collectAsStateWithLifecycle()
+    return rememberMemoryImage(track?.let { boomCoverKey(it.uri, sizePx, version) }) { track?.let { viewModel.localArtwork(it, sizePx) } }
 }

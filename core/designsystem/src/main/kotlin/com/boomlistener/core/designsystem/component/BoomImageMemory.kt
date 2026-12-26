@@ -51,6 +51,9 @@ object BoomImageMemory {
     }
 }
 
+/** Chave da capa de [uri] no tamanho [px] ([version]: sobe quando as tags mudam e a capa é lida de novo). Igual em todas as telas, para uma tela aproveitar o que a outra já carregou. */
+fun boomCoverKey(uri: String, px: Int, version: Int) = "cover:$uri@$px#$version"
+
 /**
  * A imagem de [memoryKey]: já na memória, aparece de imediato; senão, é carregada
  * por [load] e guardada. [memoryKey] nulo = sem imagem.

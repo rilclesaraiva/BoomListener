@@ -68,6 +68,10 @@ import com.boomlistener.core.designsystem.component.BoomSelectableArtwork
 import com.boomlistener.core.designsystem.component.BoomSelectionBar
 import com.boomlistener.core.designsystem.component.rememberBoomSelection
 import com.boomlistener.core.designsystem.component.BoomListArtworkSize
+import com.boomlistener.core.designsystem.component.PrefetchImage
+import com.boomlistener.core.designsystem.component.PrefetchListImages
+import com.boomlistener.core.designsystem.component.boomCoverKey
+import com.boomlistener.core.designsystem.component.rememberMemoryImage
 import com.boomlistener.core.designsystem.component.BoomLoading
 import com.boomlistener.core.designsystem.component.BoomMenuAction
 import com.boomlistener.core.designsystem.component.BoomMenuHeader
@@ -232,6 +236,16 @@ private fun TrackListWithHeader(
     }
 
     Box(Modifier.fillMaxSize()) {
+    // Capas das músicas em volta da tela já prontas (o 1º item é o cabeçalho; o aviso de vazia, quando há, vem depois).
+    run {
+        val detailPx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
+        val detailVersion by viewModel.libraryVersion.collectAsStateWithLifecycle()
+        val before = if (state.tracks.isEmpty()) 2 else 1
+        PrefetchListImages(listState) { lazy ->
+            val track = local.getOrNull(lazy - before) ?: return@PrefetchListImages emptyList()
+            listOf(PrefetchImage(boomCoverKey(track.uri, detailPx, detailVersion)) { viewModel.artwork(track.uri, detailPx) })
+        }
+    }
     LazyColumn(state = listState, contentPadding = padding) {
         item(key = "header") { Header(state, viewModel, onAddSongs, playlistMenu) }
         if (state.tracks.isEmpty()) {
@@ -436,9 +450,8 @@ private fun DetailTrackRow(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val px = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
-    val artwork by produceState<ImageBitmap?>(initialValue = null, track.uri) {
-        value = viewModel.artwork(track.uri, px)?.asImageBitmap()
-    }
+    val version by viewModel.libraryVersion.collectAsStateWithLifecycle()
+    val artwork = rememberMemoryImage(boomCoverKey(track.uri, px, version)) { viewModel.artwork(track.uri, px) }
     ListItem(
         // Segurar a música abre o mesmo menu dos três pontinhos.
         modifier = Modifier.clickableWithMenu(

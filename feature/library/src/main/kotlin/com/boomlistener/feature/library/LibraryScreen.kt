@@ -105,6 +105,7 @@ import com.boomlistener.core.designsystem.component.BoomSearchField
 import com.boomlistener.core.designsystem.component.clickableWithMenu
 import com.boomlistener.core.designsystem.component.BoomTopActions
 import com.boomlistener.core.designsystem.component.PinImages
+import com.boomlistener.core.designsystem.component.PrefetchImage
 import com.boomlistener.core.designsystem.component.PrefetchListImages
 import com.boomlistener.core.designsystem.component.PinItem
 import com.boomlistener.core.designsystem.component.ScrollToTopOnReselect
@@ -288,13 +289,10 @@ private fun TrackList(
           // O título é a primeira linha e sobe junto ao rolar.
           // Capas das músicas já prontas em volta da tela: rolar rápido não passa pela capa de reserva.
           val rowCoverPx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
-          PrefetchListImages(
-              state = listState,
-              itemCount = state.tracks.size,
-              itemOffset = headerItems,
-              keyAt = { index -> state.tracks.getOrNull(index)?.let { coverKey(it.uri, rowCoverPx, state.version) } },
-              load = { index -> state.tracks.getOrNull(index)?.let { loadArtwork(it, rowCoverPx) } },
-          )
+          PrefetchListImages(listState) { lazy ->
+              val track = state.tracks.getOrNull(lazy - headerItems) ?: return@PrefetchListImages emptyList()
+              listOf(PrefetchImage(coverKey(track.uri, rowCoverPx, state.version)) { loadArtwork(track, rowCoverPx) })
+          }
           LazyColumn(
               state = listState,
               contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),

@@ -86,6 +86,8 @@ import com.boomlistener.core.designsystem.component.BoomPageTitle
 import androidx.compose.material3.IconButton
 import com.boomlistener.core.designsystem.component.BoomImageMemory
 import com.boomlistener.core.designsystem.component.PinImages
+import com.boomlistener.core.designsystem.component.PrefetchImage
+import com.boomlistener.core.designsystem.component.PrefetchListImages
 import com.boomlistener.core.designsystem.component.PinItem
 import com.boomlistener.core.designsystem.component.ScrollToTopOnReselect
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -167,7 +169,10 @@ internal fun CollectionsScreen(
                     val pinVersion by viewModel.libraryVersion.collectAsStateWithLifecycle()
                     PinTopArtistPhotos(topNames, if (grid) 200.dp else BoomListArtworkSize, pinVersion, viewModel::artistImage)
                 }
-                if (current.selected != CollectionKind.Artists) PinTopCovers(entries, grid, viewModel)
+                if (current.selected != CollectionKind.Artists) {
+                    PinTopCovers(entries, grid, viewModel)
+                    PrefetchCollectionCovers(listState, entries, grid, firstEntryIndex = if (current.selected == CollectionKind.Playlists) 3 else 2, viewModel)
+                }
               val artistSearchStuck by rememberStickyHeaderStuck(listState, SEARCH_ITEM_INDEX)
               var artistSearchPx by remember { mutableIntStateOf(0) }
               val artistSearchRoom = rememberSearchRoom(listState, SEARCH_ITEM_INDEX, entries to artistSearch)
@@ -802,6 +807,29 @@ private fun rememberCovers(covers: List<Track>, px: Int, viewModel: CollectionsV
         }
     }
     return images
+}
+
+/**
+ * As capas dos grupos em volta da tela ficam prontas (3 telas à frente, 1 atrás). [firstEntryIndex]: quantos itens da lista vêm
+ * antes dos grupos (título, pílulas e, em Playlists, o botão de nova). Mosaico (playlists com 4 capas) fica de fora.
+ */
+@Composable
+private fun PrefetchCollectionCovers(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    entries: List<GroupEntry>,
+    grid: Boolean,
+    firstEntryIndex: Int,
+    viewModel: CollectionsViewModel,
+) {
+    val px = with(LocalDensity.current) { (if (grid) 200.dp else BoomListArtworkSize).roundToPx() }
+    val version by viewModel.libraryVersion.collectAsStateWithLifecycle()
+    PrefetchListImages(listState) { lazy ->
+        val position = lazy - firstEntryIndex
+        if (position < 0) return@PrefetchListImages emptyList()
+        val group = if (grid) entries.drop(position * 2).take(2) else listOfNotNull(entries.getOrNull(position))
+        group.filter { !it.mosaic }.mapNotNull { it.covers().firstOrNull() }
+            .map { track -> PrefetchImage(coverKey(track.uri, px, version)) { viewModel.artwork(track.uri, px) } }
+    }
 }
 
 /** As capas dos primeiros grupos ficam prontas na memória: a subida pela aba cai perto do topo. */

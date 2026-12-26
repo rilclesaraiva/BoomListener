@@ -153,6 +153,9 @@ internal class ArtistViewModel(
 
     suspend fun remoteImage(url: String, sizePx: Int): Bitmap? = deezer.image(url, sizePx)
 
+    /** Sobe quando as tags mudam: faz parte da chave da capa na memória. */
+    val libraryVersion: kotlinx.coroutines.flow.StateFlow<Int> get() = library.version
+
     suspend fun localArtwork(track: Track, sizePx: Int): Bitmap? = library.loadArtwork(track.uri, sizePx)
 
     /** Link para compartilhar uma música ou álbum: a busca por ele no YouTube Music. */

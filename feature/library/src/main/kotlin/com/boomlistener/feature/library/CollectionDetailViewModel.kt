@@ -181,5 +181,8 @@ internal class CollectionDetailViewModel(
     suspend fun shareUrl(track: Track): String =
         ExternalLinks.youtubeMusicSearch(track.title, track.artist)
 
+    /** Sobe quando as tags mudam: faz parte da chave da capa na memória. */
+    val libraryVersion: kotlinx.coroutines.flow.StateFlow<Int> get() = library.version
+
     suspend fun artwork(uri: String, sizePx: Int): Bitmap? = library.loadArtwork(uri, sizePx)
 }
