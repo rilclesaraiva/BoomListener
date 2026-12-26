@@ -86,6 +86,22 @@ class GuestAudioPlayer(
         }
     }
 
+    @Volatile private var inWrite = false // TEMPORÁRIO: a thread do áudio está dentro de AudioTrack.write
+
+    /** TEMPORÁRIO (sai antes de qualquer release): retrato do motor para achar por que o áudio fica parado. */
+    override fun diagnose(): String {
+        val t = track
+        val th = thread
+        val head = try { t?.playbackHeadPosition?.toString() ?: "-" } catch (_: IllegalStateException) { "solto" }
+        val playState = try { t?.playState?.toString() ?: "-" } catch (_: IllegalStateException) { "solto" }
+        val under = try { t?.underrunCount?.toString() ?: "-" } catch (_: Throwable) { "?" }
+        val (buf, ended, base, reload) = synchronized(lock) { listOf(buffer.buffered.toString(), buffer.ended.toString(), baseMs.toString(), rebase.toString()) }
+        val where = th?.stackTrace?.take(3)?.joinToString(">") { "${it.className.substringAfterLast('.')}.${it.methodName}" } ?: "-"
+        return "motor: pausado=$paused aplicado=$pausedApplied portao=${gate.playing} estado=$state track=${if (t == null) "nulo" else "ok"} " +
+            "playState=$playState(3=tocando,2=pausado) cabeca=$head sub=$under guardado=$buf fim=$ended base=$base recarga=$reload " +
+            "noWrite=$inWrite thread=${th?.state ?: "-"} em=$where"
+    }
+
     /** Posição da faixa que está saindo agora. */
     override fun positionMs(): Long {
         val t = track
@@ -239,7 +255,8 @@ class GuestAudioPlayer(
                 val buf = dec.getOutputBuffer(out)!!
                 buf.position(bi.offset); buf.get(pcm)
                 AudioVisualizer.feedPcm16(pcm, pcm.size, rate, channels, bi.presentationTimeUs)
-                t.write(pcm, 0, pcm.size) // bloqueia se o AudioTrack está cheio: é o que dá o ritmo
+                inWrite = true
+                try { t.write(pcm, 0, pcm.size) } finally { inWrite = false } // bloqueia se o AudioTrack está cheio: é o que dá o ritmo
             }
             dec.releaseOutputBuffer(out, false)
         }

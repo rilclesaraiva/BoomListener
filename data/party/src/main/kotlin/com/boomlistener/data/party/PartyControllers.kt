@@ -32,6 +32,9 @@ interface PartyAudioOut {
 
     /** Fim da sala: libera o motor de áudio. */
     fun release() {}
+
+    /** TEMPORÁRIO (sai antes de qualquer release): retrato do motor de áudio para o registro de diagnóstico. */
+    fun diagnose(): String = ""
 }
 
 /** Como o anfitrião fala com os convidados. */
@@ -704,20 +707,38 @@ class PartyGuestController(
     }
 
     /** Alinha com o anfitrião: velocidade para diferença pequena, salto para grande. */
+    private var lastTickReason = ""
+
+    /** TEMPORÁRIO (sai antes de qualquer release): registra por que o ajuste de sincronia não agiu, só quando o motivo muda. */
+    private fun tickReason(reason: String) {
+        if (reason == lastTickReason) return
+        lastTickReason = reason
+        com.boomlistener.core.common.DiagnosticLog.log(
+            "party",
+            "controle: tick $reason; fluxo=$stream segurando=$holdingStart tocando=$playing pausadoAqui=$localPaused " +
+                "relogio=${clock.hasEstimate} horaMarcada=$anchorAtHost horaAgora=${clock.hostTime(now())} | ${audio.diagnose()}",
+        )
+    }
+
     fun tick() {
         synchronized(lock) {
             if (holdingStart) {
-                if (clock.hostTime(now()) < anchorAtHost) return
+                if (clock.hostTime(now()) < anchorAtHost) { tickReason("espera a hora marcada"); return }
                 holdingStart = false
                 audio.setPaused(localPaused)
+                tickReason("soltou o começo")
             }
-            if (!playing || localPaused || audio.state != AudioState.Playing) return
-            val expected = expected() ?: return
+            if (!playing || localPaused || audio.state != AudioState.Playing) {
+                tickReason("parado: tocando=$playing pausadoAqui=$localPaused audio=${audio.state}")
+                return
+            }
+            val expected = expected() ?: run { tickReason("sem relógio comum"); return }
+            tickReason("ajustando")
             when (val action = correctDrift(audio.positionMs() - expected, expected)) {
                 DriftAction.Keep -> audio.setSpeed(1f)
                 is DriftAction.Rate -> audio.setSpeed(action.speed)
                 is DriftAction.Seek -> {
-                    com.boomlistener.core.common.DiagnosticLog.log("party", "controle: deriva grande, áudio=${audio.positionMs()} ms, esperado=$expected ms")
+                    com.boomlistener.core.common.DiagnosticLog.log("party", "controle: deriva grande, áudio=${audio.positionMs()} ms, esperado=$expected ms | ${audio.diagnose()}")
                     if (action.positionMs > audio.positionMs()) { audio.skipBefore(action.positionMs); audio.setSpeed(1f) }
                     else audio.setSpeed(1f - DRIFT_MAX_RATE) // adiantado demais: não dá para voltar, só esperar
                 }
