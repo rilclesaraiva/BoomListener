@@ -145,63 +145,30 @@ class GuestAudioPlayer(
     }
 
     private fun loop() {
+        // Antes (provado nos registros de 27/12/2026: "track=nulo thread=TERMINATED" com o estado ainda "Playing"), qualquer
+        // exceção do codec ou do AudioTrack matava a thread em silêncio (onError não fazia nada) e o aparelho deixava de
+        // tocar enquanto o resto da sala seguia. Agora o erro é registrado, o motor é refeito e o laço continua; só desiste
+        // se o erro se repetir sem parar.
+        var errors = 0
+        var windowStartNs = 0L
         try {
             while (running) {
-                // O visualizador da capa precisa saber onde a música está saindo agora e se está tocando.
-                AudioVisualizer.setExternalPosition(positionMs() * 1000, gate.playing && !paused)
-                if (paused) {
-                    if (!pausedApplied) { track?.pause(); pausedApplied = true }
-                    Thread.sleep(20)
-                    continue
-                } else if (pausedApplied) {
-                    pausedApplied = false
-                    if (gate.playing) track?.play()
+                try {
+                    step()
+                } catch (e: InterruptedException) {
+                    throw e
+                } catch (e: Throwable) {
+                    val nowNs = System.nanoTime()
+                    if (nowNs - windowStartNs > 10_000_000_000L) { windowStartNs = nowNs; errors = 0 }
+                    errors++
+                    com.boomlistener.core.common.DiagnosticLog.log(
+                        "party",
+                        "áudio: erro no laço (#$errors): ${e::class.java.simpleName}: ${e.message} em ${e.stackTrace.firstOrNull()}",
+                    )
+                    if (errors > 5) throw e
+                    resetEngine()
+                    Thread.sleep(100)
                 }
-                val decision: GateDecision
-                val speed: Float
-                synchronized(lock) {
-                    speed = pendingSpeed
-                    decision = gate.update(buffer.buffered, buffer.ended)
-                }
-                when (decision) {
-                    GateDecision.Start -> {
-                        com.boomlistener.core.common.DiagnosticLog.log(
-                            "party",
-                            "áudio: pré-carga completa ${(System.nanoTime() - streamStartedAtNs) / 1_000_000} ms depois do começo do fluxo, guardado=${bufferedMs()} ms",
-                        )
-                        track?.play(); setState(AudioState.Playing) // pode chamar skipBefore (marca needFlush)
-                    }
-                    GateDecision.Stall -> { track?.pause(); setState(AudioState.Buffering) }
-                    GateDecision.Nothing -> Unit
-                }
-                // A troca de fluxo ou o pulo pede para esvaziar o que está no decodificador e no AudioTrack. Isto vem
-                // **depois** da decisão acima (o pulo do começo da reprodução acontece nela) e **antes** de pegar o
-                // quadro, para não tocar um quadro velho; e o AudioTrack volta a tocar, senão ficava mudo depois do
-                // pulo (visto nos registros de 25/12/2026: posição do áudio parada até a próxima pré-carga).
-                val flush = synchronized(lock) { needFlush.also { needFlush = false } }
-                if (flush) {
-                    runCatching { decoder?.flush() }
-                    AudioVisualizer.resetExternal()
-                    track?.apply { pause(); flush() }
-                    if (gate.playing) track?.play()
-                }
-                val frame: AudioPacket.Frame? = synchronized(lock) { if (gate.playing) buffer.poll() else null }
-                if (frame == null) {
-                    val done = synchronized(lock) { buffer.finished && buffer.stream >= 0 }
-                    if (done && state == AudioState.Playing) { drainAndEnd() }
-                    Thread.sleep(15)
-                    continue
-                }
-                if (frame != null) {
-                    synchronized(lock) {
-                        if (rebase) {
-                            baseMs = frame.positionMs
-                            headBase = track?.playbackHeadPosition?.toLong() ?: 0L
-                            rebase = false
-                        }
-                    }
-                }
-                play(frame, speed)
             }
         } catch (e: InterruptedException) {
             // parou
@@ -213,6 +180,72 @@ class GuestAudioPlayer(
             runCatching { decoder?.stop() }; runCatching { decoder?.release() }
             track = null; decoder = null; rate = 0
         }
+    }
+
+    /** Solta o decodificador e o AudioTrack (o próximo quadro abre de novo) e marca a posição para ser tomada do quadro seguinte. */
+    private fun resetEngine() {
+        runCatching { track?.stop() }; runCatching { track?.release() }
+        runCatching { decoder?.stop() }; runCatching { decoder?.release() }
+        track = null; decoder = null; rate = 0
+        synchronized(lock) { rebase = true }
+    }
+
+    private fun step() {
+        // O visualizador da capa precisa saber onde a música está saindo agora e se está tocando.
+        AudioVisualizer.setExternalPosition(positionMs() * 1000, gate.playing && !paused)
+        if (paused) {
+            if (!pausedApplied) { track?.pause(); pausedApplied = true }
+            Thread.sleep(20)
+            return
+        } else if (pausedApplied) {
+            pausedApplied = false
+            if (gate.playing) track?.play()
+        }
+        val decision: GateDecision
+        val speed: Float
+        synchronized(lock) {
+            speed = pendingSpeed
+            decision = gate.update(buffer.buffered, buffer.ended)
+        }
+        when (decision) {
+            GateDecision.Start -> {
+                com.boomlistener.core.common.DiagnosticLog.log(
+                    "party",
+                    "áudio: pré-carga completa ${(System.nanoTime() - streamStartedAtNs) / 1_000_000} ms depois do começo do fluxo, guardado=${bufferedMs()} ms",
+                )
+                track?.play(); setState(AudioState.Playing) // pode chamar skipBefore (marca needFlush)
+            }
+            GateDecision.Stall -> { track?.pause(); setState(AudioState.Buffering) }
+            GateDecision.Nothing -> Unit
+        }
+        // A troca de fluxo ou o pulo pede para esvaziar o que está no decodificador e no AudioTrack. Isto vem
+        // **depois** da decisão acima (o pulo do começo da reprodução acontece nela) e **antes** de pegar o
+        // quadro, para não tocar um quadro velho; e o AudioTrack volta a tocar, senão ficava mudo depois do
+        // pulo (visto nos registros de 25/12/2026: posição do áudio parada até a próxima pré-carga).
+        val flush = synchronized(lock) { needFlush.also { needFlush = false } }
+        if (flush) {
+            runCatching { decoder?.flush() }
+            AudioVisualizer.resetExternal()
+            track?.apply { pause(); flush() }
+            if (gate.playing) track?.play()
+        }
+        val frame: AudioPacket.Frame? = synchronized(lock) { if (gate.playing) buffer.poll() else null }
+        if (frame == null) {
+            val done = synchronized(lock) { buffer.finished && buffer.stream >= 0 }
+            if (done && state == AudioState.Playing) { drainAndEnd() }
+            Thread.sleep(15)
+            return
+        }
+        if (frame != null) {
+            synchronized(lock) {
+                if (rebase) {
+                    baseMs = frame.positionMs
+                    headBase = track?.playbackHeadPosition?.toLong() ?: 0L
+                    rebase = false
+                }
+            }
+        }
+        play(frame, speed)
     }
 
     private fun drainAndEnd() {

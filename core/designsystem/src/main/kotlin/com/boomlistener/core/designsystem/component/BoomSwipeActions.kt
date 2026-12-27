@@ -68,10 +68,11 @@ fun BoomSwipeActions(
     endToStart: BoomSwipeAction? = null,
     content: @Composable () -> Unit,
 ) {
-    if (!enabled || (startToEnd == null && endToStart == null)) {
-        Box(modifier) { content() }
-        return
-    }
+    // A estrutura é a mesma com o gesto ligado ou desligado (só o `draggable` muda): antes, desligar trocava o conteúdo
+    // para outro ramo do código, a linha era recriada e o gesto em andamento nela morria. Foi assim que o arraste das
+    // 3 barrinhas da fila parava 30 ms depois de começar (registro `fila` de 27/12/2026: o arraste ligava `dragging`,
+    // isto desligava o deslizar de todas as linhas e a linha arrastada era recriada).
+    val active = enabled && (startToEnd != null || endToStart != null)
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val spec = boomFastSpatialSpec<Float>()
@@ -103,6 +104,7 @@ fun BoomSwipeActions(
             .clipToBounds()
             .draggable(
                 state = dragState,
+                enabled = active,
                 orientation = Orientation.Horizontal,
                 onDragStopped = {
                     val value = offsetPx

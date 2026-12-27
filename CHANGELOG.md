@@ -51,6 +51,8 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- **Queue: dragging a song by its three bars works again.** Holding the handle vibrated but the song did not move (the swipe-to-remove gesture was switching off and rebuilding the row in the middle of the drag).
+- **Listen together: the sound no longer stops for good on one phone.** If the audio engine hit an error, it died silently and that phone stopped playing while the rest of the room kept going; now it recovers and keeps playing.
 - **Listen together: every song in the queue now gets its cover, and the mini player cover no longer blinks.** Covers were only requested for the next few songs, and each cover that arrived made the cover of the song playing reload. Now they are requested a few at a time for the whole queue, and a cover only reloads when its own image arrives.
 - **Listen together: the room now pauses when something else plays on your phone** (a call, a video, another music app), only on your phone, and resumes when the sound is free again, as the regular player does. Before, the room kept playing over it.
 - **Listen together: the notification shows the cover of your own songs** while they play in the room.

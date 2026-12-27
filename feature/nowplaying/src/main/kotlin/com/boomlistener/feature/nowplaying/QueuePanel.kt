@@ -408,11 +408,6 @@ private fun QueueRow(
     menuActions: List<BoomMenuAction>,
 ) {
     val menuOpen = remember { mutableStateOf(false) }
-    // TEMPORÁRIO (sai antes de qualquer release): a linha é recriada no meio do arraste?
-    androidx.compose.runtime.DisposableEffect(entry.key) {
-        com.boomlistener.core.common.DiagnosticLog.log("fila", "linha entrou: ${entry.item.title}")
-        onDispose { com.boomlistener.core.common.DiagnosticLog.log("fila", "linha saiu: ${entry.item.title}") }
-    }
     // Dedo no puxador = arrastar; aí segurar não abre o menu.
     val handlePressed = remember { mutableStateOf(false) }
     val sizePx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
