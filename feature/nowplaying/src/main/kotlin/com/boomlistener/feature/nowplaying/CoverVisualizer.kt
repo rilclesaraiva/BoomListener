@@ -54,10 +54,20 @@ internal fun CoverVisualizer(
     val rampMid = MaterialTheme.colorScheme.secondary
     val scrim = MaterialTheme.colorScheme.scrim
     // Capa de cor parecida com a do visualizador (embaixo, onde ele fica): escurece mais.
-    val scrimAlpha by produceState(VISUALIZER_SCRIM_MIN, cover, accent) {
-        value = withContext(Dispatchers.Default) {
-            cover?.let { runCatching { visualizerScrimAlpha(sampleBottom(it), accent.toArgb()) }.getOrNull() }
-                ?: VISUALIZER_SCRIM_MIN
+    // O valor de cada capa fica guardado: ao refazer a página (mover na fila) o escurecido começava no mínimo e só
+    // alguns quadros depois ia ao valor certo, e o fundo escuro "piscava" (vídeo de 27/12/2026).
+    val accentArgb = accent.toArgb()
+    val scrimKey = cover?.let { scrimMemoryKey(it, accentArgb) }
+    val scrimAlpha by produceState(scrimKey?.let { scrimMemory.get(it) } ?: VISUALIZER_SCRIM_MIN, cover, accent) {
+        val known = scrimKey?.let { scrimMemory.get(it) }
+        if (known != null) {
+            value = known
+        } else {
+            value = withContext(Dispatchers.Default) {
+                cover?.let { runCatching { visualizerScrimAlpha(sampleBottom(it), accentArgb) }.getOrNull() }
+                    ?: VISUALIZER_SCRIM_MIN
+            }
+            if (scrimKey != null && cover != null) scrimMemory.put(scrimKey, value)
         }
     }
     val bands = remember { FloatArray(VISUALIZER_BANDS) }
@@ -164,6 +174,12 @@ internal fun CoverVisualizer(
         }
     }
 }
+
+/** Escurecido já calculado por capa (e cor de destaque); só o número, a capa não fica presa aqui. */
+private val scrimMemory = android.util.LruCache<Long, Float>(64)
+
+private fun scrimMemoryKey(cover: ImageBitmap, accent: Int): Long =
+    (System.identityHashCode(cover).toLong() shl 32) or (accent.toLong() and 0xFFFFFFFFL)
 
 /** Amostras (10 × 6) da parte de baixo da capa, onde o visualizador fica. */
 private fun sampleBottom(cover: ImageBitmap): IntArray {
