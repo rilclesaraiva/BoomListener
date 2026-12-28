@@ -278,6 +278,8 @@ class GuestAudioPlayer(
         drain(dec, t)
     }
 
+    private var visualizerErrors = 0
+
     private fun drain(dec: MediaCodec, t: AudioTrack) {
         val bi = MediaCodec.BufferInfo()
         while (true) {
@@ -288,7 +290,10 @@ class GuestAudioPlayer(
                 val buf = dec.getOutputBuffer(out)!!
                 buf.position(bi.offset); buf.get(pcm)
                 // Enfeite: se o visualizador falhar, o som segue (antes o erro dele derrubava o laço e o quadro se perdia).
-                try { AudioVisualizer.feedPcm16(pcm, pcm.size, rate, channels, bi.presentationTimeUs) } catch (_: RuntimeException) { }
+                try { AudioVisualizer.feedPcm16(pcm, pcm.size, rate, channels, bi.presentationTimeUs) } catch (e: RuntimeException) {
+                    // Temporário (sai antes de qualquer release): o conserto não pode esconder a falha; registra as 5 primeiras.
+                    if (visualizerErrors++ < 5) com.boomlistener.core.common.DiagnosticLog.log("party", "áudio: erro do visualizador ignorado (#$visualizerErrors): ${e.javaClass.simpleName}: ${e.message}")
+                }
                 inWrite = true
                 try { t.write(pcm, 0, pcm.size) } finally { inWrite = false } // bloqueia se o AudioTrack está cheio: é o que dá o ritmo
             }
