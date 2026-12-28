@@ -34,6 +34,8 @@ data class QueueEntry(
 data class PlaybackState(
     val item: NowPlayingItem? = null,
     val isPlaying: Boolean = false,
+    /** A pessoa quer ouvir, mas o som ainda não está saindo (carregando ou esperando na sala): o botão mostra "carregando". */
+    val isBuffering: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,

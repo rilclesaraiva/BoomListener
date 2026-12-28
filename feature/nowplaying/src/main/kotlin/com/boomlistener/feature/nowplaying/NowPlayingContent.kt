@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.boomlistener.core.designsystem.component.BoomArtwork
 import com.boomlistener.core.designsystem.component.BoomIcons
+import com.boomlistener.core.designsystem.component.BoomPlayPauseIcon
 import com.boomlistener.core.designsystem.component.heartbeat
 import com.boomlistener.core.designsystem.component.BoomPlaceholder
 import com.boomlistener.core.common.ExternalLinks
@@ -375,6 +376,7 @@ internal fun NowPlayingContent(
                     BoomArtworkButtons(seed = artworkColor, enabled = playbackPrefs.artworkButtons) {
                         Controls(
                             isPlaying = state.isPlaying,
+                            isBuffering = state.isBuffering,
                             shuffle = state.shuffle,
                             repeatMode = state.repeatMode,
                             onShuffle = viewModel::toggleShuffle,
@@ -496,6 +498,7 @@ internal fun DragHandle(modifier: Modifier = Modifier) {
 @Composable
 private fun Controls(
     isPlaying: Boolean,
+    isBuffering: Boolean,
     shuffle: Boolean,
     repeatMode: RepeatMode,
     onShuffle: () -> Unit,
@@ -519,11 +522,14 @@ private fun Controls(
                 style = BoomGroupButtonStyle.Filled,
                 round = !isPlaying,
             ) {
-                if (isPlaying) {
-                    Icon(BoomIcons.Pause, stringResource(R.string.feature_nowplaying_pause), Modifier.size(40.dp))
-                } else {
-                    Icon(BoomIcons.Play, stringResource(R.string.feature_nowplaying_play), Modifier.size(40.dp))
-                }
+                BoomPlayPauseIcon(
+                    isPlaying = isPlaying,
+                    isBuffering = isBuffering,
+                    playDescription = stringResource(R.string.feature_nowplaying_play),
+                    pauseDescription = stringResource(R.string.feature_nowplaying_pause),
+                    loadingDescription = stringResource(R.string.feature_nowplaying_loading),
+                    size = 40.dp,
+                )
             }
             BoomGroupButton(onClick = onNext, height = TransportHeight) {
                 Icon(BoomIcons.SkipNext, stringResource(R.string.feature_nowplaying_next), Modifier.size(32.dp))

@@ -116,4 +116,5 @@
         <item quantity="one">%1$d person · nothing playing</item>
         <item quantity="other">%1$d people · nothing playing</item>
     </plurals>
+    <string name="feature_nowplaying_loading">Loading</string>
 </resources>

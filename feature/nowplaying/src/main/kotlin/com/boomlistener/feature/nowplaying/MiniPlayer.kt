@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.boomlistener.core.designsystem.component.BoomArtworkButtons
 import com.boomlistener.core.designsystem.component.BoomArtwork
 import com.boomlistener.core.designsystem.component.BoomIcons
+import com.boomlistener.core.designsystem.component.BoomPlayPauseIcon
 import com.boomlistener.core.designsystem.component.BoomArtworkSurface
 import com.boomlistener.core.designsystem.component.LocalArtworkAccent
 import com.boomlistener.core.designsystem.theme.boomEffectsSpec
@@ -203,11 +204,13 @@ fun MiniPlayer(
                     // Opção de Aparência: o botão de tocar na cor da capa.
                     BoomArtworkButtons(seed = artworkColor, enabled = playbackPrefs.artworkButtons) {
                         FilledIconButton(onClick = viewModel::togglePlayPause) {
-                            if (state.isPlaying) {
-                                Icon(BoomIcons.Pause, stringResource(R.string.feature_nowplaying_pause))
-                            } else {
-                                Icon(BoomIcons.Play, stringResource(R.string.feature_nowplaying_play))
-                            }
+                            BoomPlayPauseIcon(
+                                isPlaying = state.isPlaying,
+                                isBuffering = state.isBuffering,
+                                playDescription = stringResource(R.string.feature_nowplaying_play),
+                                pauseDescription = stringResource(R.string.feature_nowplaying_pause),
+                                loadingDescription = stringResource(R.string.feature_nowplaying_loading),
+                            )
                         }
                     }
                     IconButton(onClick = viewModel::next) {

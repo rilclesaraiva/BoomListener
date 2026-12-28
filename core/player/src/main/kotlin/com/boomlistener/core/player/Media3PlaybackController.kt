@@ -448,6 +448,7 @@ internal class Media3PlaybackController(context: Context) : PlaybackController {
                 )
             },
             isPlaying = player.isPlaying,
+            isBuffering = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING,
             positionMs = player.currentPosition.coerceAtLeast(0),
             durationMs = player.duration.takeIf { it > 0 } ?: 0,
             shuffle = player.shuffleModeEnabled,
