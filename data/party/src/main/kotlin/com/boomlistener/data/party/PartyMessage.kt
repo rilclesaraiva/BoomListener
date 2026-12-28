@@ -43,6 +43,9 @@ sealed interface PartyMessage {
     /** Anfitrião -> convidado: você foi removido da sala (não reconecte sozinho). */
     data object Kicked : PartyMessage
 
+    /** Anfitrião -> todos: a fila acabou (ou ele parou); nada toca mais. Sem isto o convidado ficava com a última faixa "tocando". */
+    data object Stop : PartyMessage
+
     /** Convidado -> anfitrião: o áudio do fluxo [stream] já tem o bastante guardado para começar. */
     data class Ready(val stream: Int) : PartyMessage
 
@@ -108,6 +111,7 @@ fun PartyMessage.toJson(): String = when (this) {
     is PartyMessage.Seek -> JSONObject().put("t", "seek").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Request -> JSONObject().put("t", "req").put("o", ownerId).put("k", trackKey).also { if (position >= 0) it.put("i", position) }
     PartyMessage.Kicked -> JSONObject().put("t", "kicked")
+    PartyMessage.Stop -> JSONObject().put("t", "stop")
     is PartyMessage.Ready -> JSONObject().put("t", "ready").put("s", stream)
     is PartyMessage.Start -> JSONObject().put("t", "start").put("p", positionMs).put("a", atHostMs).put("s", stream)
     is PartyMessage.Control -> JSONObject().put("t", "ctl").put("a", action.name.lowercase()).put("p", positionMs)
@@ -159,6 +163,7 @@ fun parsePartyMessage(text: String): PartyMessage? = runCatching {
         "seek" -> PartyMessage.Seek(o.getLong("p"), o.getLong("a"), o.optInt("s", 0))
         "req" -> PartyMessage.Request(o.getString("o"), o.getString("k"), o.optInt("i", -1))
         "kicked" -> PartyMessage.Kicked
+        "stop" -> PartyMessage.Stop
         "ready" -> PartyMessage.Ready(o.getInt("s"))
         "start" -> PartyMessage.Start(o.getLong("p"), o.getLong("a"), o.getInt("s"))
         "ctl" -> PartyMessage.Control(ControlAction.valueOf(o.getString("a").uppercase()), o.optLong("p", 0L))

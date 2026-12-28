@@ -200,6 +200,30 @@ class PartyControllersTest {
         assertEquals(1, ls.size)
     }
 
+    @Test
+    fun fimDaFilaAvisaOsConvidadosQueNadaToca() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls); h.onGuestConnected("g1"); h.play("k1", 0)
+        tr.broadcasts.clear()
+        h.onTrackEnded() // fila vazia: para
+        assertEquals(1, tr.broadcasts.count { it == PartyMessage.Stop })
+        h.stop() // já parado: não repete o aviso
+        assertEquals(1, tr.broadcasts.count { it == PartyMessage.Stop })
+    }
+
+    @Test
+    fun pedidoDepoisDoFimTocaNaHoraEOConvidadoComecaFluxoNovo() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls)
+        h.setOwnCatalog(listOf(CatalogEntry("", "k1", "Um", "A", "", 1_000L), CatalogEntry("", "k2", "Dois", "A", "", 1_000L)))
+        h.request("host", "k1")
+        h.onTrackEnded()
+        tr.broadcasts.clear()
+        assertTrue(h.request("host", "k2")) // nada tocando: começa já, não fica na fila
+        assertTrue(h.queueItems().isEmpty())
+        assertTrue(tr.broadcasts.any { it is PartyMessage.Play && it.trackKey == "k2" })
+    }
+
     // ---- convidado ----
 
     private class GuestRig(val clock: Clock = Clock(50_000L)) {
@@ -215,6 +239,23 @@ class PartyControllersTest {
         }
         fun hostTime() = clock.t + 100_000
         fun deliver(m: PartyMessage) = g.onMessage(m.toJson().toByteArray())
+    }
+
+    @Test
+    fun stopDoAnfitriaoLimpaOQueTocaESegueOProximoPlay() {
+        val now = mutableListOf<NowPlaying?>()
+        val clock = Clock(50_000L); val audio = FakeAudio()
+        val g = PartyGuestController("g1", "Ana", clock::now, { true }, audio, onNowPlaying = { now += it })
+        g.onMessage(PartyMessage.Play("host", "k1", 0, HOLD_AT, 1).toJson().toByteArray())
+        assertEquals(NowPlaying("host", "k1", true), now.last())
+        g.onMessage(PartyMessage.Stop.toJson().toByteArray())
+        assertNull(now.last()) // o botão deixa de mostrar "tocando"
+        assertTrue(audio.pausedNow)
+        // a mesma faixa pedida de novo vem num fluxo novo e volta a tocar
+        g.onMessage(PartyMessage.Play("host", "k1", 0, HOLD_AT, 2).toJson().toByteArray())
+        assertEquals(NowPlaying("host", "k1", true), now.last())
+        assertEquals(listOf(1 to 0L, 2 to 0L), audio.streams)
+        assertFalse(audio.pausedNow)
     }
 
     @Test

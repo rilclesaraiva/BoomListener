@@ -129,6 +129,8 @@ class PartyHostController(
 
     /** Pede uma faixa; toca já se não há nada tocando, senão entra no fim da fila. Recusa dono ausente ou faixa que o dono não oferece. */
     fun request(ownerId: String, key: String, position: Int = -1): Boolean = synchronized(lock) {
+        // TEMPORÁRIO (sai antes de qualquer release): o que o anfitrião fez com um pedido de faixa (toca já ou vai para a fila).
+        com.boomlistener.core.common.DiagnosticLog.log("party", "pedido: dono=$ownerId posição=$position tocandoAgora=${trackKey != null} fila=${queue.size} presente=${ownerId in present} noCatalogo=${catalogs[ownerId]?.entries?.any { it.trackKey == key }}")
         if (ownerId !in present || catalogs[ownerId]?.entries?.any { it.trackKey == key } != true) return@synchronized false
         if (trackKey == null) {
             playFromLocked(ownerId, key, 0)
@@ -239,6 +241,9 @@ class PartyHostController(
 
     private fun stopLocked() {
         skipVotes.reset(); publishVotes()
+        // Avisa a sala antes de fechar o fluxo: sem isto o convidado seguia com a última faixa "tocando" depois do fim
+        // (visto nos registros de 27/12/2026: o anfitrião zerava e o convidado nunca recebia nada).
+        if (trackKey != null) transport.broadcast(PartyMessage.Stop.toJson().toByteArray())
         starting = false
         handle?.close(); handle = null
         trackKey = null; playing = false
@@ -644,6 +649,12 @@ class PartyGuestController(
                 sourceHandle = launcher?.launch(m.trackKey, m.startMs, m.stream)
             }
             PartyMessage.SourceStop -> synchronized(lock) { sourceHandle?.close(); sourceHandle = null }
+            PartyMessage.Stop -> synchronized(lock) {
+                // A fila acabou: nada toca. Zera a faixa e o fluxo (o próximo Play começa um fluxo novo) e segura o som.
+                trackKey = null; stream = -1; playing = false; holdingStart = false
+                audio.setPaused(true)
+                onNowPlaying(null)
+            }
             else -> Unit
         }
     }
