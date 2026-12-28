@@ -452,7 +452,7 @@ private fun QueueRow(
         trailingContent = {
             BoomMoreMenu(
                 actions = menuActions,
-                header = BoomMenuHeader(entry.item.title, entry.item.artist ?: unknownArtist, artwork),
+                header = BoomMenuHeader(entry.item.title, entry.item.artist ?: unknownArtist, artwork.image),
                 openState = menuOpen,
             )
         },
