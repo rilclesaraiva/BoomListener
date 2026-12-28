@@ -170,7 +170,19 @@ class PartyEngine(
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: sala criada")
         controller.setOwnCatalog(ownCatalog())
         loops = scope.launch {
-            while (isActive) { loopback.tick(); controller.tick(); controller.endIfStuck(audioBuffering); delay(TICK_MS) }
+            var lastMemoryLog = 0L
+            while (isActive) {
+                loopback.tick(); controller.tick(); controller.endIfStuck(audioBuffering)
+                // Temporário (sai antes de qualquer release): OutOfMemory no Moto G20 ao receber um Mix de ~300 faixas.
+                val nowMs = System.nanoTime() / 1_000_000
+                if (nowMs - lastMemoryLog >= 3_000) {
+                    lastMemoryLog = nowMs
+                    val rt = Runtime.getRuntime()
+                    val (covers, coverKb) = com.boomlistener.core.common.RoomArtwork.usage()
+                    com.boomlistener.core.common.DiagnosticLog.log("party", "memória: heap=${(rt.totalMemory() - rt.freeMemory()) / 1_048_576}MB de ${rt.maxMemory() / 1_048_576}MB, capas da sala=$covers (${coverKb}KB)")
+                }
+                delay(TICK_MS)
+            }
         }
         rosterJob = scope.launch {
             room.state.collect { st ->

@@ -42,6 +42,9 @@ object RoomArtwork {
      */
     fun stamp(uri: String): Int = synchronized(covers) { stamps[uri] ?: 0 }
 
+    /** Quantas capas e quantos KB elas ocupam (só para o registro de memória, temporário). */
+    fun usage(): Pair<Int, Int> = synchronized(covers) { covers.size to covers.values.sumOf { it.size } / 1024 }
+
     fun clear() {
         synchronized(covers) { covers.clear(); stamps.clear() }
         _version.value += 1
