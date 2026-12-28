@@ -4,6 +4,7 @@
 package com.boomlistener.core.common
 
 import android.content.Context
+import android.os.Debug
 import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -32,10 +33,14 @@ object DiagnosticLog {
     @Volatile
     private var file: File? = null
 
+    @Volatile
+    private var dumpDir: File? = null
+
     /** Lê a escolha guardada (chamado ao abrir o app). */
     fun init(context: Context) {
         if (file != null) return
         file = File(context.noBackupFilesDir, FILE)
+        dumpDir = context.getExternalFilesDir(null) ?: context.noBackupFilesDir
         state.value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
     }
 
@@ -78,9 +83,30 @@ object DiagnosticLog {
                     }
                 }
             }
+            // TEMPORÁRIO (28/12/2026, OutOfMemory com Mix grande no Moto G20): com o registro ligado, grava o despejo da
+            // memória (todos os objetos vivos) para ver quem a ocupa. Fica na pasta do app (Android/data/…/files/oom.hprof),
+            // só no aparelho; nada é enviado. Contém títulos e capas das músicas: a pessoa decide se manda.
+            if (state.value && generateSequence<Throwable>(error) { it.cause }.take(6).any { it is OutOfMemoryError }) {
+                runCatching {
+                    val out = File(dumpDir ?: return@runCatching, "oom.hprof")
+                    Debug.dumpHprofData(out.absolutePath)
+                    target?.appendText(formatLogLine(LocalTime.now().format(time), "crash", "despejo de memória gravado: ${out.length() / 1_048_576} MB em ${out.absolutePath}"))
+                }
+            }
             previous?.uncaughtException(thread, error)
         }
     }
+
+    /**
+     * TEMPORÁRIO (28/12/2026): a memória do app por categoria (Java, nativa, gráficos, código, pilhas e outros), em MB, como
+     * o sistema a conta. Mostra se um pico é do Java (o que o despejo explica) ou de outro lado.
+     */
+    fun memorySummary(): String = runCatching {
+        val info = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
+        val stats = info.memoryStats
+        fun mb(key: String) = (stats[key]?.toLongOrNull() ?: 0L) / 1024
+        "java=${mb("summary.java-heap")}MB nativa=${mb("summary.native-heap")}MB gráficos=${mb("summary.graphics")}MB código=${mb("summary.code")}MB pilhas=${mb("summary.stack")}MB outros=${mb("summary.private-other")}MB total=${info.totalPss / 1024}MB"
+    }.getOrDefault("indisponível")
 
     /** O registro todo, para compartilhar. */
     fun read(): String = synchronized(this) { runCatching { file?.takeIf { it.exists() }?.readText() }.getOrNull().orEmpty() }

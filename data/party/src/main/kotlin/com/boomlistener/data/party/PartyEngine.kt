@@ -183,7 +183,7 @@ class PartyEngine(
                     // Acima de 100 MB, força uma coleta e mede de novo: separa lixo ainda não coletado de memória que
                     // algo segura de verdade (só neste registro temporário; sai antes de qualquer release).
                     val afterGc = if (usedMb > 100) { System.gc(); "; depois da coleta=${(rt.totalMemory() - rt.freeMemory()) / 1_048_576}MB" } else ""
-                    com.boomlistener.core.common.DiagnosticLog.log("party", "memória: heap=${usedMb}MB de ${rt.maxMemory() / 1_048_576}MB$afterGc, capas da sala=$covers (${coverKb}KB), threads=${Thread.activeCount()}")
+                    com.boomlistener.core.common.DiagnosticLog.log("party", "memória: heap=${usedMb}MB de ${rt.maxMemory() / 1_048_576}MB$afterGc, capas da sala=$covers (${coverKb}KB), threads=${Thread.activeCount()}; sistema: ${com.boomlistener.core.common.DiagnosticLog.memorySummary()}")
                 }
                 delay(TICK_MS)
             }
