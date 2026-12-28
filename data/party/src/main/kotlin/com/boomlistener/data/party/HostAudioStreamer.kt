@@ -49,7 +49,12 @@ class HostAudioStreamer(private val context: Context) {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: throw UnsupportedOperationException("sem faixa de áudio")
             extractor.selectTrack(track)
-            if (startMs > 0) extractor.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            // Cai no ponto de sincronia ANTES do pedido (o "mais próximo" caía até 4 s depois, e quem ouve ficava adiantado);
+            // o que o decodificador devolve antes de [startMs] é descartado abaixo.
+            if (startMs > 0) extractor.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val startUs = startMs * 1000
+            var trim = startMs > 0
+            var firstOutput = true
             val inFormat = extractor.getTrackFormat(track)
             val dec = MediaCodec.createDecoderByType(inFormat.getString(MediaFormat.KEY_MIME)!!)
             decoder = dec
@@ -159,11 +164,19 @@ class HostAudioStreamer(private val context: Context) {
                     out >= 0 -> {
                         val enc = encoder
                         if (enc != null && info.size > 0) {
-                            if (baseMs < 0) baseMs = info.presentationTimeUs / 1000
-                            val buf = dec.getOutputBuffer(out)!!
-                            val pcm = ByteArray(info.size)
-                            buf.position(info.offset); buf.get(pcm)
-                            feedEncoder(enc, pcm, false)
+                            if (firstOutput) {
+                                firstOutput = false
+                                // Tempo de saída que não parece o do arquivo (zero, ou longe do pedido): não corta nada.
+                                if (info.presentationTimeUs <= 0L || info.presentationTimeUs > startUs + 30_000_000L || startUs - info.presentationTimeUs > 120_000_000L) trim = false
+                            }
+                            val skip = if (trim) pcmBytesBefore(info.presentationTimeUs, info.size, startUs, rate, channels) else 0
+                            if (skip < info.size) {
+                                if (baseMs < 0) baseMs = (info.presentationTimeUs + skip / (2 * channels) * 1_000_000L / rate) / 1000
+                                val buf = dec.getOutputBuffer(out)!!
+                                val pcm = ByteArray(info.size - skip)
+                                buf.position(info.offset + skip); buf.get(pcm)
+                                feedEncoder(enc, pcm, false)
+                            }
                         }
                         val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         dec.releaseOutputBuffer(out, false)
@@ -187,4 +200,18 @@ class HostAudioStreamer(private val context: Context) {
             runCatching { extractor.release() }
         }
     }
+}
+
+/**
+ * Quantos bytes do começo de um bloco de PCM de 16 bits (que começa em [ptsUs]) ficam antes do ponto pedido [startUs]
+ * e devem ser descartados; sempre em múltiplo de quadro de áudio, e [sizeBytes] se o bloco inteiro fica antes.
+ */
+fun pcmBytesBefore(ptsUs: Long, sizeBytes: Int, startUs: Long, rate: Int, channels: Int): Int {
+    if (startUs <= 0 || rate <= 0 || channels <= 0 || sizeBytes <= 0) return 0
+    val frameBytes = 2 * channels
+    val frames = sizeBytes / frameBytes
+    val before = (startUs - ptsUs) * rate / 1_000_000L
+    if (before <= 0) return 0
+    if (before >= frames) return sizeBytes
+    return (before * frameBytes).toInt()
 }

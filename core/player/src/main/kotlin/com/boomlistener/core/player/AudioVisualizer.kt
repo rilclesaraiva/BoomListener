@@ -50,6 +50,8 @@ object AudioVisualizer {
     private var encoding = C.ENCODING_INVALID
 
     // Pedaço sendo juntado (mono).
+    // A janela é mexida por mais de uma thread (a do som da sala, a do ExoPlayer, quem manda esvaziar): tudo sob [windowLock].
+    private val windowLock = Any()
     private val window = FloatArray(VISUALIZER_WINDOW)
     private var filled = 0
     private var windowStartUs = 0L
@@ -119,9 +121,11 @@ object AudioVisualizer {
     }
 
     internal fun onFlush() {
-        filled = 0
-        lastBufferUs = Long.MIN_VALUE
-        synchronized(lock) { times.fill(Long.MIN_VALUE) }
+        synchronized(windowLock) {
+            filled = 0
+            lastBufferUs = Long.MIN_VALUE
+            synchronized(lock) { times.fill(Long.MIN_VALUE) }
+        }
     }
 
     internal fun onPosition(us: Long) {
@@ -135,6 +139,10 @@ object AudioVisualizer {
 
     /** Um pedaço de som decodificado; pode chegar repetido se a saída não aceitou tudo de uma vez. */
     internal fun onBuffer(buffer: ByteBuffer, presentationTimeUs: Long) {
+        synchronized(windowLock) { fillWindow(buffer, presentationTimeUs) }
+    }
+
+    private fun fillWindow(buffer: ByteBuffer, presentationTimeUs: Long) {
         if (!active || presentationTimeUs == lastBufferUs) return
         lastBufferUs = presentationTimeUs
         val rate = sampleRate
@@ -156,6 +164,7 @@ object AudioVisualizer {
                 sum += sampleAt(data, position, encoding)
                 position += bytesPerSample
             }
+            if (filled >= VISUALIZER_WINDOW) filled = 0 // nunca passa do fim da janela
             if (filled == 0) windowStartUs = presentationTimeUs + frame * 1_000_000L / rate
             window[filled++] = sum / count
             if (filled == VISUALIZER_WINDOW) {

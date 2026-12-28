@@ -287,7 +287,8 @@ class GuestAudioPlayer(
                 val pcm = ByteArray(bi.size)
                 val buf = dec.getOutputBuffer(out)!!
                 buf.position(bi.offset); buf.get(pcm)
-                AudioVisualizer.feedPcm16(pcm, pcm.size, rate, channels, bi.presentationTimeUs)
+                // Enfeite: se o visualizador falhar, o som segue (antes o erro dele derrubava o laço e o quadro se perdia).
+                try { AudioVisualizer.feedPcm16(pcm, pcm.size, rate, channels, bi.presentationTimeUs) } catch (_: RuntimeException) { }
                 inWrite = true
                 try { t.write(pcm, 0, pcm.size) } finally { inWrite = false } // bloqueia se o AudioTrack está cheio: é o que dá o ritmo
             }
