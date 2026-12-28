@@ -283,7 +283,8 @@ internal fun NowPlayingContent(
                             ) { song ->
                                 // Cada página carrega a própria capa (usar a da música atual
                                 // fazia a capa anterior piscar na página nova ao trocar).
-                                val cover = rememberArtwork(viewModel, song.uri, sizePx)
+                                val coverLoad = rememberArtworkLoad(viewModel, song.uri, sizePx)
+                                val cover = coverLoad.image
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     // Quadrada no maior tamanho que cabe (em pé, a largura;
                                     // deitado, a altura).
@@ -291,6 +292,7 @@ internal fun NowPlayingContent(
                                         BoomArtwork(
                                             image = cover,
                                             fallbackText = song.title,
+                                            loading = coverLoad.loading,
                                             size = null,
                                             modifier = Modifier
                                                 .fillMaxSize()

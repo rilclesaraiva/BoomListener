@@ -36,9 +36,21 @@ internal fun nowPlayingViewModel(): NowPlayingViewModel {
     }
 }
 
+/** A capa de uma música e se ela ainda está sendo carregada (para não mostrar a inicial enquanto isso). */
+internal class ArtworkLoad(val image: ImageBitmap?, val loading: Boolean)
+
 /** Capa da música [uri] em ~[sizePx], carregada fora da thread da tela. */
 @Composable
-internal fun rememberArtwork(viewModel: NowPlayingViewModel, uri: String?, sizePx: Int): ImageBitmap? {
+internal fun rememberArtwork(viewModel: NowPlayingViewModel, uri: String?, sizePx: Int): ImageBitmap? =
+    rememberArtworkLoad(viewModel, uri, sizePx).image
+
+/**
+ * Como [rememberArtwork], mas também diz se a capa ainda carrega. Pular rápido pelas músicas mostrava a inicial no
+ * lugar de capas que só estavam chegando; com [ArtworkLoad.loading] a inicial só aparece quando a música realmente
+ * não tem capa.
+ */
+@Composable
+internal fun rememberArtworkLoad(viewModel: NowPlayingViewModel, uri: String?, sizePx: Int): ArtworkLoad {
     // Muda quando alguma tag foi editada: a capa é lida de novo.
     // Capa de música da sala: refaz quando chega capa nova. Música desta biblioteca: só quando tags mudam (cada capa
     // que chegava da sala trocava a chave de todas e a capa da música atual era carregada de novo, piscando).
@@ -51,11 +63,15 @@ internal fun rememberArtwork(viewModel: NowPlayingViewModel, uri: String?, sizeP
     // Capa já vista começa pronta (da memória), sem passar pela inicial: ao
     // trocar a fila (ex.: aleatório), o carrossel monta a página de novo e a
     // letra inicial piscava por um instante antes da capa carregar.
-    val artwork by produceState<ImageBitmap?>(initialValue = uri?.let { ArtworkMemory.get(cacheKey) }, uri, sizePx, version) {
+    val artwork by produceState(
+        initialValue = uri?.let { ArtworkMemory.get(cacheKey) }?.let { ArtworkLoad(it, false) } ?: ArtworkLoad(null, uri != null),
+        uri, sizePx, version,
+    ) {
         val cached = uri?.let { ArtworkMemory.get(cacheKey) }
-        value = cached ?: uri?.let { viewModel.artwork(it, sizePx)?.asImageBitmap() }?.also { ArtworkMemory.put(cacheKey, it) }
+        val image = cached ?: uri?.let { viewModel.artwork(it, sizePx)?.asImageBitmap() }?.also { ArtworkMemory.put(cacheKey, it) }
+        value = ArtworkLoad(image, false)
         // TEMPORÁRIO (sai antes de qualquer release): por que a capa da música atual some ao apertar Mix na sala.
-        if (cached == null) com.boomlistener.core.common.DiagnosticLog.log("capa", "carregou ${uri?.takeLast(20)} tam=$sizePx versão=$version -> ${if (value == null) "SEM CAPA" else "ok"}")
+        if (cached == null) com.boomlistener.core.common.DiagnosticLog.log("capa", "carregou ${uri?.takeLast(20)} tam=$sizePx versão=$version -> ${if (image == null) "SEM CAPA" else "ok"}")
     }
     return artwork
 }

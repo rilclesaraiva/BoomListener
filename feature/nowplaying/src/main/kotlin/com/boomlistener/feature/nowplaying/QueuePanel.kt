@@ -411,7 +411,7 @@ private fun QueueRow(
     // Dedo no puxador = arrastar; aí segurar não abre o menu.
     val handlePressed = remember { mutableStateOf(false) }
     val sizePx = with(LocalDensity.current) { BoomListArtworkSize.roundToPx() }
-    val artwork = rememberArtwork(viewModel, entry.item.uri, sizePx)
+    val artwork = rememberArtworkLoad(viewModel, entry.item.uri, sizePx)
     val unknownArtist = stringResource(R.string.feature_nowplaying_unknown_artist)
     // Música de quem já saiu da sala: continua na fila (dá para tirar), mas esmaecida.
     val ownerLeft = inRoom && entry.item.uri.startsWith("party:") && entry.item.owner == null
@@ -430,7 +430,7 @@ private fun QueueRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.trackPress(handlePressed)) { dragHandle() }
                 Box {
-                    BoomArtwork(image = artwork, fallbackText = entry.item.title)
+                    BoomArtwork(image = artwork.image, fallbackText = entry.item.title, loading = artwork.loading)
                     // Na sala, de quem é a música: a bolinha no cantinho da capa.
                     val owner = entry.item.owner
                     if (inRoom && owner != null) {

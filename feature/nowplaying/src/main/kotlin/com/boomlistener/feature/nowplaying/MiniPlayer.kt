@@ -310,9 +310,9 @@ private fun RoomIdleMiniPlayer(room: RoomPlayerState) {
 /** Capa e nome de uma música no mini player (uma página do carrossel). */
 @Composable
 private fun MiniPlayerSong(song: NowPlayingItem, viewModel: NowPlayingViewModel, sizePx: Int) {
-    val artwork = rememberArtwork(viewModel, song.uri, sizePx)
+    val artwork = rememberArtworkLoad(viewModel, song.uri, sizePx)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        BoomArtwork(image = artwork, fallbackText = song.title, size = 48.dp)
+        BoomArtwork(image = artwork.image, fallbackText = song.title, size = 48.dp, loading = artwork.loading)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(

@@ -29,6 +29,7 @@ val BoomListArtworkSize: Dp = 52.dp
  *
  * @param fallbackIcon sem imagem, mostra o ícone de música em vez da inicial.
  * @param size tamanho fixo; null para o tamanho vir do [modifier] (tela cheia).
+ * @param loading a capa ainda está chegando: mostra só a cor de fundo, sem a inicial (que seria a de uma música sem capa).
  */
 @Composable
 fun BoomArtwork(
@@ -37,6 +38,7 @@ fun BoomArtwork(
     modifier: Modifier = Modifier,
     size: Dp? = BoomListArtworkSize,
     fallbackIcon: Boolean = false,
+    loading: Boolean = false,
 ) {
     val sized = if (size != null) modifier.size(size) else modifier
     // Capas grandes ganham cantos maiores, como no resto do Material 3.
@@ -54,7 +56,9 @@ fun BoomArtwork(
             modifier = shaped.background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            if (fallbackIcon) {
+            if (loading) {
+                // Só o fundo: a inicial só aparece quando se sabe que não há capa.
+            } else if (fallbackIcon) {
                 Icon(
                     BoomIcons.MusicNote,
                     contentDescription = null,

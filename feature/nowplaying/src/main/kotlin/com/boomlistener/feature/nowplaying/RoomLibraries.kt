@@ -232,7 +232,7 @@ internal fun RoomLibrarySheet(
                         val inQueue = entry.uri in queued || entry.uri in added
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            leadingContent = { BoomArtwork(image = rememberArtwork(viewModel, entry.uri, coverSizePx), fallbackText = entry.title) },
+                            leadingContent = { val art = rememberArtworkLoad(viewModel, entry.uri, coverSizePx); BoomArtwork(image = art.image, fallbackText = entry.title, loading = art.loading) },
                             headlineContent = { Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 Text(
