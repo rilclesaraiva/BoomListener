@@ -58,10 +58,11 @@ fun BoomPlayPauseIcon(
         }
     }
     val face = if (loadingShown && isBuffering) PlayPauseFace.Loading else if (isPlaying) PlayPauseFace.Pause else PlayPauseFace.Play
+    val fade = boomEffectsSpec<Float>()
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         AnimatedContent(
             targetState = face,
-            transitionSpec = { fadeIn(boomEffectsSpec()) togetherWith fadeOut(boomEffectsSpec()) },
+            transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
             label = "playPauseFace",
         ) { shown ->
             when (shown) {
