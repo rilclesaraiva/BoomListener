@@ -61,7 +61,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
         logMemory(s)
         val playlist = s.items.mapIndexed { index, entry ->
             MediaItemData.Builder("$index:${entry.item.uri}")
-                .setMediaItem(mediaItemOf(entry))
+                .setMediaItem(mediaItemOf(entry, withArtwork = index == 0))
                 .setDurationUs(if (entry.durationMs > 0) entry.durationMs * 1000 else C.TIME_UNSET)
                 .setIsSeekable(s.canControl)
                 .build()
@@ -96,7 +96,11 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
         stateBuilds = 0
     }
 
-    private fun mediaItemOf(entry: RoomItem): MediaItem =
+    // Só a música que toca leva a capa para a sessão de mídia (notificação e tela de bloqueio). Com a capa de todos os
+    // itens, cada atualização do estado mandava o Media3 decodificar uma capa por item numa fila de uma thread só: no
+    // despejo de memória de 28/12/2026 (Moto G20, Mix de 297 músicas) havia 7.694 tarefas esperando nessa fila, segurando
+    // ~59 cópias da fila inteira (~165 MB de capas) até a memória acabar.
+    private fun mediaItemOf(entry: RoomItem, withArtwork: Boolean): MediaItem =
         MediaItem.Builder()
             .setMediaId(entry.item.uri)
             .setMediaMetadata(
@@ -111,7 +115,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
                             setExtras(android.os.Bundle().apply { owner?.let { putString(ROOM_OWNER_KEY, it) }; votes?.let { putString(ROOM_VOTES_KEY, it) } })
                         }
                     }
-                    .apply { entry.artwork?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) } }
+                    .apply { if (withArtwork) entry.artwork?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) } }
                     .setIsPlayable(true)
                     .setIsBrowsable(false)
                     .build(),
