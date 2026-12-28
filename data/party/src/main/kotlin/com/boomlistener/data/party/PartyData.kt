@@ -86,6 +86,8 @@ object PartyData {
                                 streamer.stream(Uri.parse(key), startMs, streamId, sink, playhead) { active.get() }
                             } catch (e: Exception) {
                                 // formato que o codificador não aceita ou arquivo sumiu: a faixa fica muda
+                                // TEMPORÁRIO (sai antes de qualquer release): antes o erro sumia sem deixar rastro.
+                                com.boomlistener.core.common.DiagnosticLog.log("party", "origem: erro no envio fluxo=$streamId: ${e::class.simpleName}: ${e.message?.take(80)}")
                             }
                         }
                     }

@@ -175,7 +175,11 @@ class HostAudioStreamer(private val context: Context) {
             if (enc != null && isActive()) {
                 feedEncoder(enc, ByteArray(0), true)
                 drainEncoder(enc, true)
+                // TEMPORÁRIO (sai antes de qualquer release): o fim do envio, para achar por que o aviso de fim se perde.
+                com.boomlistener.core.common.DiagnosticLog.log("party", "origem: fim do envio fluxo=$streamId quadros=$frames ativo=${isActive()} decoderDone=$decoderDone")
                 if (isActive()) sink.send(AudioPacket.End(streamId, frames).encode())
+            } else {
+                com.boomlistener.core.common.DiagnosticLog.log("party", "origem: envio parou antes do fim fluxo=$streamId quadros=$frames ativo=${isActive()} decoderDone=$decoderDone")
             }
         } finally {
             runCatching { decoder?.stop() }; runCatching { decoder?.release() }

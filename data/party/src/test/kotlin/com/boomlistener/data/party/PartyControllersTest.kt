@@ -224,6 +224,36 @@ class PartyControllersTest {
         assertTrue(tr.broadcasts.any { it is PartyMessage.Play && it.trackKey == "k2" })
     }
 
+    @Test
+    fun avisoDeFimPerdidoNaoPrendeASala() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls)
+        h.setOwnCatalog(listOf(CatalogEntry("", "k1", "Um", "A", "", 10_000L)))
+        h.request("host", "k1")
+        c.t += GO_LEAD_MS + 10_000 // a hora da sala chegou ao fim declarado
+        h.endIfStuck(true)
+        assertTrue(tr.broadcasts.none { it == PartyMessage.Stop }) // ainda dentro da folga
+        c.t += STUCK_END_GRACE_MS
+        h.endIfStuck(false) // o áudio ainda toca (duração da tag menor que a real): não corta
+        assertTrue(tr.broadcasts.none { it == PartyMessage.Stop })
+        h.endIfStuck(true) // áudio esperando quadros que não vêm: dá por acabada
+        assertEquals(1, tr.broadcasts.count { it == PartyMessage.Stop })
+        h.endIfStuck(true) // já parou: não repete
+        assertEquals(1, tr.broadcasts.count { it == PartyMessage.Stop })
+    }
+
+    @Test
+    fun fimPorTempoPassaParaAProximaDaFila() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls)
+        h.setOwnCatalog(listOf(CatalogEntry("", "k1", "Um", "A", "", 10_000L), CatalogEntry("", "k2", "Dois", "A", "", 10_000L)))
+        h.request("host", "k1"); h.request("host", "k2")
+        c.t += GO_LEAD_MS + 10_000 + STUCK_END_GRACE_MS
+        h.endIfStuck(true)
+        assertTrue(tr.broadcasts.any { it is PartyMessage.Play && it.trackKey == "k2" })
+        assertTrue(h.queueItems().isEmpty())
+    }
+
     // ---- convidado ----
 
     private class GuestRig(val clock: Clock = Clock(50_000L)) {

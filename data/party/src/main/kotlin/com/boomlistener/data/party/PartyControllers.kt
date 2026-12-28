@@ -402,6 +402,8 @@ class PartyHostController(
         val ok = synchronized(lock) {
             trackKey != null && owner == guest && data.size > 4 && java.nio.ByteBuffer.wrap(data).getInt(1) == stream
         }
+        // TEMPORÁRIO (sai antes de qualquer release): o aviso de fim passando (ou não) pelo anfitrião.
+        if (data[0] == AUDIO_END) com.boomlistener.core.common.DiagnosticLog.log("party", "repasse: fim do fluxo ${java.nio.ByteBuffer.wrap(data).getInt(1)} de $guest, repassado=$ok (fluxo atual=$stream)")
         if (ok) transport.broadcast(data)
     }
 
@@ -435,6 +437,24 @@ class PartyHostController(
     /** Chame de tempos em tempos: acaba a espera pelos "prontos" quando o limite passa. */
     fun tick() {
         synchronized(lock) { maybeStart() }
+    }
+
+    /**
+     * Rede de segurança (27/12/2026, registros: o aviso de fim da faixa não chegou, o áudio ficou "carregando" nos
+     * últimos décimos de segundo e a sala nunca passou adiante): se a hora da sala já passou do fim declarado da faixa
+     * e o áudio daqui está esperando mais quadros, dá a faixa por acabada. Não conserta por que o fim se perdeu.
+     */
+    fun endIfStuck(audioWaiting: Boolean) {
+        synchronized(lock) {
+            val key = trackKey ?: return
+            if (!audioWaiting || !playing || starting) return
+            val duration = catalogs[owner]?.entries?.firstOrNull { it.trackKey == key }?.durationMs ?: return
+            if (duration <= 0) return
+            val position = expectedPositionMs(anchorPos, anchorAt, now(), playing)
+            if (position < duration + STUCK_END_GRACE_MS) return
+            com.boomlistener.core.common.DiagnosticLog.log("party", "avançar: fim por tempo (o aviso de fim não chegou) fluxo=$stream pos=$position duração=$duration fila=${queue.size}")
+            advance()
+        }
     }
 
     private fun restartStream(startMs: Long) {
@@ -819,6 +839,9 @@ class PartyGuestController(
         readyStream?.let { send(PartyMessage.Ready(it).toJson().toByteArray()) }
     }
 }
+
+/** Quanto a hora da sala pode passar do fim declarado da faixa, com o áudio esperando quadros, antes de dá-la por acabada. */
+const val STUCK_END_GRACE_MS = 1_500L
 
 /** Quantas capas podem estar pedidas e ainda sem resposta ao mesmo tempo. */
 const val COVER_IN_FLIGHT = 12

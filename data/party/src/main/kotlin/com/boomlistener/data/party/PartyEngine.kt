@@ -170,7 +170,7 @@ class PartyEngine(
         com.boomlistener.core.common.DiagnosticLog.log("party", "engine.create: sala criada")
         controller.setOwnCatalog(ownCatalog())
         loops = scope.launch {
-            while (isActive) { loopback.tick(); controller.tick(); delay(TICK_MS) }
+            while (isActive) { loopback.tick(); controller.tick(); controller.endIfStuck(audioBuffering); delay(TICK_MS) }
         }
         rosterJob = scope.launch {
             room.state.collect { st ->
