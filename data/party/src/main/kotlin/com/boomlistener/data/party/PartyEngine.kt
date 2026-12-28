@@ -179,7 +179,11 @@ class PartyEngine(
                     lastMemoryLog = nowMs
                     val rt = Runtime.getRuntime()
                     val (covers, coverKb) = com.boomlistener.core.common.RoomArtwork.usage()
-                    com.boomlistener.core.common.DiagnosticLog.log("party", "memória: heap=${(rt.totalMemory() - rt.freeMemory()) / 1_048_576}MB de ${rt.maxMemory() / 1_048_576}MB, capas da sala=$covers (${coverKb}KB)")
+                    val usedMb = (rt.totalMemory() - rt.freeMemory()) / 1_048_576
+                    // Acima de 100 MB, força uma coleta e mede de novo: separa lixo ainda não coletado de memória que
+                    // algo segura de verdade (só neste registro temporário; sai antes de qualquer release).
+                    val afterGc = if (usedMb > 100) { System.gc(); "; depois da coleta=${(rt.totalMemory() - rt.freeMemory()) / 1_048_576}MB" } else ""
+                    com.boomlistener.core.common.DiagnosticLog.log("party", "memória: heap=${usedMb}MB de ${rt.maxMemory() / 1_048_576}MB$afterGc, capas da sala=$covers (${coverKb}KB), threads=${Thread.activeCount()}")
                 }
                 delay(TICK_MS)
             }
