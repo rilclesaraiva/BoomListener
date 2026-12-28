@@ -56,12 +56,17 @@ internal fun QueuePager(
     // parado na música atual. Antes, o mesmo carrossel corria da posição velha
     // até a nova, e as capas do caminho passavam piscando na tela.
     val order = remember(entries) { entries.map { it.key } }
+    // Música só acrescentada no fim da fila (alguém pôs uma na sala, "tocar depois"): o carrossel fica como está.
+    // Refazer nesse caso recriava todas as páginas e a capa piscava (o fundo escuro do visualizador sumia e voltava;
+    // vídeo de 27/12/2026, as piscadas bateram com cada "carrossel refeito" do registro).
+    val generation = remember { QueueGeneration() }
+    val generationKey = generation.keyFor(order)
     // TEMPORÁRIO (sai antes de qualquer release): quantas vezes o carrossel é refeito e com que fila.
-    remember(order) { com.boomlistener.core.common.DiagnosticLog.log("capa", "carrossel refeito: fila=${entries.size} atual=$current índice=${state.queueIndex} item=${state.item?.uri?.takeLast(20)}") }
-    key(order) {
-        val pagerState = rememberPagerState(initialPage = current) { entries.size }
+    remember(generationKey) { com.boomlistener.core.common.DiagnosticLog.log("capa", "carrossel refeito: fila=${entries.size} atual=$current índice=${state.queueIndex} item=${state.item?.uri?.takeLast(20)}") }
+    key(generationKey) {
         val latestCurrent by rememberUpdatedState(current)
         val latestEntries by rememberUpdatedState(entries)
+        val pagerState = rememberPagerState(initialPage = current) { latestEntries.size }
         val latestSkip by rememberUpdatedState(onSkipTo)
         // A música para onde o dedo levou, até o player confirmar a troca. Nesse
         // meio-tempo o player às vezes ainda informa a música anterior; sem isso o
@@ -118,6 +123,24 @@ internal fun QueuePager(
         }
     }
 }
+
+/**
+ * Diz quando o carrossel precisa ser refeito: a ordem da fila mudou de verdade. Só acrescentar músicas no fim
+ * ([queueOnlyGrew]) mantém o mesmo número e o carrossel é o mesmo.
+ */
+internal class QueueGeneration {
+    private var last: List<String> = emptyList()
+    private var number = 0
+    fun keyFor(order: List<String>): Int {
+        if (!queueOnlyGrew(last, order)) number++
+        last = order
+        return number
+    }
+}
+
+/** A fila nova é a antiga com músicas a mais só no fim (a antiga vazia ou igual conta como não "mudou"). */
+internal fun queueOnlyGrew(old: List<String>, new: List<String>): Boolean =
+    old.isNotEmpty() && new.size >= old.size && new.subList(0, old.size) == old
 
 private class Pending(val queueIndex: Int, val sinceMs: Long)
 
