@@ -58,6 +58,7 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
                 }
             }
             .build()
+        logMemory(s)
         val playlist = s.items.mapIndexed { index, entry ->
             MediaItemData.Builder("$index:${entry.item.uri}")
                 .setMediaItem(mediaItemOf(entry))
@@ -73,6 +74,26 @@ internal class RoomPlayer(looper: Looper, private val room: RoomPlayback) : Simp
             .setCurrentMediaItemIndex(0)
             .setContentPositionMs(PositionSupplier { room.positionMs() })
             .build()
+    }
+
+    // TEMPORÁRIO (sai antes de qualquer release): OutOfMemory no Moto G20 com Mix grande. Conta quantas vezes o estado é
+    // montado (cada vez clona as capas de todos os itens) e quanto elas somam.
+    private var stateBuilds = 0
+    private var lastMemoryLog = 0L
+
+    private fun logMemory(s: RoomPlayerState) {
+        stateBuilds++
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastMemoryLog < 3_000) return
+        lastMemoryLog = now
+        val withCover = s.items.count { it.artwork != null }
+        val coverKb = s.items.sumOf { it.artwork?.size ?: 0 } / 1024
+        val rt = Runtime.getRuntime()
+        com.boomlistener.core.common.DiagnosticLog.log(
+            "party",
+            "memória: RoomPlayer estado montado ${stateBuilds}x em 3 s, itens=${s.items.size} com capa=$withCover (${coverKb}KB por montagem), heap=${(rt.totalMemory() - rt.freeMemory()) / 1_048_576}MB",
+        )
+        stateBuilds = 0
     }
 
     private fun mediaItemOf(entry: RoomItem): MediaItem =
