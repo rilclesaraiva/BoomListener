@@ -227,7 +227,11 @@ class PartyHostController(
 
     fun seek(positionMs: Long) {
         synchronized(lock) {
-            if (trackKey == null) return
+            val key = trackKey ?: return
+            // Pulo para o fim exato (ou além) da faixa: não há áudio a mandar, e esperar o fluxo deixava a sala ~8 s
+            // "carregando" até o fim por tempo (registros de 27/12/2026). Passa direto para a próxima da fila, ou para.
+            val duration = catalogs[owner]?.entries?.firstOrNull { it.trackKey == key }?.durationMs ?: 0L
+            if (duration > 0 && positionMs >= duration) { advance(); return }
             if (playing) beginStart(positionMs) else anchor(positionMs, false)
             restartStream(positionMs)
             transport.broadcast(PartyMessage.Seek(positionMs, anchorAt, stream).toJson().toByteArray())

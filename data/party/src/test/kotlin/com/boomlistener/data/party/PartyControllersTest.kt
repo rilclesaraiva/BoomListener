@@ -254,6 +254,21 @@ class PartyControllersTest {
         assertTrue(h.queueItems().isEmpty())
     }
 
+    @Test
+    fun pularParaOFimDaFaixaPassaDiretoParaAProximaOuParaTudo() {
+        val c = Clock(); val tr = FakeTransport(); val ls = mutableListOf<Launch>()
+        val h = host(c, tr, ls)
+        h.setOwnCatalog(listOf(CatalogEntry("", "k1", "Um", "A", "", 10_000L), CatalogEntry("", "k2", "Dois", "A", "", 10_000L)))
+        h.request("host", "k1"); h.request("host", "k2")
+        h.seek(10_000L) // exatamente o fim: vai direto à próxima, sem esperar áudio
+        assertTrue(tr.broadcasts.none { it is PartyMessage.Seek })
+        assertTrue(tr.broadcasts.any { it is PartyMessage.Play && it.trackKey == "k2" })
+        h.seek(9_000L) // pulo normal segue como antes
+        assertTrue(tr.broadcasts.any { it is PartyMessage.Seek })
+        h.seek(12_000L) // além do fim, sem mais nada na fila: para a sala
+        assertTrue(tr.broadcasts.last() is PartyMessage.Stop)
+    }
+
     // ---- convidado ----
 
     private class GuestRig(val clock: Clock = Clock(50_000L)) {
