@@ -52,6 +52,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Automatic fix cards** now use the cover as the whole card: the cover fills the card and fades into the details at the bottom (your current cover appears small next to the title when a new one was found). The card that asks you to choose also shows your song's cover on top and a cover next to each option.
 
 ### Fixed
+- Skipping through songs very fast no longer leaves the covers blank in the player and the mini player: the covers of the next songs in the queue are now loaded in the background ahead of time.
 - Receiving a big Mix (about 300 songs) in a Listen Together room no longer runs a low-memory phone out of memory and crashes the app: only the song that is playing hands its cover to the system media session, instead of every song in the queue.
 - **Covers no longer show a letter while they are still loading.** Skipping quickly through songs, or scrolling the queue fast, showed the song's initial where the cover was about to appear. The letter now only shows when the song really has no cover.
 - **The visualizer's dark backdrop no longer blinks when you move a song in the queue.** The darkening behind the bars started at its minimum for a few frames every time the cover page was rebuilt; the value is now remembered for each cover.

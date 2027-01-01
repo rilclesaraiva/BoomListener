@@ -5,6 +5,12 @@ package com.boomlistener.feature.nowplaying
 
 import android.util.LruCache
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import com.boomlistener.core.player.PlaybackState
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import com.boomlistener.core.designsystem.component.rememberArtworkColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +81,36 @@ internal fun rememberArtworkLoad(viewModel: NowPlayingViewModel, uri: String?, s
     }
     return artwork
 }
+
+/**
+ * Carrega em segundo plano as capas das próximas músicas da fila e guarda na memória das capas, para que pular
+ * várias seguidas não mostre capa vazia: cada capa da biblioteca leva 35 a 130 ms para chegar e o pulo rápido troca de
+ * música a cada ~130 ms (log de 01/01/2027, só no convidado: as músicas dele vêm do sistema; as da sala chegam já na
+ * memória). Música de outra pessoa na sala (`party:`) fica de fora. A carga em andamento termina mesmo se o usuário
+ * pular antes (o trabalho não se perde); só a fila de pedidos para.
+ */
+@Composable
+internal fun PrefetchNextArtwork(viewModel: NowPlayingViewModel, state: PlaybackState, sizePx: Int) {
+    val tagsVersion by viewModel.tagsVersion.collectAsStateWithLifecycle()
+    val latest by rememberUpdatedState(state)
+    LaunchedEffect(state.queueIndex, state.queue.size, sizePx, tagsVersion) {
+        val queue = latest.queue
+        val current = queue.indexOfFirst { it.index == latest.queueIndex }
+        if (current < 0) return@LaunchedEffect
+        for (entry in queue.subList(current + 1, minOf(queue.size, current + 1 + PREFETCH_AHEAD))) {
+            val uri = entry.item.uri
+            if (uri.startsWith("party:")) continue
+            val key = "$uri|$sizePx|$tagsVersion"
+            if (ArtworkMemory.get(key) != null) continue
+            withContext(NonCancellable) {
+                viewModel.artwork(uri, sizePx)?.asImageBitmap()?.let { ArtworkMemory.put(key, it) }
+            }
+            ensureActive()
+        }
+    }
+}
+
+private const val PREFETCH_AHEAD = 4
 
 /** As últimas capas mostradas no player e no mini player (até ~24 MB). */
 private object ArtworkMemory : LruCache<String, ImageBitmap>(24 * 1024) {

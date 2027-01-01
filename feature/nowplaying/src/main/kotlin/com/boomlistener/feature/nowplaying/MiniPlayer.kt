@@ -190,6 +190,7 @@ fun MiniPlayer(
                 ) {
                     // Capa e nome deslizam para os lados (a próxima ou a anterior
                     // já aparece ao puxar); os botões ficam parados.
+                    PrefetchNextArtwork(viewModel, state, sizePx)
                     QueuePager(
                         state = state,
                         onSkipTo = viewModel::skipToQueueItem,

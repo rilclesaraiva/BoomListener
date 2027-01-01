@@ -275,6 +275,7 @@ internal fun NowPlayingContent(
                         } else {
                             // Deslizar a capa para os lados troca de música: a próxima
                             // (ou a anterior) já aparece ao lado enquanto o dedo puxa.
+                            PrefetchNextArtwork(viewModel, state, sizePx)
                             QueuePager(
                                 state = state,
                                 onSkipTo = viewModel::skipToQueueItem,
